@@ -40,3 +40,17 @@ kernel nor private phone data is included in this repository.
 The next hardware milestone is a timed RAM boot using the independently
 built files. Full system_server startup, storage, display, input and
 vendor devices remain outside this build target's validation scope.
+
+### Reference results
+
+| Check | Observed result |
+| --- | --- |
+| Product | `cyanogen_timelm-eng`, `kona`, Android 2.3.7, SDK 10, ARMv7-A NEON |
+| Output | `system.img`, `userdata.img`, `ramdisk.img` |
+| Ext4 | Both expanded filesystems passed all five read-only e2fsck passes |
+| Virtual boot | CM7 init ran as PID 1. Servicemanager and Zygote stayed up. Zygote preloaded 1,829 classes and accepted command socket connections |
+
+The test guest still logs two legacy setreuid errno warnings during
+preloading. The RAM profile omits /acct. Resource preloading is disabled
+in the CM7 framework. This test does not validate app UID changes, GPU,
+or a boot on the V60.
