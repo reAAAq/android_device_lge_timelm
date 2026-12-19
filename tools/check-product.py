@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Check the unpacked CM7 product, ramdisk and sparse ext4 headers."""
+import argparse
+import gzip
+import struct
+from pathlib import Path
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit("FAIL " + message)
+
+
+def read_ramdisk(path):
+    data = gzip.decompress(path.read_bytes())
+    entries = {}
+    offset = 0
+    while True:
+        require(data[offset:offset+6] == b"070701", "invalid newc header")
+        fields = [int(data[i:i+8], 16) for i in range(offset+6, offset+110, 8)]
+        size, namesize = fields[6], fields[11]
+        offset += 110
+        name = data[offset:offset+namesize-1].decode("utf-8")
+        if name == "TRAILER!!!":
+            return entries
+        offset = (offset + namesize + 3) & ~3
+        require(name not in entries and offset + size <= len(data), name)
+        entries[name] = (fields[1], data[offset:offset+size])
+        offset = (offset + size + 3) & ~3
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, help="out/target/product/timelm")
+    product = parser.parse_args().output
+    source = Path(__file__).resolve().parents[1]
+    lines = (product / "system/build.prop").read_text().splitlines()
+    for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
+                 "ro.build.version.release=2.3.7", "ro.build.version.sdk=10",
+                 "ro.product.cpu.abi=armeabi-v7a", "ro.product.cpu.abi2=armeabi",
+                 "ro.board.platform=kona", "system_init.startsurfaceflinger=0"):
+        require(item in lines, item)
+    require(any(s.startswith("ro.modversion=CyanogenMod-7-") and s.endswith("-timelm")
+                for s in lines), "CM version")
+    print("PASS cyanogen_timelm Android 2.3.7 SDK 10")
+    for name in ("root/init", "root/sbin/timelm_nodes", "system/bin/servicemanager",
+                 "system/bin/app_process", "system/bin/dalvikvm", "system/lib/libbinder.so",
+                 "system/lib/libdvm.so", "system/lib/libandroid_servers.so"):
+        with (product / name).open("rb") as f:
+            header = f.read(20)
+        require(header[:6] == b"\x7fELF\x01\x01" and header[18:20] == b"\x28\0", name)
+    for name in ("framework/framework.jar", "framework/services.jar", "app/CMParts.apk"):
+        require((product / "system" / name).stat().st_size > 0, name)
+    print("PASS ARM32 and CM7 framework files")
+    entries = read_ramdisk(product / "ramdisk.img")
+    for name in ("init", "sbin/timelm_nodes", "init.rc", "init.timelm.rc", "ueventd.timelm.rc"):
+        mode, payload = entries[name]
+        require(payload == (product / "root" / name).read_bytes(), name)
+        if name.endswith(".rc"):
+            require(payload == (source / "root" / name).read_bytes(), name)
+        else:
+            require(mode & 0o111, "executable " + name)
+    print("PASS CM7 ramdisk and timelm init files")
+    for name in ("system.img", "userdata.img"):
+        with (product / name).open("rb") as f:
+            magic, major, _, _, _, block, count = struct.unpack("<I4H2I", f.read(20))
+        require(magic == 0xed26ff3a and major == 1 and count > 0, name)
+        print("PASS sparse", name, "expanded bytes", block * count)
+    for name in ("boot.img", "recovery.img"):
+        require(not (product / name).exists(), "unexpected " + name)
+
+
+if __name__ == "__main__":
+    main()
