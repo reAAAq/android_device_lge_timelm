@@ -1,0 +1,7 @@
+.DS_Store
+*.img
+*.zip
+*.apk
+*.key
+*.pem
+out/

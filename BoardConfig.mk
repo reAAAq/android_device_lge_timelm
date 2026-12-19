@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Gingerbread build is ARM32. The external LOS kernel is ARM64.
+TARGET_BOARD_PLATFORM := kona
+TARGET_BOOTLOADER_BOARD_NAME := timelm
+TARGET_ARCH_VARIANT := armv7-a-neon
+TARGET_CPU_ABI := armeabi-v7a
+TARGET_CPU_ABI2 := armeabi
+TARGET_CPU_SMP := true
+ARCH_ARM_HAVE_TLS_REGISTER := true
+
+# Keep the CM7 image tools away from the phone's boot and recovery layout.
+TARGET_NO_BOOTLOADER := true
+TARGET_NO_RADIOIMAGE := true
+TARGET_NO_KERNEL := true
+TARGET_NO_RECOVERY := true
+TARGET_PROVIDES_INIT_RC := true
+TARGET_PROVIDES_INIT_TARGET_RC := true
+
+# Budget for offline ext4 artifacts only. No physical partition mapping.
+TARGET_USERIMAGES_USE_EXT4 := true
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 536870912
+BOARD_USERDATAIMAGE_PARTITION_SIZE := 134217728
+BOARD_FLASH_BLOCK_SIZE := 4096
+
+# Build without a device vendor tree while validating the platform.
+USE_CAMERA_STUB := true
+BOARD_USES_GENERIC_AUDIO := true
+WITH_DEXPREOPT := false
