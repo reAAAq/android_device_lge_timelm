@@ -33,8 +33,12 @@ int open_channel(void)
     struct timeval timeout = {15, 0};
     fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
     if (fd < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) ||
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
-        connect(fd, (void *)&addr, sizeof(addr))) goto fail;
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout))) goto fail;
+    /* init publishes the endpoint before the worker enters listen(). */
+    for (unsigned i=0; connect(fd,(void *)&addr,sizeof(addr)); i++) {
+        if (errno!=ECONNREFUSED || i>=40) goto fail;
+        usleep(10000);
+    }
     uint32_t hello[2];
     union { struct cmsghdr align; char data[CMSG_SPACE(sizeof(int))]; } aux;
     struct iovec iov = {hello, sizeof(hello)};
@@ -105,6 +109,13 @@ static int flush_batch(int buffer)
 int submit(void) { return flush_batch(-1); }
 
 /* The one-time import ticket carries exactly one handle, never a GL batch. */
+int import_texture(int buffer, const uint32_t *args)
+{
+    if (buffer<0 || !submit() || !queue(TEXTURE_IMPORT,args,NULL,0) ||
+        !flush_batch(buffer)) return 0;
+    return answer.value;
+}
+
 int import_buffer(int buffer, const uint32_t *args)
 {
     return buffer>=0 && submit() && queue(FRAME_IMPORT,args,NULL,0) &&

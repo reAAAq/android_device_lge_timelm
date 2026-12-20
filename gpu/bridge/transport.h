@@ -6,6 +6,7 @@ extern uint8_t *output;
 int open_channel(void);
 void close_channel(void);
 int submit(void);
+int import_texture(int fd, const uint32_t *args);
 int import_buffer(int fd, const uint32_t *args);
 int queue(uint32_t op, const uint32_t *args, const void *data, size_t bytes);
 uint32_t call(uint32_t op, const uint32_t *args, const void *data, size_t bytes);

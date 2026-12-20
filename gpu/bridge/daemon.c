@@ -60,10 +60,10 @@ static int session(int fd)
             const struct command *cmd=(const void *)snapshot;
             if (c->cmsg_level!=SOL_SOCKET || c->cmsg_type!=SCM_RIGHTS ||
                 c->cmsg_len!=CMSG_LEN(sizeof(int)) || CMSG_NXTHDR(&msg,c) ||
-                t.bytes!=sizeof(*cmd) || cmd->op!=FRAME_IMPORT || cmd->bytes) return 1;
+                t.bytes!=sizeof(*cmd) || (cmd->op!=FRAME_IMPORT && cmd->op!=TEXTURE_IMPORT) || cmd->bytes) return 1;
             int buffer;
             memcpy(&buffer,CMSG_DATA(c),sizeof(buffer));
-            reply.value=register_buffer(cmd->a,buffer);
+            reply.value=cmd->op==TEXTURE_IMPORT ? texture_import(cmd->a,buffer) : register_buffer(cmd->a,buffer);
             close(buffer);
             ++commands;
         } else for (uint32_t off = 0; off < t.bytes;) {

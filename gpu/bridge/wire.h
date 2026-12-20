@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <string.h>
 /* Both targets are little endian. No native pointers or long fields. */
+/* FRAME_IMPORT carries surface, slot, stride, width, height, reset.
+ * This layout participates in the generated handshake version. */
 enum { FRAME_SLOTS = 3, REGION = 8*1024*1024, WORDS = 12, SLOTS = 256 };
 /* Imported ashmem travels by descriptor, never through the RPC payload.
  * Cover both orientations of the panel, including A6xx pitch padding. */
@@ -23,7 +25,7 @@ enum {
     DESTROY_CTX, DESTROY_SURF, SWAP, SURFACE_ATTR, CTX_ATTR, QUERY_STRING,
     BIND_API, WAIT_CLIENT, ARRAY, DRAW, INDEXED, SHADER, GL_STRING, READ_PIXELS,
     GET_LOG, GET_VALUES, UPLOAD, BUFFER, PRECISION, GET_UNIFORM, GET_LOCATION,
-    ACTIVE, ATTACHED, ATTRIBUTE, BINARY, PRESENT, FRAME_IMPORT, FRAME_SELECT, FRAME_DONE, SCALAR_BASE = 128
+    ACTIVE, ATTACHED, ATTRIBUTE, BINARY, PRESENT, FRAME_IMPORT, FRAME_SELECT, FRAME_DONE, TEXTURE_IMPORT, SCALAR_BASE = 128
 };
 static inline uint32_t align8(uint32_t n) { return (n+7u) & ~7u; }
 static inline uint32_t bits(float f) { uint32_t n; memcpy(&n, &f, 4); return n; }

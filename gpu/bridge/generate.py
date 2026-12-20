@@ -90,6 +90,11 @@ for name, (ret, types) in sorted(methods.items()):
     check, after = "", ""
     sync = ret != "void" or name in ("glFinish", "glFlush")
     body = hooks.get(name, "")
+    # SurfaceFlinger binds one external texture at a time on GL_TEXTURE0.
+    if name in ("glEnable", "glDisable", "glBindTexture") or name.startswith("glTexParameter"):
+        hook = {"glEnable": "using_external=1;", "glDisable": "using_external=0;",
+                "glBindTexture": "external_name=x1;"}.get(name, "")
+        body += "\n#ifdef TIMELM_APPS\nif (x0==EXTERNAL_TARGET && compositor()) {" + hook + "x0=GL_TEXTURE_2D;}\n#endif\n"
     if size:
         idx = len(types)-1
         elem = "1u" if "GLvoid" in types[-1] else f"sizeof(*x{idx})"
@@ -106,6 +111,8 @@ for name, (ret, types) in sorted(methods.items()):
             check += "if(n>REGION)return 0;"
             after = "r->bytes=n;"
             result = f"if(n && answer.bytes==n)memcpy(x{idx},output,n);"
+    if name == "glDeleteTextures":
+        body += "\n#ifdef TIMELM_APPS\nrelease_textures(x0,x1);\n#endif\n"
     if name == "glDeleteBuffers":
         body += "deleted_buffers(x0,x1);"
     if name == "glCompressedTexImage2D":
