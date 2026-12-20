@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Join a CM9 root with the tested rev102 kernel and its ARM64 support files."""
+"""Join a CM10.1 root with the tested rev102 kernel and its ARM64 support files."""
 import argparse
 import gzip
 import hashlib
@@ -13,7 +13,7 @@ import tempfile
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("template", type=Path, help="tested rev102 split boot image")
-p.add_argument("root", type=Path, help="CM9 target/product/timelm/root")
+p.add_argument("root", type=Path, help="CM10.1 target/product/timelm/root")
 p.add_argument("tools", type=Path, help="directory containing mkbootimg.py and avbtool.py")
 p.add_argument("output", type=Path)
 a = p.parse_args()
@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
                     "bin/system-map", "bin/system-failure", "bin/to-recovery"} or name.startswith(
                         ("lib/", "root/.ssh/", "etc/", "var/", "usr/", "dev/")) or name == "root/.ssh":
             if name == "bin/usb-debug":
-                data = data.replace(b"V60 CM7 test NCM", b"V60 CM9 NCM")
+                data = data.replace(b"V60 CM7 test NCM", b"V60 CM10.1 NCM")
             check(len(data) > 0 or not stat.S_ISREG(f[1]), "empty "+name)
             record(name, f[1], data, f[2], f[3], f[9], f[10])
             if name == "bin/system-map":

@@ -11,6 +11,8 @@ for i in $(seq 1 90); do
     if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
+        /system/bin/logcat -d -b main -v brief '*:E' |tail -30
+        /system/bin/logcat -d -b system -v brief '*:E' |tail -20
         tail -5 /data/e84/kms.log
     fi
 done
@@ -20,6 +22,7 @@ cat /data/e84/kms.log |tail -8
 /system/bin/dumpsys SurfaceFlinger >/run/check-display
 grep -E 'h/w composer|timelm (HWC|SDE)' /run/check-display
 if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger &&
+   [ "$(getprop ro.build.version.sdk)" = 17 ] && pidof zygote &&
    [ "$(getprop ro.sf.lcd_density)" = 480 ] &&
    grep -qx 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' /data/e84/kms.log &&
    grep -q 'h/w composer present and enabled' /run/check-display &&
