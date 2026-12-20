@@ -17,7 +17,7 @@ the required 32-bit host libraries. CM7's common product also references
 dependency separately. It is not distributed here.
 
 ```sh
-git clone --depth=1 --branch Android-2.3.7/CM7.2 \
+git clone --depth=1 --branch android-2.3.7/cm7.2 \
     https://github.com/reAAAq/android_device_lge_timelm.git device/lge/timelm
 ./device/lge/timelm/setup-product.sh
 . build/envsetup.sh
@@ -47,7 +47,7 @@ file. The base `full_timelm-eng` target is also registered for bring-up.
   helper populates the required character devices and mounts binderfs
   after init replaces /dev. The profile does not coldplug storage.
 - The external kernel must support ARM32 compat, 4 KiB pages, ashmem and
-  Binder protocol 7. The [LG SM8250 kernel baseline](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/Android-2.3.7/CM7.2)
+  Binder protocol 7. The [LG SM8250 kernel baseline](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/android-2.3.7)
   requires the optional vendor/timelm-gingerbread.config fragment after
   kona-perf_defconfig and vendor/timelm.config. The QEMU kernel is a
   separate test build and must never be used on the phone.
