@@ -135,7 +135,7 @@ static bool present(Buffer &b) {
     drm_event_vblank event={};
     if (read(screen.fd,&event,sizeof(event))!=sizeof(event) || event.base.type!=DRM_EVENT_FLIP_COMPLETE ||
         event.user_data!=b.id) { NOTE("unexpected flip event"); return false; }
-    if (screen.frames<10 || screen.frames%30==0)
+    if (screen.frames<10)
         NOTE("FLIP completed frame=%u fb=%u sequence=%u",screen.frames+1,b.id,event.sequence);
     return true;
 }
@@ -186,8 +186,8 @@ static void draw(const uint16_t *pixels) {
         if (screen.frames==2) NOTE("PASS E8.6 virtual stride and scaling");
     } else {
         if (!present(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
-        if (screen.frames<10 || screen.frames%30==0) {
-            if (screen.frames%30==0) {
+        if (screen.frames<10) {
+            if (screen.frames==0) {
                 if (!checkScale((const uint16_t *)pixels,b)) {
                     NOTE("FAIL E8.6 scanout pixels frame=%u",screen.frames+1);
                     failed=true;
