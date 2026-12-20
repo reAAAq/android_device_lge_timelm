@@ -42,8 +42,8 @@ WIFI_DRIVER_MODULE_PATH := /lib/timelm/wlan.ko
 WIFI_DRIVER_MODULE_NAME := wlan
 WIFI_FIRMWARE_LOADER := timelm_wifi
 
-# Use libagl until the hardware EGL driver passes window lifecycle tests.
-USE_OPENGL_RENDERER := false
+# Choose HWUI eligibility after Zygote forks.
+USE_OPENGL_RENDERER := true
 # Our source implements native channel masks. The prebuilt compatibility
 # mode would shift stereo (0x3) right by two and report zero channels.
 BOARD_USES_AUDIO_LEGACY := false

@@ -29,3 +29,12 @@ $(timelm_doc_check): export PATH := $(abspath $(TARGET_DEVICE_DIR)/compat/droidd
 timelm_systemui := $(call intermediates-dir-for,APPS,SystemUI,,COMMON)/classes-full-debug.jar
 $(timelm_systemui): $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
 $(timelm_systemui): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
+
+# Jelly Bean Make does not invalidate the JNI stubs on a board flag change.
+timelm_view_jni := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libandroid_runtime_intermediates
+$(addprefix $(timelm_view_jni)/android_view_,GLES20Canvas.o GLES20DisplayList.o HardwareRenderer.o): $(TARGET_DEVICE_DIR)/BoardConfig.mk
+
+# GLES20Canvas is preloaded in Zygote. Decide eligibility once per app process.
+timelm_framework := $(call intermediates-dir-for,JAVA_LIBRARIES,framework,,COMMON)/classes-full-debug.jar
+$(timelm_framework): $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
+$(timelm_framework): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac

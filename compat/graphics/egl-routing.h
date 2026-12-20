@@ -18,8 +18,10 @@ static inline FILE *fopen(const char *path, const char *mode)
         char choice[PROPERTY_VALUE_MAX], app[16];
         property_get("debug.timelm.gpu", choice, "off");
         snprintf(app, sizeof(app), "%u", (unsigned)uid);
-        if (strcmp(choice, "apps") && strcmp(choice, app))
-            return NULL;
+        if (strcmp(choice, "apps") && strcmp(choice, app)) {
+            property_get("debug.timelm.hwui", choice, "off");
+            if (strcmp(choice, app)) return NULL;
+        }
     }
     return ::fopen(path, mode);
 }

@@ -11,7 +11,7 @@ $(call inherit-product, frameworks/native/build/phone-xhdpi-1024-dalvik-heap.mk)
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=480 \
-    ro.config.disable_hw_accel=true \
+    ro.config.disable_hw_accel=false \
     ro.radio.noril=true
 
 PRODUCT_COPY_FILES += \
