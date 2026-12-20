@@ -78,3 +78,18 @@ Only the VM generates test touches.
 Build the product with a fresh output directory when board options change.
 The checker detects stale vibration, generic audio, Bluetooth JNI and netd PAN objects.
 See [hardware probes](tests/README.md) for the sample and coverage.
+
+### Power source classification
+
+The SMB5 driver uses pc_port/online for a computer port and usb/online
+for its other wired supply. CM7 discovers only the USB and Mains classes.
+The device helper binds a read-only Mains label over the USB_PD type.
+Both online files and usb/real_type retain their original kernel values.
+There are no charge current or voltage writes.
+
+A physical boot with pc_port online showed USB power in BatteryService.
+The second branch was tested with a Linux replay using the native CM7
+discovery and boolean reader, a file link in place of the mount and a
+JNI field recorder. Run `python3 tests/power-supply.py /path/to/cm7`.
+Before mapping, usb online alone appeared disconnected. After mapping,
+CM7 classified it as AC. Confirm on a physical PD supply as a separate test.
