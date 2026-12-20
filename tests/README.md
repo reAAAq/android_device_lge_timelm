@@ -67,6 +67,40 @@ USB estimate averages paired input voltage and current samples. Keep
 charge state, brightness and power source consistent. Battery discharge
 requires separate testing.
 
+## Opening Settings and returning home
+
+Build the native probes. Put `display-cadence`, `usb-samples` and
+`transitions` in one directory on the phone and make display-cadence
+executable. Use the unlocked launcher in portrait. Keep display brightness,
+charging state, animation scales and cable fixed for each comparison.
+
+```sh
+adb shell 'cd /data/local/tmp/jtest && sh transitions 3' | tr -d '\r' > transitions.log
+python3 tests/display/transition-report.py transitions.log
+```
+
+Each pair opens Settings with am and returns using KEYCODE_HOME.
+The script samples CRTC framebuffer changes for two seconds per action.
+It checks focus, stable SurfaceFlinger PID and completion of each capture.
+The report measures intervals between consecutive client framebuffer
+IDs. A DPU frame before the first client update and the final switch
+back to DPU are listed separately. The shell launch delay precedes
+the first observed change. Counters capture DPU activity with static
+primary planes too. This measures observed scanout state changes,
+not touch latency, animation content or physical panel illumination.
+
+For a control, set `debug.timelm.compose` to `stage` with setprop, then
+restore `auto` and repeat. Compare mean input power at full charge with
+the same USB supply. Repeated windows include idle periods. A sustained
+battery discharge test requires a different setup.
+
+With the palette APK in front, `./display-palette 16` and
+`./display-palette 32` check the normal primary. For forced client
+composition set `debug.timelm.compose` to `client`, relaunch the palette,
+and run `./display-palette 16 client` or `./display-palette 32 client`.
+The argument selects the source precision. Both client targets are 32-bit.
+Restore `auto` after testing.
+
 ## Hardware composition and rotation
 
 Build these read-only diagnostics from the device directory. They require

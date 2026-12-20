@@ -2,8 +2,9 @@
 
 Android 4.2.2 (API 17) for the LG V60 ThinQ (SM8250). The product runs ARMv7
 userspace on the external ARM64 kernel. The hardware composer uses HWC 1.1
-to drive the 1080 × 2460 panel. The GPU build enables accelerated Views for
-eligible processes. See the [graphics guide](docs/GRAPHICS.md).
+to drive the 1080 × 2460 panel. The GPU build accelerates eligible Views and
+SurfaceFlinger composition. Compatible linear layers can go straight
+from the producer to the Qualcomm display controller. See the [graphics guide](docs/GRAPHICS.md).
 
 | Task | Guide |
 | --- | --- |
