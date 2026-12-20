@@ -77,7 +77,7 @@ struct State {
 static State state;
 
 static bool problem(const char *where,int err) {
-    if (state.errors++<4) LOGW("DPU %s failed: %d",where,err);
+    if (state.errors++<4) ALOGW("DPU %s failed: %d",where,err);
     state.lastError=err;
     return false;
 }
@@ -90,7 +90,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
     if (!d.probed) {
         d.probed=true;
         d.ready=d.mixer.discover(fd,crtc);
-        LOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
+        ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
     }
     if (!d.ready || (int)list->numHwLayers>d.mixer.count) return false;
     int n=list->numHwLayers;
