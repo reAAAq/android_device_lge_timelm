@@ -63,6 +63,9 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h)
     struct target *t=&targets[id];
     *t=(struct target){.width=w,.height=h,.acquired=-1};
     t->direct=!access("/data/local/tmp/timelm-e105/direct",F_OK);
+    /* Opt in on a fresh Surface. Gingerbread queues can grow but not shrink. */
+    if (t->direct && !access("/data/local/tmp/timelm-e105/triple",F_OK) &&
+        native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
     android_native_rect_t crop={0,0,w,h};
     if (native_window_set_crop(win,&crop)) return 0;
     if (t->direct) {

@@ -44,9 +44,10 @@ uid=$(stat -c %u /data/data/$pkg)
 [ ! -S ipc/timelm-gpu.sock ]
 umask 077
 case "${2:-copy}" in
-    direct) touch direct ;;
-    copy) rm -f direct ;;
-    *) echo 'expected copy or direct' >&2; exit 2 ;;
+    direct) rm -f triple; touch direct ;;
+    triple) touch direct triple ;;
+    copy) rm -f direct triple ;;
+    *) echo 'expected copy, direct or triple' >&2; exit 2 ;;
 esac
 mkdir -p egl ipc
 chmod 755 . egl
