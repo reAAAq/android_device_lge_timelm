@@ -17,7 +17,7 @@
 #define ASHMEM_GET_SIZE _IO(0x77, 4)
 
 /* Mesa calls both hooks synchronously during creation in the render worker.
- * Never reinterpret a general dma-buf as an ashmem allocation. */
+ * Keep ashmem imports and ION dma-bufs on their respective KGSL paths. */
 static _Thread_local struct native_frame *pending;
 
 int timelm_native_target(int width, int height, int *pitch)
@@ -31,6 +31,18 @@ int timelm_kgsl_import(int gpu, int fd, uint64_t size, uint32_t *id)
 {
     struct native_frame *f=pending;
     if (!f) return 0;
+    if (f->dma) {
+        if (f->id || size>f->bytes) { errno=EINVAL; return -1; }
+        struct kgsl_gpuobj_import_dma_buf dma={.fd=fd};
+        struct kgsl_gpuobj_import req={
+            .priv=(uintptr_t)&dma, .priv_len=sizeof(dma),
+            .type=KGSL_USER_MEM_TYPE_DMABUF,
+        };
+        if (ioctl(gpu,IOCTL_KGSL_GPUOBJ_IMPORT,&req)) return -1;
+        f->gpu=gpu;
+        *id=f->id=req.id;
+        return 1;
+    }
     int bytes=ioctl(fd,ASHMEM_GET_SIZE);
     if (f->id || bytes<=0 || (size_t)bytes!=f->bytes || size>f->bytes) {
         fprintf(stderr,"native allocation=%llu ashmem=%d expected=%zu\n",
@@ -72,10 +84,22 @@ int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
     if (!bpp || f->surface || fd<0 || w<1 || h<1 || h>4096 || stride<w || stride>4096 ||
         (stride*bpp)%64 || (uint64_t)stride*linear_rows(h)*bpp>MAX_IMPORT) return 0;
     int bytes=ioctl(fd,ASHMEM_GET_SIZE);
-    if (bytes!=((stride*linear_rows(h)*bpp+4095)&~4095)) return 0;
-    void *ptr=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
-    if (ptr==MAP_FAILED) return 0;
-    *f=(struct native_frame){.fd=fd,.w=w,.h=h,.pitch=stride*bpp,.bytes=bytes,.map=ptr};
+    int dma=bytes<0;
+    int expected=(stride*linear_rows(h)*bpp+4095)&~4095;
+    void *ptr=NULL;
+    if (dma) {
+        if (lseek(fd,0,SEEK_END)!=expected || lseek(fd,0,SEEK_SET)!=0) return 0;
+        uint64_t flags=1;
+        if (ioctl(fd,_IOW('b',0,uint64_t),&flags)) return 0;
+        flags|=4;
+        if (ioctl(fd,_IOW('b',0,uint64_t),&flags)) return 0;
+        bytes=expected;
+    } else {
+        if (bytes!=expected) return 0;
+        ptr=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
+        if (ptr==MAP_FAILED) return 0;
+    }
+    *f=(struct native_frame){.fd=fd,.w=w,.h=h,.pitch=stride*bpp,.bytes=bytes,.map=ptr,.dma=dma};
     const EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
     pending=f;
     f->surface=eglCreatePbufferSurface(display,config,attrs);
@@ -127,7 +151,7 @@ int finish_frame(struct native_frame *f)
 {
     if (!f->id || eglGetCurrentSurface(EGL_DRAW)!=f->surface) return 0;
     int done=complete_frame();
-    if (!done) return 0;
+    if (!done || f->dma) return done;
     struct kgsl_gpumem_sync_cache sync={.id=f->id,.op=KGSL_GPUMEM_CACHE_FROM_GPU};
     if (ioctl(f->gpu,IOCTL_KGSL_GPUMEM_SYNC_CACHE,&sync)) {
         perror("KGSL invalidate");
