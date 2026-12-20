@@ -94,8 +94,19 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 ## Runtime design
 
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
-  Trebuchet own their normal platform functions. The device uses a
-  720 × 1640 logical screen on the 1080 × 2460 panel.
+  Trebuchet own their normal platform functions. The 1080 × 2460 panel
+  runs at 60 Hz and 480 dpi with a logical width of 360 dp.
+- PixelFlinger composites directly into two cached RGBX8888 ION buffers.
+  Gralloc exposes 1080 visible pixels and a stride of 1088. DRM imports
+  each dma-buf once as a GEM object with XBGR8888 byte ordering. Posting
+  selects the matching framebuffer ID and waits for flip completion.
+  The CPU and display exchange ownership with DMA_BUF_IOCTL_SYNC.
+  Only the virtual boot checks row padding. The physical presentation
+  path has no periodic pixel checks, scaling or intermediate copy.
+- Ordinary app layers still use ashmem and the CM9 mapper. The EGL bridge
+  flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
+  each row to 64 bytes and the storage height to four rows, while the
+  visible size stays unchanged across rotation.
 - The board selects EventHub's monotonic receive-time fallback for its
   translation unit. Linux 4.19 defaults to realtime evdev timestamps.
 - The existing ext4 userdata partition hosts `.timelm-cm9/data` and

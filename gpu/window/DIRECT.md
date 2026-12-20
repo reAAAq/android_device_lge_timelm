@@ -1,5 +1,9 @@
 # E10.6 · Shared CM7 window buffers
 
+This describes the historical CM7 experiment. See the [CM9 display
+path](../../README.md#runtime-design) for the current allocation strategy
+and [validation](../../VALIDATION.md) for the native-resolution tests.
+
 ## Scope
 
 The opt-in native path eliminates the presentation readback and row copy

@@ -90,7 +90,7 @@ trial restores software EGL. GLES2-only games may fail on this fallback.
   original 40 limit would also allow negative nice levels.
 * Run `./ld-linux-aarch64.so.1 --library-path . ./rotation` inside the
   staging directory immediately before an orientation change. The probe
-  measures green coverage on the RGB565 front and the active KMS plane.
+  measures green coverage directly on the active RGBX8888 KMS plane.
   It takes 750 grid samples with a 4 ms sleep and stores no framebuffer
   contents. Use a scene without large green surfaces. Check for actual
   orientation changes and active page flips separately.

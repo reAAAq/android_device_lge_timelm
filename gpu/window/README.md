@@ -15,8 +15,9 @@ available and the new DSO is readable by the test app group and root.
 The service drops to the app UID with the graphics group, uses a private
 socket and checks peer credentials. Use only a trusted test APK and
 runtime on this development phone. This configuration is unsuitable for
-arbitrary apps. It has one render thread, an 8 MiB frame limit and
-synchronous completion. The platform's compositor still uses software.
+arbitrary apps. It has one render thread and synchronous completion.
+The copy path has an 8 MiB payload limit. Direct windows can import up
+to 12 MiB per aligned buffer. The platform's compositor still uses software.
 
 See the [E10.5 results](RESULTS.md) and the [E10.6 comparison](DIRECT-RESULTS.md)
 for the tested scenes, rotation, resume and power measurements.
