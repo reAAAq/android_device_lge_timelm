@@ -22,3 +22,30 @@ Build `board9.jar` with `tests/build-api15`. Compile display-cadence, display-pl
 - Build the separate test APKs with `tests/display/palette/build` and `tests/display/palette/build canvas`. For a 32-bit accelerated palette pass `--ei bits 32 --ez hwui true`. Pass `client` as the second argument to display-palette only for a full client target.
 
 In SurfaceFlinger dumps, compare deltas for `direct`, `released`, `copied`, `reused` and `async`. A layer can remain live at the end of a run. A direct layer and a staged layer may appear in the same frame. USB readings include panel, SoC and charging load. They cannot isolate GPU power.
+
+## MIUI V4 integration
+
+The PatchROM SystemUI APK supplies its own ImageWallpaper. It uses
+ActivityManager.isHighEndGfx independently of the View renderer and can
+request an ES2 context in a software-only UID 1000 process. The device
+javac wrapper selects the low-end graphics policy for the SystemUI
+process. This also applies to other calls to that method in the same
+process. It leaves the global graphics property unset. MiuiHome, Settings
+and SurfaceFlinger can continue to use the GPU. The prebuilt APK and
+platform source checkout stay untouched.
+
+The default 720 × 1640 profile uses 320 dpi. The compositor translates
+both endpoints of the layer rectangle to the 1080 × 2460 panel. The source
+rectangle and buffer stride stay in logical pixels. For the client target
+check scaledPrimary, scaleFailed and nativeCopies. A single native copy
+can occur during initial mode setting. Scaled overlays can also be active
+without increasing the scaledPrimary counter.
+
+Run `miui/verify/phone SERIAL` on the real device. Check the system log
+for wallpaper initialization exceptions even if the process still has a
+PID. A crash dialog can leave that process alive. On TCG, keep the virtual
+machine awake through the widget broadcast and the final checks. A VM
+runner can supply an extra initramfs entry that takes a test wake lock
+through sysfs and execs the packed /init. Keep the helper out of the
+phone image. A boot-completed property alone does not establish launcher
+readiness.
