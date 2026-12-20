@@ -4,13 +4,13 @@ set -eu
 cd "$(dirname "$0")"
 bin="${OUT:?set the absolute output path}/palette"
 mkdir -p "$bin"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM9" /src --ro-bind "$PWD" /mnt \
-    --ro-bind "$CM9_OUT/host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM10_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM10" /src --ro-bind "$PWD" /mnt \
+    --ro-bind "$CM10_OUT/host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
     --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
     --setenv PATH /usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
-sdk=prebuilt/sdk/15/android.jar
+sdk=prebuilts/sdk/17/android.jar
 mkdir -p /tmp/classes
 javac -encoding UTF-8 -target 1.6 -source 1.6 -bootclasspath "$sdk" -d /tmp/classes /mnt/Palette.java
 java -Xmx256m -jar /tmp/host/framework/dx.jar --dex --output=/tmp/classes.dex /tmp/classes
