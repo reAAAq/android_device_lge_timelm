@@ -87,16 +87,18 @@ static bool selectPanel() {
     }
     return false;
 }
-static bool allocate(Buffer &b) {
+static bool allocate(Buffer &b, bool rgb565=false) {
     if (screen.simulated) {
         b.pitch=(W+8)*4;
         b.base=(uint8_t *)calloc(H,b.pitch);
         return b.base!=NULL;
     }
     drm_mode_create_dumb d={};
-    d.width=W; d.height=H; d.bpp=32;
-    if (KMS(CREATE_DUMB,d)<0 || d.pitch<W*4 || d.pitch>16384 ||
-        d.size<d.pitch*H || d.size>64u*1024*1024) return false;
+    d.width=rgb565 ? int(WIDTH) : int(W);
+    d.height=rgb565 ? int(HEIGHT) : int(H);
+    d.bpp=rgb565 ? 16 : 32;
+    if (KMS(CREATE_DUMB,d)<0 || d.pitch<d.width*(d.bpp/8) || d.pitch>16384 ||
+        d.size<d.pitch*d.height || d.size>64u*1024*1024) return false;
     drm_mode_map_dumb m={}; m.handle=d.handle;
     if (KMS(MAP_DUMB,m)<0 || m.offset%4096 || (m.offset>>12)>0xffffffffu) return false;
     // Bionic mmap takes signed off_t. DRM GEM offsets can start at 4 GiB.
@@ -105,11 +107,13 @@ static bool allocate(Buffer &b) {
     if (b.base==MAP_FAILED) { NOTE("mmap2 errno=%d",errno); return false; }
     b.pitch=d.pitch;
     drm_mode_fb_cmd2 f={};
-    f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XRGB8888;
+    f.width=d.width; f.height=d.height;
+    f.pixel_format=rgb565 ? DRM_FORMAT_RGB565 : DRM_FORMAT_XRGB8888;
     f.handles[0]=d.handle; f.pitches[0]=d.pitch;
     if (KMS(ADDFB2,f)<0) return false;
     b.id=f.fb_id;
-    NOTE("XRGB8888 fb=%u pitch=%u size=%lu",b.id,b.pitch,(unsigned long)d.size);
+    NOTE("%s fb=%u pitch=%u size=%lu",rgb565 ? "RGB565" : "XRGB8888",
+         b.id,b.pitch,(unsigned long)d.size);
     return true;
 }
 static bool modeset(Buffer &b) {
