@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #pragma once
 #include <EGL/egl.h>
+int window_geometry(EGLNativeWindowType window, int *width, int *height);
 int attach_window(unsigned id, EGLNativeWindowType window, int width, int height);
 void release_window(unsigned id);
 int bind_window(unsigned id, int active);

@@ -14,6 +14,18 @@ static struct target {
 static const gralloc_module_t *mapper;
 static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
 
+/* CM7 caches the previous orientation in Surface::query() until dequeue. */
+int window_geometry(ANativeWindow *w, int *width, int *height)
+{
+    android_native_buffer_t *b=NULL;
+    if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
+        !w->cancelBuffer || native_window_set_usage(w,usage) ||
+        w->dequeueBuffer(w,&b) || !b) return 0;
+    *width=b->width;
+    *height=b->height;
+    return !w->cancelBuffer(w,b);
+}
+
 int has_window(unsigned id) { return id<SLOTS && targets[id].win!=NULL; }
 int attach_window(unsigned id, ANativeWindow *win, int w, int h)
 {

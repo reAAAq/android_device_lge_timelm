@@ -133,9 +133,9 @@ EGLSurface eglCreatePbufferSurface(EGLDisplay d, EGLConfig c, const EGLint *attr
 #ifdef TIMELM_WINDOW
 EGLSurface eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWindowType win, const EGLint *attrs)
 {
-    if (!win) { error=EGL_BAD_NATIVE_WINDOW; return EGL_NO_SURFACE; }
     if (attrs && *attrs!=EGL_NONE) { error=EGL_BAD_ATTRIBUTE; return EGL_NO_SURFACE; }
-    int w=ANativeWindow_getWidth(win), h=ANativeWindow_getHeight(win);
+    int w, h;
+    if (!window_geometry(win,&w,&h)) { error=EGL_BAD_NATIVE_WINDOW; return EGL_NO_SURFACE; }
     if (w<1 || h<1 || (uint64_t)w*h*4>REGION) { error=EGL_BAD_ALLOC; return EGL_NO_SURFACE; }
     const EGLint size[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
     EGLSurface p=eglCreatePbufferSurface(d,c,size);
