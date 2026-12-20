@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Obtain private arm64 development files without adding a host architecture.
+set -eu
+base=$(cd "$(dirname "$0")" && pwd)
+key=${DEBIAN_KEYRING:-/usr/share/keyrings/debian-archive-keyring.gpg}
+[ -r "$key" ] || { echo "Missing Debian archive keyring: $key" >&2; exit 1; }
+mkdir -p "${OUT:-$base/.out}"
+cd "${OUT:-$base/.out}"
+root="$PWD/root"
+mkdir -p apt/lists/partial apt/cache
+cd apt
+echo "deb [arch=arm64 signed-by=$key] https://deb.debian.org/debian trixie main" >sources.list
+cat >apt.conf <<EOF
+Dir::Etc::sourcelist "$PWD/sources.list";
+Dir::Etc::sourceparts "-";
+Dir::State::lists "$PWD/lists";
+Dir::State::status "/dev/null";
+Dir::Cache "$PWD/cache";
+Acquire::Languages "none";
+APT::Architecture "arm64";
+APT::Architectures { "arm64"; };
+Acquire::Retries 2;
+#clear APT::Update::Post-Invoke;
+#clear APT::Update::Post-Invoke-Success;
+EOF
+apt-get -c ./apt.conf update --error-on=any
+# Extract only the files selected by the current signed package index.
+download=$(mktemp -d "$PWD/download.XXXXXX")
+cd "$download"
+apt-get -c ../apt.conf download libc6 libc6-dev linux-libc-dev libgcc-s1 \
+    libstdc++6 libatomic1 libdrm-dev libdrm2 libvulkan-dev libvulkan1 \
+    libexpat1-dev libexpat1 zlib1g-dev zlib1g libzstd-dev libzstd1 \
+    libelf-dev libelf1t64 libudev-dev libudev1 libcap2
+for deb in ./*.deb; do dpkg-deb -x "$deb" "$root"; done
+sha256sum ./*.deb >"$root/packages.sha256"
+[ -e "$root/lib" ] || ln -s usr/lib "$root/lib"
+echo "SYSROOT=$root"
