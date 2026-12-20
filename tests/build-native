@@ -1,0 +1,21 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Inside the CM10.1 build container, link engineering probes against the product.
+set -euo pipefail
+top=device/lge/timelm
+obj=out/target/product/timelm/obj/lib
+dest=out/timelm-tests
+mkdir -p "$dest"
+cc=arm-linux-androideabi-gcc
+platform=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
+for file in media/venus media/vidc-stream display/display-{palette,planes,cadence,rotation}; do
+    "$cc" "${platform[@]}" -std=gnu99 -O2 -Wall -fno-short-enums -nostdinc \
+        -isystem "$("$cc" -print-file-name=include)" -I bionic/libc/include \
+        -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
+        -include build/core/combo/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID \
+        -I external/zlib -I "$top/hardware/display/drm" \
+        -nostdlib -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,noexecstack -Wl,--fix-cortex-a8 \
+        -L"$obj" -Wl,-rpath-link="$obj" "$obj/crtbegin_dynamic.o" "$top/tests/$file.c" \
+        -lz -lc "$("$cc" "${platform[@]}" -print-libgcc-file-name)" "$obj/crtend_android.o" \
+        -o "$dest/${file##*/}"
+done
