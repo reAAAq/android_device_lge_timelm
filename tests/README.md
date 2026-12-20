@@ -125,7 +125,7 @@ The remaining notes describe the older engineering image. See
 
 ## GPU and decoder
 
-Build kgsl.c, venus.c and vidc.c separately with the ARM32 CM7 static
+Build gpu/kgsl.c, media/venus.c and media/vidc.c separately with the ARM32 CM7 static
 Bionic toolchain. The latter also builds on AArch64 Linux with modern
 V4L2 headers. The phone requires its matching firmware, read/write
 access to /dev/kgsl-3d0, /dev/video32 and /dev/ion, and an engineering
@@ -161,11 +161,11 @@ does not test chroma, seeking, sustained playback or Stagefright.
 On the host, use FFmpeg with libx264 and a software H.264 decoder.
 
 ```sh
-python3 tests/venus-clip.py clip.bin
-python3 tests/venus-clip.py --full-hd hd.bin
+python3 tests/media/venus-clip.py clip.bin
+python3 tests/media/venus-clip.py --full-hd hd.bin
 ```
 
-Cross-compile vidc-stream.c with the same static ARM32 Bionic toolchain,
+Cross-compile media/vidc-stream.c with the same static ARM32 Bionic toolchain,
 adding the CM7 zlib headers and libz.a. Transfer the clips and binary into
 a temporary directory on the phone. Run each probe separately.
 
@@ -223,7 +223,7 @@ dmesg | grep -E 'TFADSP|tfa_dev_start failed|No cal sent'
 For both sessions, confirm increasing hardware pointers during playback,
 one DSP configuration and close event per open, zero HAL errors and
 eventual standby. Check the log for calibration failures even if the
-Java test passes. For a separate direct test, link tests/pcm.c with
+Java test passes. For a separate direct test, link tests/audio/pcm.c with
 hardware/audio/primary.c and hardware/audio/afe.c against CM7 Bionic and the headers in
 external/alsa-lib/include. Run cm7-pcm only after AudioFlinger is idle.
 It checks two one-second silent sessions and restores the mixer control.
