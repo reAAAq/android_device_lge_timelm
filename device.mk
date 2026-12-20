@@ -21,3 +21,10 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += lights.timelm
 
 PRODUCT_PACKAGES += timelm-adbd
+
+PRODUCT_PROPERTY_OVERRIDES += wifi.interface=wlan0
+PRODUCT_PACKAGES += dhcpcd
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/wifi/load:system/bin/timelm-wifi \
+    device/lge/timelm/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
+    frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml

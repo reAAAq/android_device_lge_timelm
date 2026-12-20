@@ -16,3 +16,17 @@ service timelm_wifi /bin/sh /system/bin/timelm-wifi
     user root
     disabled
     oneshot
+
+service wpa_supplicant /lib/timelm/wpa_supplicant -Dnl80211 -iwlan0 -c/data/misc/wifi/wpa_supplicant.conf
+    user root
+    group wifi inet net_admin
+    disabled
+    oneshot
+
+service dhcpcd_wlan0 /system/bin/dhcpcd -ABKL
+    disabled
+    oneshot
+
+service iprenew_wlan0 /system/bin/dhcpcd -n
+    disabled
+    oneshot
