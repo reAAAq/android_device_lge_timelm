@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate paired recovery ZIPs from a checked split release and full source images."""
+"""Generate a bounded two-partition update for a specific installed release."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -38,36 +38,22 @@ def package(out, checks, tools, target):
 
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('release', type=Path, help='verified make-trial --split release')
-p.add_argument('source', type=Path, help='directory with boot.img, system.img, layout and partitions.sha256')
+p.add_argument('release', type=Path, help='verified release with raw system and rev102 boot')
+p.add_argument('source', type=Path, help='installed partition hash manifest')
 p.add_argument('prefix', type=Path)
 args = p.parse_args()
-# A downgrade to another split build must retain the direct userdata layout.
-layout_file = args.source/'layout'
-if not layout_file.is_file():
-    p.error('Record the installed data layout (v1 or v2) in source/layout')
-previous = layout_file.read_text().strip()
-if previous not in ('v1', 'v2'):
-    p.error('Unknown source data layout')
 recovery = Path(__file__).resolve().parents[1]/'recovery'
-tools = {'system-map': args.release/'system-map', 'migrate-data': recovery/'migrate-data'}
+tools = {'system-map': args.release/'system-map'}
 checks = {name: digest(path) for name, path in tools.items()}
-for row in (args.source/'partitions.sha256').read_text().splitlines():
+for row in args.source.read_text().splitlines():
     match = re.fullmatch(r'([0-9a-f]{64})  /dev/block/(?:by-name|mapper)/(boot_a|system_a|recovery_a|dtbo_a|vbmeta_a)', row)
     if not match or match[2] in checks:
         p.error('Unexpected source manifest')
     checks[match[2]] = match[1]
-if len(checks) != 7:
+if len(checks) != 6:
     p.error('Incomplete source manifest')
-old = {'boot': args.source/'boot.img', 'system': args.source/'system.img'}
 new = {'boot': args.release/'rev102-empty-dtbo/boot.img', 'system': args.release/'system.img'}
 for name, spec in [('boot', (100663296, b'ANDROID!', 0)), ('system', (1192992768, b'\x53\xef', 1080))]:
-    checks[name+'-source'] = image(old[name], *spec)
-    if checks.pop(name+'_a') != checks[name+'-source']:
-        p.error('Incorrect source '+name)
+    checks[name+'-source'] = checks.pop(name+'_a')
     checks[name+'-target'] = image(new[name], *spec)
-package(str(args.prefix)+'.zip', dict(checks, layout='v2'), tools, new)
-for name in old:
-    a, b = name+'-source', name+'-target'
-    checks[a], checks[b] = checks[b], checks[a]
-package(str(args.prefix)+'_back.zip', dict(checks, layout=previous), tools, old)
+package(str(args.prefix)+'.zip', checks, tools, new)

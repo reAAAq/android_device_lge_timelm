@@ -38,31 +38,14 @@ metadata
 for part in dtbo_a recovery_a vbmeta_a; do check "$by/$part" "$(field "$part")"; done
 work=$(mktemp -d /tmp/timelm.XXXXXX)
 mapped=0
-mounted=0
-keep=0
 cleanup() {
-    if [ "$mounted" = 1 ]; then umount "$work/volume" || return 1; fi
     if [ "$mapped" = 1 ]; then "$work/system-map" d || return 1; fi
-    if [ "$keep" = 0 ]; then rm -rf "$work"; else ui "Preserved $work for recovery"; fi
+    rm -rf "$work"
 }
 trap cleanup EXIT
-for file in system-map migrate-data; do
-    unzip -p "$zip" "tools/$file" >"$work/$file"
-    check "$work/$file" "$(field "$file")"
-    chmod 0700 "$work/$file"
-done
-goal=$(field layout)
-case "$goal" in v1|v2) ;; *) fail 'Unknown data layout';; esac
-mkdir "$work/volume"
-volume() {
-    mount -t ext4 -o "$1,nosuid,nodev,noexec" "$data" "$work/volume"
-    mounted=1
-    sh "$work/migrate-data" "$work/volume" "$2" "$goal"
-    current=$(cat "$work/volume/.timelm-cm7/format")
-    umount "$work/volume"
-    mounted=0
-}
-volume ro,noload check
+unzip -p "$zip" tools/system-map >"$work/system-map"
+check "$work/system-map" "$(field system-map)"
+chmod 0700 "$work/system-map"
 "$work/system-map" w
 mapped=1
 sleep 1
@@ -88,36 +71,18 @@ if [ "${TIMELM_CHECK_ONLY:-0}" = 1 ]; then
     ui 'Preflight passed. No changes made.'
     exit 0
 fi
-save() {
-    dd if="$1" of="$work/$2.orig" bs=1048576
-    check "$work/$2.orig" "$3"
-}
 write_image() {
     dd if="$1" of="$2" bs=1048576 && sync && blockdev --flushbufs "$2" && [ "$(digest "$2")" = "$3" ]
 }
-save "$boot" boot "$oldboot"
-save "$sys" system "$oldsys"
-keep=1
 ui 'Writing bounded system_a and checking readback'
-if [ "$oldsys" != "$newsys" ] && ! write_image "$work/system" "$sys" "$newsys"; then
-    write_image "$work/system.orig" "$sys" "$oldsys" || fail 'Manual restore required'
-    keep=0
-    fail 'System write failed. Original restored.'
+if [ "$oldsys" != "$newsys" ]; then
+    write_image "$work/system" "$sys" "$newsys" || fail 'System write failed. Stay in Recovery.'
 fi
 metadata
-if [ "$current" != "timelm-cm7-$goal" ]; then
-    ui 'Migrating offline userdata'
-    volume rw apply
-else
-    ui 'Preserving current userdata layout'
-fi
 ui 'Activating boot_a'
-if [ "$oldboot" != "$newboot" ] && ! write_image "$work/boot" "$boot" "$newboot"; then
-    write_image "$work/boot.orig" "$boot" "$oldboot" || fail 'Manual boot restore required'
-    write_image "$work/system.orig" "$sys" "$oldsys" || fail 'Manual system restore required'
-    fail 'Images restored. Run the reverse package to revert data layout.'
+if [ "$oldboot" != "$newboot" ]; then
+    write_image "$work/boot" "$boot" "$newboot" || fail 'Boot write failed. Stay in Recovery.'
 fi
 metadata
-keep=0
 ui "Installed $newboot"
 ui "Verified system_a $newsys"
