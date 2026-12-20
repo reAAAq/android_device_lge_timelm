@@ -99,7 +99,7 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
   Trebuchet own their normal platform functions. The 1080 × 2460 panel
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
-- SurfaceFlinger loads the board's [HWC 0.1 HAL](../../display/hwcomposer.cpp).
+- SurfaceFlinger loads the board's [HWC 0.1 HAL](../../hardware/display/hwcomposer.cpp).
   It submits up to four rectangular, unscaled layers through gralloc's
   existing DRM master. The Qualcomm DPU mixes opaque and premultiplied
   layers in a single atomic commit after a test-only pass. Plane IDs,
@@ -115,7 +115,7 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   The virtual display also uses the software path and checks row padding.
 - CM9's rotation effect requires a framebuffer object that PixelFlinger
   cannot supply. The rotation resources switch directly to the first
-  redrawn layout. [HWC](../../display/rotation.h) recognizes the full-screen
+  redrawn layout. [HWC](../../hardware/display/rotation.h) recognizes the full-screen
   synthetic top layer during relayout and keeps the last scanout in
   place. This avoids sampling a missing texture. HWC 0.1 provides no
   layer names, so the match uses the layer geometry and flags. Matching

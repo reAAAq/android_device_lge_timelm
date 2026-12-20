@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../display/layers.h"
-#include "../display/rotation.h"
+#include "../hardware/display/layers.h"
+#include "../hardware/display/rotation.h"
 
 static timelm::Source input;
 bool timelm::lookupLayer(buffer_handle_t h, Source *out) {
