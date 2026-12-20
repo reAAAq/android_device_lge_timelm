@@ -2,6 +2,7 @@
 #ifndef TIMELM_SYNC_FILE_H
 #define TIMELM_SYNC_FILE_H
 #include <errno.h>
+#include <unistd.h>
 #include <poll.h>
 #include <stdint.h>
 #include <string.h>
