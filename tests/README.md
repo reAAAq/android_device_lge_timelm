@@ -121,7 +121,7 @@ scanout helper assumes a 1080 × 2460 primary and cannot inspect a stack.
 ## Historical CM7 procedures
 
 The remaining notes describe the older engineering image. See
-[validation](../VALIDATION.md) for the actual coverage of this branch.
+[validation](../docs/cm9/VALIDATION.md) for the actual coverage of this branch.
 
 ## GPU and decoder
 

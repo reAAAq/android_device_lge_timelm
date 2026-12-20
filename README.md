@@ -34,8 +34,8 @@ on the existing userdata volume.
   uses the same Dalvik cache directory as the MIUI package installer.
 
 Xiaomi's binaries, keys and generated files stay outside Git. Upstream
-licenses apply. The [CM9 hardware results](VALIDATION.md) and
-[engineering notes](CM9.md) document the parent branch.
+licenses apply. The [CM9 hardware results](docs/cm9/VALIDATION.md) and
+[engineering notes](docs/cm9/README.md) document the parent branch.
 
 ## Build on Linux
 
@@ -65,7 +65,7 @@ For an offline builder set `MIRROR` to a directory containing the four
 named Git projects or populate `$WORK/patchrom/{android,build,miui,tools}`
 at the locked commits. The preparation step verifies clean inputs. The
 build wrapper runs the default make goal with 18 jobs. Set `JOBS` to
-change concurrency. The [optional GPU runtime](CM9.md#optional-app-gpu-runtime)
+change concurrency. The [optional GPU runtime](docs/cm9/README.md#optional-app-gpu-runtime)
 uses the parent branch's local `gpu/.out/apps` layout.
 
 ## Display profiles

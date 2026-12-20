@@ -1,7 +1,7 @@
 # LG V60 ThinQ (timelm) · CyanogenMod 9.1
 
 > Historical reference for the CM9 branch at `ca22480`. See the
-> [MIUI build instructions](README.md) for this branch.
+> [MIUI build instructions](../../README.md) for this branch.
 
 This branch builds Android 4.0.4 (API 15) for the LG V60, SM8250.
 It pairs a 32-bit ARMv7 userspace with the tested LineageOS ARM64 kernel.
@@ -36,10 +36,10 @@ fixture. **Never flash it to the phone.**
 
 The default source-only build can run without external Mesa artifacts.
 For an accelerated build, first build the full product to provide the ARM32
-CRT and libraries. Follow the [Mesa build](gpu/README.md) through `./pack`,
+CRT and libraries. Follow the [Mesa build](../../gpu/README.md) through `./pack`,
 using the patched native-window backend. Keep its `OUT` and `SYSROOT` in
 a separate shell from the Android product build. From `device/lge/timelm/gpu`
-with the [bridge environment](gpu/bridge/README.md) set, run
+with the [bridge environment](../../gpu/bridge/README.md) set, run
 
 ```sh
 ./bridge/build
@@ -58,7 +58,7 @@ On a Linux host with Python 3.10 or newer, set `PRODUCT` to the built
 `out/target/product/timelm` directory. Set `TEMPLATE` to the verified
 rev102 hardware boot image and `BOOT_TOOLS` to a directory containing
 `mkbootimg.py`, `unpack_bootimg.py` and `avbtool.py`. The template is
-pinned by SHA-256 in [pack-timelm](tools/pack-timelm). It supplies the
+pinned by SHA-256 in [pack-timelm](../../tools/pack-timelm). It supplies the
 kernel, DTB, matching ARM64 helpers, module, firmware access and the
 authorized USB debugging key. These inputs are external to this repository.
 
@@ -99,7 +99,7 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
   Trebuchet own their normal platform functions. The 1080 × 2460 panel
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
-- SurfaceFlinger loads the board's [HWC 0.1 HAL](display/hwcomposer.cpp).
+- SurfaceFlinger loads the board's [HWC 0.1 HAL](../../display/hwcomposer.cpp).
   It submits up to four rectangular, unscaled layers through gralloc's
   existing DRM master. The Qualcomm DPU mixes opaque and premultiplied
   layers in a single atomic commit after a test-only pass. Plane IDs,
@@ -115,7 +115,7 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   The virtual display also uses the software path and checks row padding.
 - CM9's rotation effect requires a framebuffer object that PixelFlinger
   cannot supply. The rotation resources switch directly to the first
-  redrawn layout. [HWC](display/rotation.h) recognizes the full-screen
+  redrawn layout. [HWC](../../display/rotation.h) recognizes the full-screen
   synthetic top layer during relayout and keeps the last scanout in
   place. This avoids sampling a missing texture. HWC 0.1 provides no
   layer names, so the match uses the layer geometry and flags. Matching
@@ -132,12 +132,12 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   uses its full request buffer to satisfy the kernel's max_write check.
 - Framework UI drawing remains software based. Composition can use the
   DPU independently of app rendering. With the optional runtime, ordinary
-  GLES apps use Turnip on demand. The [single-app trial](gpu/window/README.md)
+  GLES apps use Turnip on demand. The [single-app trial](../../gpu/window/README.md)
   is a separate diagnostic for a software-only image. The platform's
   high-density phone heap profile and a Trebuchet resource overlay give
   the launcher room for full-resolution widget previews. The device's
   Dalvik configuration single-steps TextView constructor traces after
   reproducible hangs in both Settings and Trebuchet.
-- [USB debugging](tools/usb-adb.py) uses one ADB connection over SSH on
+- [USB debugging](../../tools/usb-adb.py) uses one ADB connection over SSH on
   the USB NCM link. Supply the matching private key and verified host-key
   file. The listener binds to localhost. Recovery has its own USB ADB.

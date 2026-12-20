@@ -1,6 +1,6 @@
 # Adreno 650 on CM9
 
-See the [CM9 product build](../README.md#optional-app-gpu-runtime) for the
+See the [CM9 product build](../docs/cm9/README.md#optional-app-gpu-runtime) for the
 per-app EGL service. The earlier CM7 procedures below describe the backend
 and standalone tests. Keep the standalone trial separate from the system
 EGL driver.
