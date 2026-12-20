@@ -38,7 +38,15 @@ int register_buffer(const uint32_t *a, int fd)
     if (id>=SLOTS || slot>=FRAME_SLOTS || !formats[id] ||
         !eglQuerySurface(display,surfaces[id],EGL_WIDTH,&w) ||
         !eglQuerySurface(display,surfaces[id],EGL_HEIGHT,&h)) return 0;
-    if (!import_frame(&frames[id][slot],display,formats[id],fd,w,h,(int)a[2])) return 0;
+    // Surface can replace a buffer in an existing queue after a resize.
+    // Keep the old import intact until its replacement validates.
+    struct native_frame *old=&frames[id][slot];
+    if (old->surface && (old->surface==eglGetCurrentSurface(EGL_DRAW) ||
+                         old->surface==eglGetCurrentSurface(EGL_READ))) return 0;
+    struct native_frame next={0};
+    if (!import_frame(&next,display,formats[id],fd,w,h,(int)a[2])) return 0;
+    if (old->surface) free_frame(old,display);
+    *old=next;
     imports++;
     return 1;
 }

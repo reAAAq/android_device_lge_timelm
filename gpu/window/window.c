@@ -13,6 +13,7 @@ static struct target {
     int width, height, active;
     unsigned posted;
     int direct, acquired, format, stride;
+    int last, replace;
     android_native_buffer_t *buffers[FRAME_SLOTS];
 } targets[SLOTS];
 static const gralloc_module_t *mapper;
@@ -47,7 +48,7 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
         mapper=(const gralloc_module_t *)module;
     }
     struct target *t=&targets[id];
-    *t=(struct target){.width=w,.height=h,.acquired=-1};
+    *t=(struct target){.width=w,.height=h,.acquired=-1,.last=-1};
 #ifdef TIMELM_APPS
     t->direct=1;
     if (native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
@@ -120,26 +121,37 @@ int begin_window(unsigned id)
         if (!t->active || w->dequeueBuffer(w,&b) || !b) return 0;
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
+        // The queue depth is fixed, but Surface may reallocate individual
+        // GraphicBuffers on rotation. Never evict the current EGL target.
+        if (slot==FRAME_SLOTS) {
+            slot=t->replace;
+            if (slot==t->last) slot=(slot+1)%FRAME_SLOTS;
+            t->replace=(slot+1)%FRAME_SLOTS;
+        }
+        android_native_buffer_t *old=t->buffers[slot];
         const native_handle_t *handle=b->handle;
-        if (slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height ||
+        if (b->width!=t->width || b->height!=t->height ||
             b->stride!=t->stride || b->format!=t->format ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
             w->lockBuffer(w,b) ||
-            (!t->buffers[slot] && !import_buffer(handle->data[0],ARGS(id,slot,b->stride)))) {
+            (old!=b && !import_buffer(handle->data[0],ARGS(id,slot,b->stride)))) {
             __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow",
                 "native import rejected %dx%d stride=%d format=%d slot=%d",
                 b->width,b->height,b->stride,b->format,slot);
             w->cancelBuffer(w,b);
             return 0;
         }
-        if (!t->buffers[slot]) {
+        if (old!=b) {
             b->common.incRef(&b->common);
             t->buffers[slot]=b;
+            if (old) old->common.decRef(&old->common);
         }
         t->acquired=slot;
     }
-    return call(FRAME_SELECT,ARGS(id,t->acquired),NULL,0)!=0;
+    if (!call(FRAME_SELECT,ARGS(id,t->acquired),NULL,0)) return 0;
+    t->last=t->acquired;
+    return 1;
 }
 
 int present_window(unsigned id)
