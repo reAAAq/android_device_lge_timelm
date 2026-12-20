@@ -39,7 +39,7 @@ struct Buffer {
 };
 struct Screen {
     int fd, current;
-    bool simulated, syncOnly;
+    bool simulated, syncOnly, mixed;
     unsigned frames;
     uint32_t connector, crtc;
     drm_mode_modeinfo mode;
@@ -306,10 +306,10 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
             if (screen.frames==2) NOTE("PASS virtual RGBX8888 %dx%d stride=%d alternating",W,H,STRIDE);
         }
     } else {
-        // CM9 has no release fences. Complete the flip before returning
-        // the old front to FramebufferNativeWindow for CPU writes.
-        unsigned shown=0;
-        if (!presentLogical(*b,index,&shown)) {
+        unsigned shown=b->id;
+        bool ok=screen.mixed ? !timelm::commitDpu(b->id) : presentLogical(*b,index,&shown);
+        screen.mixed=false;
+        if (!ok) {
             NOTE("FAIL present fb=%u",b->id);
             failed=true;
             return -EIO;
@@ -340,13 +340,18 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
         Locker::Autolock guard(screenLock);
         return getRelease(h,fence);
     }
-    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX) return -EINVAL;
+    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX && op!=ARM_MIX && op!=DISARM_MIX) return -EINVAL;
     va_list args;
     va_start(args,op);
     Request *r=va_arg(args,Request *);
     va_end(args);
     if (!r) return -EINVAL;
     Locker::Autolock guard(screenLock);
+    if (op==ARM_MIX || op==DISARM_MIX) {
+        if (op==ARM_MIX && !mixedPending()) return -EINVAL;
+        screen.mixed=op==ARM_MIX;
+        return 0;
+    }
     if (op==REPORT) {
         if (!r->text || r->size<=0) return -EINVAL;
         reportDpu(r->text,r->size);
