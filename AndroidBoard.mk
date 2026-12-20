@@ -11,3 +11,8 @@ $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM
 
 # Product property overrides do not trigger regeneration on this build system.
 $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
+
+# The CM9 input dispatcher compares event timestamps with systemTime().
+TIMELM_EVENT_HUB := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libinput_intermediates/EventHub.o
+$(TIMELM_EVENT_HUB): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/init/event_clock.h
+$(TIMELM_EVENT_HUB): $(TARGET_DEVICE_DIR)/init/event_clock.h
