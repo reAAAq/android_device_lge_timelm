@@ -28,8 +28,10 @@ public final class TimelmSwipe {
                     x + fraction * dx, y + fraction * dy, i == 16 ? 0f : 1f, 1f, 0, 1f, 1f, 0, 0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
             try {
-                if (!wm.injectPointerEvent(event, i == 16))
-                    throw new IllegalStateException("motion rejected");
+                if (!wm.injectPointerEvent(event, i == 16)) {
+                    System.err.println("Motion rejected. Check display power and focus.");
+                    System.exit(2);
+                }
             } finally {
                 event.recycle();
             }
