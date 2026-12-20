@@ -33,3 +33,6 @@ BOARD_HAS_VIBRATOR_IMPLEMENTATION := ../../device/lge/timelm/vibrator.c
 WIFI_DRIVER_MODULE_PATH := /lib/timelm/wlan.ko
 WIFI_DRIVER_MODULE_NAME := wlan
 WIFI_FIRMWARE_LOADER := timelm_wifi
+
+# Use the Gingerbread BlueZ JNI and libbluedroid service interface.
+BOARD_HAVE_BLUETOOTH := true

@@ -32,3 +32,5 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += timelm-wifi-watch
 
 PRODUCT_PACKAGES += sensors.timelm
+
+PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
