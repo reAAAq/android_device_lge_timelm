@@ -36,8 +36,18 @@ JAVA
                 -e "/private static boolean sIsAvailable = nIsAvailable();/r $work/policy" \
                 "$src" >"$work/GLES20Canvas.java"
             grep -qF 'sTimelmEnabled' "$work/GLES20Canvas.java"
-            awk -v src="$src" -v dst="$work/GLES20Canvas.java" \
-                '{print ($0 == src ? dst : $0)}' "$list" >"$work/sources"
+            # MiuiSystemUI is a signed prebuilt. Its wallpaper explicitly
+            # requests GLES2 when isHighEndGfx returns true, even if the
+            # process uses software Views. Keep that decision process-local.
+            am=frameworks/base/core/java/android/app/ActivityManager.java
+            grep -qxF "$am" "$list"
+            sed '/static public boolean isHighEndGfx(Display display) {/a\        if ("com.android.systemui".equals(ActivityThread.currentPackageName())) return false;' \
+                "$am" >"$work/ActivityManager.java"
+            grep -qF '"com.android.systemui".equals(ActivityThread.currentPackageName())' "$work/ActivityManager.java"
+            awk -v src="$src" -v am="$am" -v tmp="$work/" \
+                '$0==src { print tmp "GLES20Canvas.java"; next }
+                 $0==am { print tmp "ActivityManager.java"; next }
+                 { print }' "$list" >"$work/sources"
             args[i]=@$work/sources
             echo 'timelm: process-local HWUI gate enabled'
             "${JAVA_HOME:?}/bin/javac" "${args[@]}"

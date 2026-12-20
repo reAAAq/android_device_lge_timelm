@@ -36,11 +36,6 @@ timelm_egl_loader := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libEGL_interme
 $(timelm_egl_loader): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
 $(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
 
-# Only the SystemUI javac input list is eligible for the Canvas selection.
-timelm_systemui := $(call intermediates-dir-for,APPS,SystemUI,,COMMON)/classes-full-debug.jar
-$(timelm_systemui): $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
-$(timelm_systemui): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
-
 # The API 15 build does not invalidate the JNI stubs on a board flag change.
 timelm_view_jni := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libandroid_runtime_intermediates
 # A display list can outlive the Java Bitmap, Shader, Path or ColorFilter.
