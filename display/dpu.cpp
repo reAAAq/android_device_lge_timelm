@@ -100,6 +100,9 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
     }
     if (!planStack(layers,n)) { ++d.rejected; return false; }
     Slot *back=d.slots[1-d.bank];
+    // A smaller stack no longer needs the old higher-z surfaces. Only
+    // release slots in the idle bank, after a completed blocking flip.
+    for (int i=n;i<MAX_LAYERS;++i) back[i].drop(fd);
     for (int i=0;i<n;++i) {
         const Slice &s=layers[i];
         int err=back[i].configure(fd,s);
