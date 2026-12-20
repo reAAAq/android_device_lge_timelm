@@ -1,4 +1,7 @@
-# Android 4.0.4 on LG V60
+# CM9 hardware validation on LG V60
+
+These measurements apply to CyanogenMod. The MIUI variant has its own
+[host checks](README.md). Its hardware behavior still needs validation.
 
 The tested product is `cm_timelm-eng`, CM 9.1.0, API 15. The hardware
 is Timelm LAO rev 1.02 on slot A. The D4 rotation fix was packaged at
