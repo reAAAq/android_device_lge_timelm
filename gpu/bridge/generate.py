@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Derive matching typed calls from the actual Gingerbread API headers."""
+import hashlib
+from pathlib import Path
+import re
+import sys
+
+include = Path(sys.argv[1])
+out = Path(sys.argv[2])
+methods = {}
+for path in ("GLES/gl.h", "GLES2/gl2.h", "GLES/glext.h"):
+    for line in (include / path).read_text().splitlines():
+        m = re.fullmatch(r"GL_API(?:CALL)?\s+(.+?)\s+GL_APIENTRY\s+(gl\w+) *\((.*)\);", line)
+        if not m:
+            continue
+        ret, name, params = m.groups()
+        if "glext" in path and not name.startswith("glDrawTex"):
+            continue
+        params = re.sub(r"\b(\w+)\[4\]", r"*\1", params)
+        p = [] if params == "void" else params.split(",")
+        types = [re.sub(r"\w+$", "", arg.strip()).strip() for arg in p]
+        methods[name] = ret, types
+
+# Scalar state mirrored by the client is used to snapshot array data on draw.
+hooks = {
+    "glBindBuffer": "binding(x0,x1);",
+    "glPixelStorei": "alignment(x0,x1);",
+    "glClientActiveTexture": "client_unit(x0);",
+    "glEnableClientState": "enable_array(x0,1);",
+    "glDisableClientState": "enable_array(x0,0);",
+    "glEnableVertexAttribArray": "enable_attrib(x0,1);",
+    "glDisableVertexAttribArray": "enable_attrib(x0,0);",
+}
+client, worker, ops, names = [], [], [], []
+for name, (ret, types) in sorted(methods.items()):
+    if name in ("glDrawArrays", "glGetError"):
+        continue
+    params = ", ".join(f"{t} x{i}" for i, t in enumerate(types)) or "void"
+    kind, size = "scalar", None
+    if "*" in ret:
+        continue
+    if any("*" in t for t in types):
+        if any("*" in t for t in types[:-1]):
+            continue
+        if re.fullmatch(r"gl(Gen|Delete)(Buffers|Textures|Framebuffers|Renderbuffers)", name):
+            kind = "output" if "Gen" in name else "input"
+            size = "x0"
+        elif re.fullmatch(r"glGet(Shader|Program|BufferParameter|RenderbufferParameter|FramebufferAttachmentParameter)iv", name):
+            kind, size = "output", "1"
+        elif name in ("glGetFloatv", "glGetIntegerv", "glGetFixedv", "glGetBooleanv"):
+            kind, size = "query", "query_count(x0)"
+        elif re.fullmatch(r"gl(Load|Mult)Matrix[fx]", name):
+            kind, size = "input", "16"
+        elif re.fullmatch(r"glUniform(Matrix)?[1-4][fi]v", name):
+            k = int(name[-3])
+            kind, size = "input", f"(uint64_t)x1*{k*k if 'Matrix' in name else k}"
+        elif re.fullmatch(r"glVertexAttrib[1-4]fv", name):
+            kind, size = "input", name[-3]
+        elif re.fullmatch(r"glTexParameter[fix]v", name):
+            kind, size = "input", "(x1 == 0x8b9d ? 4 : 1)"
+        elif re.fullmatch(r"glTexEnv[fix]v", name):
+            kind, size = "input", "(x1 == GL_TEXTURE_ENV_COLOR ? 4 : 1)"
+        elif re.fullmatch(r"glGetClipPlane[fx]", name):
+            kind, size = "output", "4"
+        elif re.fullmatch(r"glClipPlane[fx]", name):
+            kind, size = "input", "4"
+        elif name.startswith("glDrawTex"):
+            kind, size = "input", "5"
+        else:
+            continue
+    op = "OP_" + name
+    ops.append(op)
+    names.append(name)
+    args, packed = [], []
+    for i, typ in enumerate(types):
+        if "*" in typ:
+            args.append("(void *)data" if kind == "input" else "(void *)out")
+        elif typ in ("GLfloat", "GLclampf"):
+            args.append(f"real32(a[{i}])")
+            packed.append(f"bits(x{i})")
+        else:
+            args.append(f"({typ})a[{i}]")
+            packed.append(f"x{i}")
+    words = "ARGS(" + (",".join(packed) or "0") + ")"
+    send, result = "NULL,0", ""
+    check, after = "", ""
+    sync = ret != "void" or name in ("glFinish", "glFlush")
+    body = hooks.get(name, "")
+    if size:
+        idx = len(types)-1
+        body += f"uint64_t n=({size})*sizeof(*x{idx});"
+        body += f"if(n>REGION-sizeof(struct command)||(n&&!x{idx})){{fail_gl(GL_INVALID_VALUE);return;}}"
+        expr = re.sub(r"\bx(\d+)", r"a[\1]", size)
+        check = f"uint64_t n=({expr})*sizeof({types[-1].replace('const ', '').replace('*','').strip()});"
+        if kind == "input":
+            send = f"x{idx},n"
+            check += "if(n!=cmd->bytes)return 0;"
+        else:
+            sync = True
+            check += "if(n>REGION)return 0;"
+            after = "r->bytes=n;"
+            result = f"if(n && answer.bytes==n)memcpy(x{idx},output,n);"
+    prefix = "return " if ret != "void" else ""
+    action = "call" if sync else "enqueue"
+    body += f"{prefix}{action}({op},{words},{send});{result}"
+    client.append(f"{ret} {name}({params})\n{{ {body} }}")
+    args_t = ", ".join(types) or "void"
+    assignment = "r->value=" if prefix else ""
+    worker.append(f"""case {op}: {{
+    static __eglMustCastToProperFunctionPointerType p;
+    if(!p) p=eglGetProcAddress("{name}");
+    if(!p) return 0;
+    {check}
+    {assignment}(({ret} (*)({args_t}))p)({','.join(args)});
+    {after}
+    return 1;
+}}""")
+version = hashlib.sha256(Path(__file__).with_name("wire.h").read_bytes() +
+                         "\n".join(worker).encode()).hexdigest()[:8]
+(out/"ops.h").write_text(f"#define WIRE_VERSION 0x{version}u\nenum {{ FIRST_OP=SCALAR_BASE,\n" +
+                          ",\n".join(ops) + "\n};\n")
+(out/"encode.inc").write_text("\n".join(client)+"\n")
+(out/"decode.inc").write_text("\n".join(worker)+"\n")
+(out/"lookup.inc").write_text("".join(f"ENTRY({n})\n" for n in names))
+print(f"Generated {len(names)} calls for wire {version}")
