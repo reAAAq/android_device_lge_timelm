@@ -12,8 +12,10 @@ import zlib
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('output', type=Path)
 parser.add_argument('--ffmpeg', default='ffmpeg')
+parser.add_argument('--full-hd', action='store_true')
 args = parser.parse_args()
-width, height, count = 1280, 720, 120
+width, height = (1920, 1080) if args.full_hd else (1280, 720)
+count = 120
 common = [args.ffmpeg, '-loglevel', 'error', '-nostdin']
 with tempfile.TemporaryDirectory() as temp:
     raw = Path(temp) / 'clip.264'

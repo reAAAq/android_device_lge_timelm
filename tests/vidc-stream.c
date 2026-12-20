@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Verify a continuous baseline stream, including reference pictures.
-#define WIDTH 1280
-#define HEIGHT 720
+static unsigned frame_width, frame_height;
+#define WIDTH frame_width
+#define HEIGHT frame_height
 #define FRAMES 120
 #include "vidc-queue.h"
 #include <zlib.h>
@@ -78,8 +79,11 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     if (argc != 2 || !(input = fopen(argv[1], "rb")) ||
         fread(header, sizeof(header), 1, input) != 1 ||
-        memcmp(header, "V60Y", 4) || header[1] != WIDTH ||
-        header[2] != HEIGHT || header[3] != FRAMES) return 2;
+        memcmp(header, "V60Y", 4) || header[3] != FRAMES) return 2;
+    frame_width = header[1];
+    frame_height = header[2];
+    if (!(WIDTH == 1280 && HEIGHT == 720) &&
+        !(WIDTH == 1920 && HEIGHT == 1080)) return 2;
     CHECK(ion = open("/dev/ion", O_RDWR));
     CHECK(video = open("/dev/video32", O_RDWR | O_NONBLOCK));
     configure(&coded, V4L2_PIX_FMT_H264);
@@ -111,6 +115,6 @@ int main(int argc, char **argv)
     close(ion);
     fclose(input);
     if (received != FRAMES) return 1;
-    puts("PASS ARM32 Venus H.264 720p 120 frames, 240 plane checks");
+    printf("PASS ARM32 Venus H.264 %up 120 frames, 240 plane checks\n", HEIGHT);
     return 0;
 }
