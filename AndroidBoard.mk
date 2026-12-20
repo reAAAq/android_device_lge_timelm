@@ -16,3 +16,8 @@ $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
 timelm_egl_loader := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libEGL_intermediates/EGL/Loader.o
 $(timelm_egl_loader): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
 $(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
+
+# Leave the platform's doc-comment-check enabled, including -werror.
+timelm_doc_check := $(call doc-timestamp-for,doc-comment-check)
+$(timelm_doc_check): $(TARGET_DEVICE_DIR)/compat/droiddoc/javadoc
+$(timelm_doc_check): export PATH := $(abspath $(TARGET_DEVICE_DIR)/compat/droiddoc):$(PATH)
