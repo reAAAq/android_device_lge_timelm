@@ -1,4 +1,0 @@
-#!/system/bin/sh
-# SPDX-License-Identifier: Apache-2.0
-export CLASSPATH=/system/framework/pm.jar:/system/framework/timelm-pm.jar
-exec /system/bin/app_process /system/bin org.cyanogenmod.timelm.TimelmPm "$@"
