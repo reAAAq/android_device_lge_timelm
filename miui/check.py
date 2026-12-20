@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from zipfile import ZipFile
 
-import check_dex
+from verify import check_dex
 
 here = Path(__file__).resolve().parent
 work = Path(os.environ['WORK'])

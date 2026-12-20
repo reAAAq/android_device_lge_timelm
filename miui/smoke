@@ -9,7 +9,7 @@ trap 'rm -rf "$lists"' EXIT
 PYTHONPATH="$here" python3 -B - "$WORK/out/target/product/timelm" "$lists" <<'PY'
 from pathlib import Path
 import sys
-from check_dex import Dex
+from verify.check_dex import Dex
 
 product, dest = map(Path, sys.argv[1:])
 system = product / 'system'
@@ -33,7 +33,7 @@ bwrap --unshare-all --die-with-parent --overlay-src "$ROOTFS" --tmp-overlay / \
     --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
     --chdir /tmp/lists /bin/bash -eu -o pipefail -c '
     mkdir -p /data/dalvik-cache /tmp/classes
-    javac -source 1.6 -target 1.6 -d /tmp/classes /src/Probe.java
+    javac -source 1.6 -target 1.6 -d /tmp/classes /src/verify/Probe.java
     java -jar /mnt/host/linux-x86/framework/dx.jar --dex --output=/tmp/probe.jar /tmp/classes
     d=/mnt/target/product/timelm
     BOOTCLASSPATH=$(grep "export BOOTCLASSPATH" "$d/root/init.rc" |

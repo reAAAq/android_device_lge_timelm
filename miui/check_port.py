@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import check
-from apps import APPS
+from verify.apps import APPS
 from check import require
 
 release = Path(sys.argv[1]).resolve()
