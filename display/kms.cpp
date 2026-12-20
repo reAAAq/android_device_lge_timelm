@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #define __user
@@ -24,7 +25,10 @@ bool physicalPlane(int fd, uint32_t blob) {
     data[b.length]=0;
     // Smart DMA virtual planes share a pipe with their parent. They cannot
     // be treated as independent overlays on overlapping screen regions.
-    return strstr(data,"pixel_formats=") && !strstr(data,"primary_smart_plane_id=");
+    if (!strstr(data,"pixel_formats=") || strstr(data,"primary_smart_plane_id=")) return false;
+    if (!SCALED) return true;
+    const char *up=strstr(data,"max_upscale=");
+    return up && atoi(up+strlen("max_upscale="))>=2;
 }
 
 bool properties(int fd, Plane *p, bool primary) {
@@ -49,7 +53,10 @@ bool properties(int fd, Plane *p, bool primary) {
             if (!strcmp(prop.name,fields[k])) p->property[k]=ids[i];
     }
     for (int k=0;k<PLANE_FIELDS;++k) if (!p->property[k]) return false;
-    return type==(primary ? 1 : 0) && physicalPlane(fd,blob);
+    // SDE also advertises idle scaling-capable VIG pipes as Primary.
+    // Only claim unbound pipes with a compatible CRTC and atomic TEST_ONLY.
+    bool suitable=primary ? type==1 : (type==0 || (SCALED && type==1));
+    return suitable && physicalPlane(fd,blob);
 }
 }
 
@@ -85,10 +92,11 @@ bool Mixer::discover(int card, uint32_t controller) {
         }
         if (!pass && count!=1) return false;
     }
-    return count>=2;
+    return count>=(SCALED ? 1 : 2);
 }
 
-int Mixer::submit(const Placement *stack, int n, int previous, bool test) const {
+int Mixer::submit(const Placement *stack, int n, int previous, bool test,
+                  bool nativeBuffer) const {
     if (n<1 || n>count || previous>count) return -EINVAL;
     uint32_t ids[MAX_LAYERS], counts[MAX_LAYERS], props[MAX_LAYERS*PLANE_FIELDS];
     uint64_t values[MAX_LAYERS*PLANE_FIELDS];
@@ -107,8 +115,15 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test) const 
             continue;
         }
         const Placement &p=stack[i];
-        uint32_t fieldsToSet[]={p.fb,crtc,(uint32_t)p.x,(uint32_t)p.y,
-            (uint32_t)p.width,(uint32_t)p.height,0,0,
+        int x=p.x, y=p.y, w=p.width, h=p.height;
+        if (SCALED && !nativeBuffer) {
+            x=panelEdge(p.x);
+            y=panelEdge(p.y);
+            w=panelEdge(p.x+p.width)-x;
+            h=panelEdge(p.y+p.height)-y;
+        }
+        uint32_t fieldsToSet[]={p.fb,crtc,(uint32_t)x,(uint32_t)y,
+            (uint32_t)w,(uint32_t)h,0,0,
             (uint32_t)p.width<<16,(uint32_t)p.height<<16,
             (uint32_t)i,255,(uint32_t)p.blend};
         counts[i]=PLANE_FIELDS;
