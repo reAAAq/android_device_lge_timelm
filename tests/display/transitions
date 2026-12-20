@@ -1,0 +1,60 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run from jtest, with the unlocked launcher in the foreground.
+set -eu
+rounds=${1:-3}
+case "$rounds" in ''|*[!0-9]*) exit 1 ;; esac
+[ "$rounds" -ge 1 ] && [ "$rounds" -le 12 ] || exit 1
+tmp=transition-$$
+focus() {
+    dumpsys window | /bin/busybox awk '/mCurrentFocus=/ {
+        if (index($0,"com.android.settings/")) print "Settings"
+        else if (index($0,"trebuchet")) print "Home"
+        else print "Other"
+    }'
+}
+state() {
+    read t rest </proc/uptime
+    echo "U $t"
+    page=$(focus)
+    echo "$page"
+    [ "$page" = "$1" ] || exit 2
+    dumpsys SurfaceFlinger | grep '  timelm '
+    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|^com.cyanogenmod.trebuchet$|^com.android.settings$|timelm-ld64$/ {print $2}'); do
+        if [ -r "/proc/$p/stat" ]; then
+            /bin/busybox awk '{print "P",$1,$14+$15}' "/proc/$p/stat"
+        fi
+    done
+}
+pid() { ps | /bin/busybox awk '$NF=="/system/bin/surfaceflinger"{print $2}'; }
+sf=$(pid)
+[ -n "$sf" ] || exit 2
+/bin/busybox awk '/^HW_FB slot=[012] fb=[0-9]+ / { id[substr($2,6)]=substr($3,4) }
+    END {print "SLOTS",id[0],id[1],id[2]}' /data/e84/kms.log
+state Home
+trap 'rm -f "$tmp.cad" "$tmp.usb"' EXIT
+sh usb-samples $((rounds*40/3)) >"$tmp.usb" &
+meter=$!
+i=1
+while [ "$i" -le "$rounds" ]; do
+    for step in open home; do
+        echo "WINDOW $step$i"
+        ./display-cadence 2 >"$tmp.cad" &
+        reader=$!
+        /bin/busybox usleep 110000
+        if [ "$step" = open ]; then
+            am start -W -a android.settings.SETTINGS | grep -E '^Status:|Time:'
+            expected=Settings
+        else
+            input keyevent 3
+            expected=Home
+        fi
+        wait "$reader"
+        state "$expected"
+        cat "$tmp.cad"
+        [ "$sf" = "$(pid)" ] || exit 3
+    done
+    i=$((i+1))
+done
+wait "$meter"
+cat "$tmp.usb"
