@@ -35,7 +35,8 @@ int main(int argc, char **argv)
 {
     int client=argc==3 && !strcmp(argv[2],"client");
     if ((!client && argc!=2) || (strcmp(argv[1],"16") && strcmp(argv[1],"32"))) return 1;
-    unsigned bits=argv[1][0]=='1' ? 16 : 32;
+    unsigned source=argv[1][0]=='1' ? 16 : 32;
+    unsigned bits=client ? 32 : source;
     int fd=open("/dev/card0",O_RDONLY|O_CLOEXEC);
     if (fd<0) fd=open("/dev/dri/card0",O_RDONLY|O_CLOEXEC);
     if (fd<0) return 1;
@@ -68,7 +69,7 @@ int main(int argc, char **argv)
         colors+=check(base,&fb,756,(2*i+1)*2316/16,rgb[i],0);
     /* Allow one quantization step for dithered 565 gray. */
     for (unsigned i=0;i<16;i++)
-        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*2316/16,0x111111*i,bits==16 ? 9 : 0);
+        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*2316/16,0x111111*i,source==16 ? 9 : 0);
     access=5; /* DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ */
     if (ioctl(buf.fd,_IOW('b',0,uint64_t),&access)) return 1;
     munmap((void *)base,bytes);
