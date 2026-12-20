@@ -81,7 +81,10 @@ service is not a general boundary for untrusted apps. A fresh connection
 is required after worker loss. Client array data and shader/texture
 payloads must fit the bounded transport. The prototype supports up to 255
 handles per EGL object kind, eight texture coordinate sets and 16 vertex
-attributes. Element-buffer indices require vertex data in VBOs. General
+attributes. A context can mirror up to 8 MiB of uploaded element buffers,
+including bookkeeping. Mixed draws need a known contiguous range of indices
+in that context. Updating an EBO through another shared context is untested.
+General
 extension forwarding, variable-length GL state queries and the full
 range of pixel formats need further work. The renderer and version strings
 identify the backend.

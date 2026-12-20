@@ -6,6 +6,8 @@ the ARMv7 driver through its own egl.cfg. The [ARM64 service](../bridge/README.m
 has two presentation paths. E10.5 reads RGBA8 from a pbuffer and copies
 rows into a gralloc window with a vertical flip. [E10.6](DIRECT.md)
 lets the GPU render straight into the window's shared backing store.
+[E10.7](APPS.md) defaults to three direct buffers and extends the trial
+to six pinned, unmodified APKs. See the [device measurements](APPS-RESULTS.md).
 
 The trial leaves the normal boot configuration intact. While mounted,
 the EGL directory is visible system-wide. The software library stays
@@ -24,7 +26,8 @@ for the tested scenes, rotation, resume and power measurements.
 Use the [bridge build environment](../bridge/README.md#build) with the
 same CM7 host tools and product. From the gpu directory run
 `./mesa` to apply the private Mesa patches, then `./window/package`.
-Copy `$OUT/timelm-e106.tar.gz` to the adb host. The
+Use a fresh Mesa source directory in OUT when upgrading from E10.6.
+Copy `$OUT/timelm-e107.tar.gz` to the adb host. The
 archive contains a test-key APK and private runtime. Keep it local.
 
 Use the authenticated root USB adb session. Start with no prior Vista
@@ -34,15 +37,16 @@ EGL layout. Check that the selected serial is the intended test device.
 ```sh
 adb shell 'getprop ro.product.device; getprop ro.build.version.release; id; ls /system/lib/egl'
 adb shell 'test ! -e /data/data/org.cyanogenmod.timelm.gpu && mkdir -m 700 /data/local/tmp/timelm-e105'
-adb push .out/timelm-e106.tar.gz /data/local/tmp/timelm-e105/
-adb shell 'cd /data/local/tmp/timelm-e105 && tar xzf timelm-e106.tar.gz && sha256sum -cs SHA256SUMS'
+adb push .out/timelm-e107.tar.gz /data/local/tmp/timelm-e105/
+adb shell 'cd /data/local/tmp/timelm-e105 && tar xzf timelm-e107.tar.gz && sha256sum -cs SHA256SUMS'
 adb shell 'cd /data/local/tmp/timelm-e105 && chmod 755 . && chmod 644 TimelmVista.apk && pm install "$PWD/TimelmVista.apk"'
-adb shell 'cd /data/local/tmp/timelm-e105 && /bin/sh ./trial start direct'
+adb shell 'cd /data/local/tmp/timelm-e105 && /bin/sh ./trial start triple'
 ```
 
-Stop on any failed check. Use `start copy` for the readback control.
+Stop on any failed check. For Vista use `start direct` for the two-buffer
+comparison and `start copy` for the readback control.
 The original timelm-e105 directory name is part of the socket path and
-is shared by both modes. To run the demo, unlock the screen and use
+is shared by all modes. To run the demo, unlock the screen and use
 
 ```sh
 adb shell 'am start -n org.cyanogenmod.timelm.gpu/.Vista --ei es 2 --ei wide 0'
