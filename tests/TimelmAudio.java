@@ -27,12 +27,12 @@ public final class TimelmAudio {
                 }
             }
             long deadline = SystemClock.uptimeMillis() + 1500;
-            while (track.getPlaybackHeadPosition() < rate * 2 - rate / 50 &&
+            while (track.getPlaybackHeadPosition() < rate * 2 &&
                     SystemClock.uptimeMillis() < deadline)
                 SystemClock.sleep(20);
             int played = track.getPlaybackHeadPosition();
             System.out.println("AudioTrack rate=" + rate + " frames=" + played);
-            if (played < rate * 2 - rate / 50 || played > rate * 2)
+            if (played != rate * 2)
                 throw new IllegalStateException("Playback head stalled");
             track.stop();
         } finally {
