@@ -29,7 +29,7 @@ class PrimaryStream : public AudioStreamOut {
 public:
     PrimaryStream() : route(AudioSystem::DEVICE_OUT_SPEAKER), writes(0),
                       failures(0), opens(0), lastError(0) {
-        out.pcm = out.control = -1;
+        out.pcm = out.control = out.afe = -1;
         out.route = 0;
     }
     ~PrimaryStream() { standby(); }

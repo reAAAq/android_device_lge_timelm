@@ -17,6 +17,7 @@ enum {
 struct timelm_output {
     int control;
     int pcm;
+    int afe;
     unsigned int route;
 };
 

@@ -10,6 +10,7 @@
 #include <sound/asound.h>
 
 #include "primary.h"
+#include "afe.h"
 
 static int route_set(int ctl, unsigned int id, int enable)
 {
@@ -103,6 +104,10 @@ int timelm_close(struct timelm_output *out, int drain)
         close(out->pcm);
         out->pcm = -1;
     }
+    if (out->afe >= 0) {
+        close(out->afe);
+        out->afe = -1;
+    }
     if (out->control >= 0) {
         if (out->route) {
             int rc = route_set(out->control, out->route, 0);
@@ -119,12 +124,16 @@ int timelm_close(struct timelm_output *out, int drain)
 int timelm_open(struct timelm_output *out)
 {
     int rc;
-    out->pcm = -1;
+    out->pcm = out->afe = -1;
     out->route = 0;
     out->control = open("/dev/snd/controlC0", O_RDWR);
     if (out->control < 0)
         return -errno;
     rc = claim_route(out);
+    if (!rc) {
+        out->afe = timelm_afe_open();
+        if (out->afe < 0) rc = out->afe;
+    }
     if (rc == 0) {
         out->pcm = open("/dev/snd/pcmC0D0p", O_WRONLY | O_NONBLOCK);
         if (out->pcm < 0 || fcntl(out->pcm, F_SETFL, 0) < 0)
