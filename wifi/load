@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Called by Gingerbread's WIFI_FIRMWARE_LOADER after it has inserted wlan.ko.
+set -eu
+status() { /system/bin/toolbox setprop wlan.driver.status "$1"; }
+trap 'status failed' EXIT
+status loading
+exec >/run/timelm-wifi.log 2>&1
+[ -f /run/timelm-fw ] && [ ! -e /run/e7-vm ] || exit 1
+[ ! -e /sys/firmware/devicetree/base/soc/qcom,cnss-qca6390@b0000000/cnss-daemon-support ] || exit 1
+[ "$(/system/bin/toolbox getprop init.svc.qrtr_ns)" = running ] || exit 1
+node() {
+    pair=$(cat "/sys/class/$1/dev")
+    [ ! -c "/dev/$2" ] || rm "/dev/$2"
+    mknod -m 0600 "/dev/$2" c "${pair%:*}" "${pair#*:}"
+}
+# Require both PIL images before QCACLD checks the IPA SMMU domain.
+ipa=/sys/bus/msm_subsys/devices
+[ "$(cat "$ipa/subsys0/name")" = ipa_fws ]
+[ "$(cat "$ipa/subsys1/name")" = ipa_uc ]
+if [ "$(cat "$ipa/subsys0/state")" != ONLINE ]; then
+    node ipa/ipa ipa
+    echo 1 >/dev/ipa
+fi
+for n in $(seq 1 40); do
+    [ "$(cat "$ipa/subsys0/state")" = ONLINE ] &&
+        [ "$(cat "$ipa/subsys1/state")" = ONLINE ] && break
+    sleep 0.1
+done
+[ "$(cat "$ipa/subsys0/state")" = ONLINE ]
+[ "$(cat "$ipa/subsys1/state")" = ONLINE ]
+node wlan/wlan wlan
+echo ON >/dev/wlan
+[ -e /sys/class/net/wlan0 ]
+ip link set dev wlan0 up
+status ok
+trap - EXIT
+echo "wlan0 ready"

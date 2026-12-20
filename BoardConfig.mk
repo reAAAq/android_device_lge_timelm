@@ -28,3 +28,8 @@ BOARD_USES_GENERIC_AUDIO := true
 WITH_DEXPREOPT := false
 
 BOARD_HAS_VIBRATOR_IMPLEMENTATION := ../../device/lge/timelm/vibrator.c
+
+# CM7 loads the matching arm64 kernel module and calls our firmware service.
+WIFI_DRIVER_MODULE_PATH := /lib/timelm/wlan.ko
+WIFI_DRIVER_MODULE_NAME := wlan
+WIFI_FIRMWARE_LOADER := timelm_wifi

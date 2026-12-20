@@ -1,0 +1,18 @@
+
+on boot
+    setprop wifi.interface wlan0
+    mkdir /data/misc/wifi 0770 wifi wifi
+    mkdir /data/misc/dhcp 0770 dhcp dhcp
+    mkdir /data/system/wpa_supplicant 0770 wifi wifi
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    start qrtr_ns
+
+service qrtr_ns /lib/timelm/qrtr-ns -f
+    user root
+    disabled
+    oneshot
+
+service timelm_wifi /bin/sh /system/bin/timelm-wifi
+    user root
+    disabled
+    oneshot
