@@ -3,6 +3,7 @@
 """Check the unpacked CM7 product, ramdisk and sparse ext4 headers."""
 import argparse
 import gzip
+import hashlib
 import struct
 from pathlib import Path
 
@@ -28,6 +29,32 @@ def read_ramdisk(path):
         require(name not in entries and offset + size <= len(data), name)
         entries[name] = (fields[1], data[offset:offset+size])
         offset = (offset + size + 3) & ~3
+
+
+def check_graphics(source, system, lines):
+    manifest = source / "gpu/.out/apps/SHA256SUMS"
+    enabled = manifest.is_file()
+    require(enabled == ("ro.opengles.version=131072" in lines), "GPU property disagrees with staging")
+    client = system / "lib/egl/libGLES_timelm.so"
+    require(client.is_file() == enabled, "EGL client selection")
+    require((system / "lib/egl/libGLES_android.so").is_file(), "software EGL")
+    if not enabled:
+        return
+    require((system / "lib/egl/egl.cfg").read_text().splitlines() ==
+            ["0 0 android", "0 1 timelm"], "EGL selection order")
+    require(b"/dev/socket/timelm_gpu" in client.read_bytes(), "expected the app EGL driver")
+    require((system / "bin/timelm-gpu").read_bytes() ==
+            (source / "gpu/bridge/start-apps").read_bytes(), "renderer startup")
+    targets = {"libGLES_timelm.so": client, "timelm-ld64": system / "bin/timelm-ld64"}
+    names = set()
+    for line in manifest.read_text().splitlines():
+        digest, name = line.split("  ", 1)
+        target = targets.get(name, system / "lib64/timelm" / Path(name).name)
+        require(name not in names and hashlib.sha256(target.read_bytes()).hexdigest() == digest, name)
+        names.add(name)
+    require(set(targets) | {"runtime/timelm-gpud", "runtime/libvulkan_freedreno.so",
+                            "runtime/turnip.json"} <= names, "incomplete GPU runtime")
+    print("PASS application EGL, ARM64 runtime and software fallback")
 
 
 def main():
@@ -66,6 +93,7 @@ def main():
     for daemon in ("hciattach", "bluetoothd", "dbus-daemon", "pand"):
         require((product / "system/bin" / daemon).is_file(), daemon)
     lines = (product / "system/build.prop").read_text().splitlines()
+    check_graphics(source, product / "system", lines)
     for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
                  "ro.build.version.release=2.3.7", "ro.build.version.sdk=10",
                  "ro.product.cpu.abi=armeabi-v7a", "ro.product.cpu.abi2=armeabi",
