@@ -57,8 +57,11 @@ See [VALIDATION.md](VALIDATION.md) for test coverage and known limits.
 
 ## V60 engineering boot
 
-The E9 harness builds a separate 120-second boot image for the rev 1.02
-board. It embeds a subset of the CM7 product, a matching ARM64 kernel and
+The E9 harness builds a separate boot image for the rev 1.02 board.
+CM7 stays running until a manual reboot. To return to recovery, run
+`sync && /bin/to-recovery` in the authenticated USB root shell.
+
+The image embeds a subset of the CM7 product, a matching ARM64 kernel and
 a few ARM64 helpers. Only the 32-bit CM7 runtime participates in Binder.
 The helpers read firmware and sensor calibration from the test phone.
 These files and the debug keys are excluded from the device repository.

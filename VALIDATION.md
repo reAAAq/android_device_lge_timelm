@@ -57,9 +57,10 @@ or a boot on the V60.
 ## Engineering boots on timelm rev 1.02
 
 The tests below use a separate arm64 4.19 kernel with 32-bit Binder,
-a premerged board DTB, the installed device firmware and a timed return
-to recovery. A physical boot may resume the launcher behind Keyguard.
-Only the VM generates test touches.
+a premerged board DTB and the installed device firmware. Earlier tests
+returned to recovery automatically after 120 seconds. Current E9 builds
+leave CM7 running. A physical boot may resume the launcher behind
+Keyguard. Only the VM generates test touches.
 
 | Subsystem | Tested | Outstanding |
 | --- | --- | --- |
