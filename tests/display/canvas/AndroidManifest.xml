@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.cyanogenmod.timelm.canvas">
+    <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
+    <application android:label="Timelm Canvas probe" android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.Black.NoTitleBar">
+        <activity android:name=".CanvasProbe" android:screenOrientation="portrait"
+            android:exported="true"/>
+    </application>
+</manifest>
