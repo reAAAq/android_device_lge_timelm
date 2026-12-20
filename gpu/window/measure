@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run from an unlocked screen. Keep the panel and charger policy unchanged.
+set -eu
+cd /data/local/tmp/timelm-e105
+light_node=brightness
+. ./samples
+vista=org.cyanogenmod.timelm.gpu
+scene() {
+    # The CM7 am launcher sometimes hangs in VM shutdown after delivering the intent.
+    am start -n "$vista/.Vista" --ei es "$1" --ei wide 0 --ei still "$2" >am.log 2>&1 &
+    am_pid=$!
+    /bin/sleep 2
+    kill -9 "$am_pid" 2>/dev/null || :
+    wait "$am_pid" 2>/dev/null || :
+    /bin/sleep 2
+    focused
+    tr '\000' '\n' </run/e83-main.bin | grep '^ES [12]\.' | tail -1
+}
+focused() {
+    dumpsys window | grep -F mCurrentFocus | grep -Fq "$vista/"
+    dumpsys power | grep 'mPowerState=.*SCREEN_BRIGHT_BIT' | grep -q SCREEN_ON_BIT
+    dumpsys window | grep -q 'mRotation=0,'
+}
+for version in 2 1; do
+    scene "$version" 1
+    sample "es${version}_still" 20
+    focused
+    scene "$version" 0
+    sample "es${version}_draw" 40
+    focused
+    scene "$version" 1
+    sample "es${version}_after" 20
+    focused
+done
+echo "PASS window sequence"
