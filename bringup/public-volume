@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Provide CM7 vold a single private FAT32 volume, never the host disk.
+# Provide Android vold a single private FAT32 volume, never the host disk.
 set -eu
 umask 077
 [ -e /run/timelm-data ] && [ ! -e /run/e7-vm ] || exit 1
@@ -36,4 +36,4 @@ fi
 [ -f "$img" ] && [ "$(stat -c %s "$img")" = 4294967296 ] || exit 1
 losetup "$loop" "$img"
 touch /run/timelm-public
-echo 'CM7 public FAT32 attached to loop15'
+echo 'Android public FAT32 attached to loop15'

@@ -45,3 +45,6 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += gralloc.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/bringup/vold.fstab:system/etc/vold.fstab \
+    device/lge/timelm/bringup/public-volume:system/bin/timelm-public
