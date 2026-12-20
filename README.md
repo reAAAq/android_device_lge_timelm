@@ -4,7 +4,7 @@ LG V60 ThinQ（`timelm`）的 Android 4.0.4 设备树。使用 CM9.1 的 32 位�
 [现有 ARM64 内核](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/android-4.0.4)，
 通过小米 MiCode PatchROM 的 `ics` 分支生成 MIUI V4。
 
-[编译与封包](docs/BUILD.md) · [真机验证与已知限制](docs/MIUI-V4.md) · [CM9 历史记录](docs/cm9/README.md)
+[设备树目录](docs/ARCHITECTURE.md) · [编译与封包](docs/BUILD.md) · [真机验证与已知限制](docs/MIUI-V4.md) · [CM9 历史记录](docs/cm9/README.md)
 
 ## 当前版本
 
