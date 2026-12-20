@@ -6,7 +6,7 @@ The phone kernel, board DTB and boot image remain separate build products.
 
 **Build artifacts only. Do not flash these images.** The ext4 sizes are
 offline image budgets. They carry no mapping to the phone's dynamic
-partitions. The build produces no boot, recovery or OTA image.
+partitions. The standard droid target produces no boot, recovery or OTA image.
 
 ## Build from a CM7 source root
 
@@ -17,7 +17,7 @@ the required 32-bit host libraries. CM7's common product also references
 dependency separately. It is not distributed here.
 
 ```sh
-git clone --depth=1 --branch cm-7.2-android-2.3.7 \
+git clone --depth=1 --branch Android-2.3.7/CM7.2 \
     https://github.com/reAAAq/android_device_lge_timelm.git device/lge/timelm
 ./device/lge/timelm/setup-product.sh
 . build/envsetup.sh
@@ -33,7 +33,7 @@ changing products. The setup script adds one relative symlink under
 there when `CM_BUILD` is set. It refuses to overwrite an existing unrelated
 file. The base `full_timelm-eng` target is also registered for bring-up.
 
-## Scope
+## Standalone product scope
 
 - `BoardConfig.mk` selects ARMv7-A with NEON, SMP, the ARM TLS register and
   the armeabi-v7a / armeabi combination. Camera and audio use generic
@@ -45,8 +45,33 @@ file. The base `full_timelm-eng` target is also registered for bring-up.
   helper populates the required character devices and mounts binderfs
   after init replaces /dev. The profile does not coldplug storage.
 - The external kernel must support ARM32 compat, 4 KiB pages, ashmem and
-  Binder protocol 7. The [LG SM8250 kernel baseline](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/cm-7.2-android-2.3.7)
-  alone does not enable the experimental protocol. The QEMU kernel is a
+  Binder protocol 7. The [LG SM8250 kernel baseline](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/Android-2.3.7/CM7.2)
+  requires the optional vendor/timelm-gingerbread.config fragment after
+  kona-perf_defconfig and vendor/timelm.config. The QEMU kernel is a
   separate test build and must never be used on the phone.
 
 See [VALIDATION.md](VALIDATION.md) for test coverage and known limits.
+
+
+## V60 engineering boot
+
+The E9 harness builds a separate 120-second boot image for the rev 1.02
+board. It embeds a subset of the CM7 product, a matching ARM64 kernel and
+a few ARM64 helpers. Only the 32-bit CM7 runtime participates in Binder.
+The helpers read firmware and sensor calibration from the test phone.
+These files and the debug keys are excluded from the device repository.
+
+The bringup directory supplies board hooks. The harness inserts these
+into its own init sequence. On a supported ext4 volume, mount-data binds
+only .timelm-cm7/data to Android /data. On an unrecognized filesystem
+the trial keeps its temporary data mount. Confirm /run/timelm-data
+before testing persistence.
+
+tools/boot-ota.py wraps a complete tested boot image with an A-slot
+installer. Supply a fresh sha256sum list for boot_a, dtbo_a, recovery_a
+and vbmeta_a. Sign the resulting ZIP with signapk -w. The installer checks
+those hashes at install time and only writes boot_a. The test packages
+are device specific. Keep a separate copy of the previous boot image.
+The emergency copy in /tmp only survives the current recovery session.
+
+See [the test notes](tests/README.md) for the CM7 hardware probes.
