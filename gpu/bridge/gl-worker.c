@@ -3,6 +3,7 @@
 #include <GLES/gl.h>
 #include <GLES2/gl2.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include "wire.h"
 #include "ops.h"
 #include "formats.h"
@@ -38,6 +39,43 @@ static int vertex_array(const uint32_t *a, const void *data, uint32_t bytes)
     } else glVertexAttribPointer(slot-11,a[1],a[2],a[3],a[4],ptr);
     glBindBuffer(GL_ARRAY_BUFFER, a[7]);
     return 1;
+}
+
+/* GLES queries return a single array element. Determine its actual size
+ * before copying any bytes back to the client's output pointer. */
+static unsigned uniform_size(GLuint program, GLint location)
+{
+    GLint count=0, cap=0;
+    if (location<0) return 0;
+    glGetProgramiv(program,GL_ACTIVE_UNIFORMS,&count);
+    glGetProgramiv(program,GL_ACTIVE_UNIFORM_MAX_LENGTH,&cap);
+    if (cap<=0 || cap>65536) return 0;
+    char *s=malloc(cap+16);
+    if (!s) return 0;
+    unsigned result=0;
+    for (GLint i=0; i<count && !result; ++i) {
+        GLsizei len=0;
+        GLenum type=0;
+        GLint n=0;
+        glGetActiveUniform(program,i,cap,&len,&n,&type,s);
+        char *suffix=strstr(s,"[0]");
+        for (int j=0; j<n; ++j) {
+            if (j && suffix) snprintf(suffix,cap+16-(suffix-s),"[%d]",j);
+            if (glGetUniformLocation(program,s)!=location) continue;
+            switch (type) {
+            case GL_BOOL_VEC2: case GL_FLOAT_VEC2: case GL_INT_VEC2: result=2; break;
+            case GL_BOOL_VEC3: case GL_FLOAT_VEC3: case GL_INT_VEC3: result=3; break;
+            case GL_BOOL_VEC4: case GL_FLOAT_VEC4: case GL_INT_VEC4:
+            case GL_FLOAT_MAT2: result=4; break;
+            case GL_FLOAT_MAT3: result=9; break;
+            case GL_FLOAT_MAT4: result=16; break;
+            default: result=1; break;
+            }
+            break;
+        }
+    }
+    free(s);
+    return result*4;
 }
 
 int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
@@ -93,6 +131,35 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
         r->bytes = a[2] ? len+1 : 0;
         break;
     }
+    case ACTIVE: {
+        GLsizei len=0;
+        if (a[2]>REGION-8) return 0;
+        if (a[3]) glGetActiveUniform(a[0],a[1],a[2],&len,(GLint *)out,(GLenum *)(out+4),(char *)out+8);
+        else glGetActiveAttrib(a[0],a[1],a[2],&len,(GLint *)out,(GLenum *)(out+4),(char *)out+8);
+        r->value=len;
+        r->bytes=8+(a[2] ? len+1 : 0);
+        break;
+    }
+    case ATTACHED: {
+        GLsizei count=0;
+        if (a[1]>REGION/4) return 0;
+        glGetAttachedShaders(a[0],a[1],&count,(GLuint *)out);
+        r->bytes=count*4;
+        break;
+    }
+    case PRECISION:
+        glGetShaderPrecisionFormat(a[0],a[1],(GLint *)out,(GLint *)(out+8));
+        r->bytes=12;
+        break;
+    case GET_UNIFORM:
+        r->bytes=uniform_size(a[0],a[1]);
+        if (a[2]) glGetUniformfv(a[0],a[1],(GLfloat *)out);
+        else glGetUniformiv(a[0],a[1],(GLint *)out);
+        break;
+    case BINARY:
+        if (4ULL*a[0]+a[2]!=size) return 0;
+        glShaderBinary(a[0],(const GLuint *)data,a[1],data+4*a[0],a[2]);
+        break;
     case ATTRIBUTE:
     case GET_LOCATION:
         if (!size || data[size-1]) return 0;

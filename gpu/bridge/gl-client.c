@@ -246,11 +246,64 @@ GLint glGetUniformLocation(GLuint p, const GLchar *s)
     return call(GET_LOCATION, ARGS(p,1), s, strlen(s)+1);
 }
 
+static void active(GLuint p, GLuint i, GLsizei capacity, GLsizei *length, GLint *size,
+                   GLenum *type, GLchar *text, unsigned uniform)
+{
+    if (capacity<0 || (unsigned)capacity>REGION-8) { fail_gl(GL_INVALID_VALUE); return; }
+    call(ACTIVE,ARGS(p,i,capacity,uniform),NULL,0);
+    if (answer.bytes < 8 || answer.bytes > 8+(unsigned)capacity) return;
+    if (size) memcpy(size,output,4);
+    if (type) memcpy(type,output+4,4);
+    if (length) *length=answer.value;
+    if (text) memcpy(text,output+8,answer.bytes-8);
+}
+void glGetActiveAttrib(GLuint p, GLuint i, GLsizei m, GLsizei *l, GLint *s, GLenum *t, GLchar *n)
+{
+    active(p,i,m,l,s,t,n,0);
+}
+void glGetActiveUniform(GLuint p, GLuint i, GLsizei m, GLsizei *l, GLint *s, GLenum *t, GLchar *n)
+{
+    active(p,i,m,l,s,t,n,1);
+}
+void glGetAttachedShaders(GLuint p, GLsizei capacity, GLsizei *count, GLuint *shaders)
+{
+    if (capacity<0 || (unsigned)capacity>REGION/4) { fail_gl(GL_INVALID_VALUE); return; }
+    call(ATTACHED,ARGS(p,capacity),NULL,0);
+    if (count) *count=answer.bytes/4;
+    if (shaders && answer.bytes<=4u*capacity) memcpy(shaders,output,answer.bytes);
+}
+void glGetShaderPrecisionFormat(GLenum stage, GLenum precision, GLint *range, GLint *bits_out)
+{
+    call(PRECISION,ARGS(stage,precision),NULL,0);
+    if (answer.bytes==12) { memcpy(range,output,8); memcpy(bits_out,output+8,4); }
+}
+static void uniform_value(GLuint p, GLint loc, void *data, unsigned floating)
+{
+    call(GET_UNIFORM,ARGS(p,loc,floating),NULL,0);
+    if (answer.bytes && answer.bytes<=64) memcpy(data,output,answer.bytes);
+}
+void glGetUniformfv(GLuint p, GLint loc, GLfloat *data) { uniform_value(p,loc,data,1); }
+void glGetUniformiv(GLuint p, GLint loc, GLint *data) { uniform_value(p,loc,data,0); }
+void glShaderBinary(GLsizei n, const GLuint *ids, GLenum type, const void *data, GLsizei len)
+{
+    if (n<=0 || len<0 || 4ULL*n+len>REGION-sizeof(struct command)) {
+        fail_gl(GL_INVALID_VALUE); return;
+    }
+    uint8_t *msg=malloc(4*n+len);
+    if (!msg) { fail_gl(GL_OUT_OF_MEMORY); return; }
+    memcpy(msg,ids,4*n);
+    if (len) memcpy(msg+4*n,data,len);
+    enqueue(BINARY,ARGS(n,type,len),msg,4*n+len);
+    free(msg);
+}
+
 void (*lookup(const char *name))(void)
 {
     if (!name) return NULL;
 #define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
 #include "lookup.inc"
+    ENTRY(glGetActiveAttrib) ENTRY(glGetActiveUniform) ENTRY(glGetAttachedShaders)
+    ENTRY(glGetShaderPrecisionFormat) ENTRY(glGetUniformfv) ENTRY(glGetUniformiv) ENTRY(glShaderBinary)
     ENTRY(glGetPointerv) ENTRY(glPointSizePointerOES) ENTRY(glGetVertexAttribPointerv)
     ENTRY(glGetError) ENTRY(glGetString) ENTRY(glVertexPointer) ENTRY(glColorPointer)
     ENTRY(glNormalPointer) ENTRY(glTexCoordPointer) ENTRY(glVertexAttribPointer)
