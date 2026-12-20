@@ -37,6 +37,7 @@ PRODUCT_PACKAGES += Bluetooth bluetooth.default libbt-vendor audio.a2dp.default 
 PRODUCT_PACKAGES += sensors.timelm
 
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default
+PRODUCT_COPY_FILES += device/lge/timelm/configs/audio/audio_policy.conf:system/etc/audio_policy.conf
 
 # Advertise only capabilities exercised through the Android API.
 TIMELM_FEATURES := touchscreen bluetooth sensor.accelerometer sensor.compass \
