@@ -16,9 +16,10 @@ TARGET_NO_RECOVERY := true
 TARGET_PROVIDES_INIT_RC := true
 TARGET_PROVIDES_INIT_TARGET_RC := true
 
-# Budget for offline ext4 artifacts only. No physical partition mapping.
+# Exact size of the verified system_a linear extent (2330064 sectors).
 TARGET_USERIMAGES_USE_EXT4 := true
-BOARD_SYSTEMIMAGE_PARTITION_SIZE := 536870912
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1192992768
+# The host userdata image is a build fixture. Never flash it to userdata.
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 134217728
 BOARD_FLASH_BLOCK_SIZE := 4096
 
