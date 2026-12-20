@@ -166,6 +166,12 @@ EGLBoolean eglMakeCurrent(EGLDisplay d, EGLSurface w, EGLSurface r, EGLContext c
         return EGL_FALSE;
     }
 #ifdef TIMELM_WINDOW
+    if (!begin_window(ID(w))) {
+        request(d,CURRENT,ARGS(ID(draw),ID(read_surface),ID(current)),NULL);
+        if (draw!=w) bind_window(ID(w),0);
+        error=EGL_BAD_NATIVE_WINDOW;
+        return EGL_FALSE;
+    }
     if (draw!=w) bind_window(ID(draw),0);
 #endif
     draw = w; read_surface = r; current = ctx;
@@ -194,6 +200,11 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
 #ifdef TIMELM_WINDOW
     if (has_window(ID(s))) {
         if (draw!=s || read_surface!=s) { error=EGL_BAD_CURRENT_SURFACE; return EGL_FALSE; }
+        if (direct_window(ID(s))) {
+            if (present_window(ID(s))) return EGL_TRUE;
+            error=EGL_BAD_SURFACE;
+            return EGL_FALSE;
+        }
         if (!request(d,PRESENT,ARGS(ID(s)),NULL) || !post_window(ID(s),output,answer.bytes)) {
             error=EGL_BAD_SURFACE;
             return EGL_FALSE;

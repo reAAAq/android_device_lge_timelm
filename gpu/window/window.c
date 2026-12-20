@@ -3,13 +3,16 @@
 #include <hardware/gralloc.h>
 #include <ui/android_native_buffer.h>
 #include <android/log.h>
-#include "../bridge/wire.h"
+#include <unistd.h>
+#include "../bridge/transport.h"
 #include "window.h"
 
 static struct target {
     ANativeWindow *win;
     int width, height, active;
     unsigned posted;
+    int direct, padded, acquired;
+    android_native_buffer_t *buffers[FRAME_SLOTS];
 } targets[SLOTS];
 static const gralloc_module_t *mapper;
 static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
@@ -36,8 +39,25 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h)
         if (hw_get_module(GRALLOC_HARDWARE_MODULE_ID,&module) || !module) return 0;
         mapper=(const gralloc_module_t *)module;
     }
+    struct target *t=&targets[id];
+    *t=(struct target){.width=w,.height=h,.acquired=-1};
+    t->direct=!access("/data/local/tmp/timelm-e105/direct",F_OK);
+    if (t->direct) {
+        /* A6xx linear RGBA needs 64-byte pitch. CM7 gralloc allocates
+         * tightly packed rows. Crop the extra columns in the consumer. */
+        int stride=(w+15)&~15;
+        if (h%4 || (uint64_t)stride*h*4>REGION) return 0;
+        t->padded=stride!=w;
+        if (t->padded && native_window_set_buffers_geometry(win,stride,h,HAL_PIXEL_FORMAT_RGBA_8888))
+            return 0;
+        android_native_rect_t crop={0,0,w,h};
+        if (native_window_set_crop(win,&crop)) {
+            if (t->padded) native_window_set_buffers_geometry(win,0,0,0);
+            return 0;
+        }
+    }
     win->common.incRef(&win->common);
-    targets[id]=(struct target){win,w,h,0,0};
+    t->win=win;
     return 1;
 }
 int bind_window(unsigned id, int active)
@@ -50,7 +70,14 @@ int bind_window(unsigned id, int active)
             native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
             return 0;
         }
-    } else native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
+    } else {
+        struct target *t=&targets[id];
+        if (t->acquired>=0) {
+            w->cancelBuffer(w,t->buffers[t->acquired]);
+            t->acquired=-1;
+        }
+        native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
+    }
     targets[id].active=active;
     return 1;
 }
@@ -59,8 +86,63 @@ void release_window(unsigned id)
     if (!has_window(id)) return;
     ANativeWindow *w=targets[id].win;
     bind_window(id,0);
+    struct target *t=&targets[id];
+    if (t->padded) native_window_set_buffers_geometry(w,0,0,0);
+    for (int i=0;i<FRAME_SLOTS;i++) {
+        android_native_buffer_t *b=t->buffers[i];
+        if (b) b->common.decRef(&b->common);
+    }
     w->common.decRef(&w->common);
     memset(&targets[id],0,sizeof(targets[id]));
+}
+
+int direct_window(unsigned id) { return has_window(id) && targets[id].direct; }
+
+int begin_window(unsigned id)
+{
+    if (!direct_window(id)) return 1;
+    struct target *t=&targets[id];
+    ANativeWindow *w=t->win;
+    if (t->acquired<0) {
+        android_native_buffer_t *b=NULL;
+        if (!t->active || w->dequeueBuffer(w,&b) || !b) return 0;
+        int slot=0;
+        while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
+        const native_handle_t *handle=b->handle;
+        if (slot==FRAME_SLOTS || b->width!=(t->padded ? ((t->width+15)&~15) : t->width) ||
+            b->height!=t->height || b->format!=HAL_PIXEL_FORMAT_RGBA_8888 ||
+            !handle || handle->numFds!=1 || handle->numInts!=6 ||
+            handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
+            w->lockBuffer(w,b) ||
+            (!t->buffers[slot] && !import_buffer(handle->data[0],ARGS(id,slot,b->stride)))) {
+            __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow",
+                "native import rejected %dx%d stride=%d format=%d slot=%d",
+                b->width,b->height,b->stride,b->format,slot);
+            w->cancelBuffer(w,b);
+            return 0;
+        }
+        if (!t->buffers[slot]) {
+            b->common.incRef(&b->common);
+            t->buffers[slot]=b;
+        }
+        t->acquired=slot;
+    }
+    return call(FRAME_SELECT,ARGS(id,t->acquired),NULL,0)!=0;
+}
+
+int present_window(unsigned id)
+{
+    struct target *t=&targets[id];
+    int slot=t->acquired;
+    if (slot<0 || !call(FRAME_DONE,ARGS(id,slot),NULL,0)) return 0;
+    android_native_buffer_t *b=t->buffers[slot];
+    int stride=b->stride;
+    if (t->win->queueBuffer(t->win,b)) return 0;
+    t->acquired=-1;
+    if (++t->posted==1 || !(t->posted%300))
+        __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d",
+                            t->posted,t->width,t->height,stride);
+    return begin_window(id);
 }
 
 static int copy_rows(const android_native_buffer_t *b, void *dest, const uint8_t *rgba)

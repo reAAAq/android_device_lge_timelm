@@ -3,6 +3,9 @@
 #include <EGL/egl.h>
 int window_geometry(EGLNativeWindowType window, int *width, int *height);
 int attach_window(unsigned id, EGLNativeWindowType window, int width, int height);
+int begin_window(unsigned id);
+int direct_window(unsigned id);
+int present_window(unsigned id);
 void release_window(unsigned id);
 int bind_window(unsigned id, int active);
 int has_window(unsigned id);
