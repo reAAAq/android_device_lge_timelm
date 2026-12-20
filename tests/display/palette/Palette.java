@@ -7,11 +7,15 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.view.View;
+import android.view.WindowManager;
+import android.util.Log;
 
 public final class Palette extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         final boolean rgb565 = getIntent().getIntExtra("bits", 16) == 16;
+        if (getIntent().getBooleanExtra("hwui", false))
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         getWindow().setFormat(rgb565 ? PixelFormat.RGB_565 : PixelFormat.RGBX_8888);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(new View(this) {
@@ -20,6 +24,7 @@ public final class Palette extends Activity {
             private final String[] label = {"1   红   RED", "2   绿   GREEN", "3   蓝   BLUE", "4   黄   YELLOW", "5   青   CYAN", "6   紫   MAGENTA", "7   白   WHITE"};
 
             protected void onDraw(Canvas c) {
+                Log.i("TimelmPalette", "palette hardware=" + c.isHardwareAccelerated());
                 final float w = getWidth(), h = getHeight()/8f;
                 c.drawColor(0xff101010);
                 p.setTextSize(w/21);
