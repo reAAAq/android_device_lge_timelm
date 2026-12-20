@@ -28,6 +28,9 @@ link=(-nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link=
 cc32() { arm-eabi-gcc "${plat[@]}" "${flags[@]}" "${link[@]}" "$@"; }
 cc32 -shared -Wl,-soname,libGLES_timelm.so /mnt/bridge/{transport,egl-client,gl-client}.c \
     -lc -lm "$libgcc" -o /tmp/out/libGLES_timelm.so
+cc32 -DTIMELM_WINDOW -shared -Wl,-Bsymbolic -Wl,-soname,libGLES_timelm.so \
+    /mnt/bridge/{transport,egl-client,gl-client}.c /mnt/window/window.c \
+    -lhardware -llog -landroid -lc -lm "$libgcc" -o /tmp/out/libGLES_timelm_window.so
 probe() {
     local name=$1; shift
     cc32 -Wl,-T,build/core/armelf.x -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,nocopyreloc \
