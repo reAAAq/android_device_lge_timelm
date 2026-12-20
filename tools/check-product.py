@@ -49,11 +49,14 @@ def main():
     for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
-                 "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
+                 "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
         require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
         if "/hw/" in path:
             require(b"HMI\0" in elf, "missing HAL descriptor "+path)
+    require(b"BLUETOOTH_VENDOR_LIB_INTERFACE" in (system/"lib/libbt-vendor.so").read_bytes(),
+            "Bluedroid vendor interface")
+    require((system/"etc/permissions/android.hardware.bluetooth.xml").is_file(), "Bluetooth feature")
     legacy = (system/"lib/libhardware_legacy.so").read_bytes()
     for token in (b"/dev/tspdrv\0", b"vibrator_exists\0", b"/lib/timelm/wlan.ko\0"):
         require(token in legacy, str(token))

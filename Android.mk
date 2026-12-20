@@ -7,6 +7,7 @@ include $(LOCAL_PATH)/rootdir/module.mk
 include $(LOCAL_PATH)/hardware/lights/module.mk
 include $(LOCAL_PATH)/services/adb/module.mk
 include $(LOCAL_PATH)/hardware/wifi/module.mk
+include $(LOCAL_PATH)/hardware/bluetooth/module.mk
 include $(LOCAL_PATH)/hardware/sensors/module.mk
 include $(LOCAL_PATH)/hardware/audio/module.mk
 include $(LOCAL_PATH)/hardware/display/module.mk

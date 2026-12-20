@@ -31,12 +31,15 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += timelm-wifi-watch
 
+PRODUCT_PACKAGES += Bluetooth bluetooth.default libbt-vendor audio.a2dp.default \
+    bt_stack.conf bt_did.conf auto_pair_devlist.conf
+
 PRODUCT_PACKAGES += sensors.timelm
 
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default
 
 # Advertise only capabilities exercised through the Android API.
-TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
+TIMELM_FEATURES := touchscreen bluetooth sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
 PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
     frameworks/native/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
