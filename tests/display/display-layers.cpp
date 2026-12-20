@@ -91,7 +91,18 @@ int main() {
     s[0].blend=HWC_BLENDING_PREMULT;
     assert(!covered(s,3) && planStack(s,3) && s[0].blend==HWC_BLENDING_NONE);
     s[1].blend=HWC_BLENDING_PREMULT;
+    assert(planStack(s,3) && s[1].blend==HWC_BLENDING_NONE);
+    s[1].blend=HWC_BLENDING_PREMULT;
+    --s[1].frame.top;
     assert(!planStack(s,3) && s[1].blend==HWC_BLENDING_PREMULT);
+    ++s[1].frame.top;
+    timelm::Slice home[]={s[1],s[1],s[0],s[2]};
+    home[0].blend=HWC_BLENDING_NONE;
+    home[2].blend=HWC_BLENDING_PREMULT;
+    assert(planStack(home,4) && home[1].blend==HWC_BLENDING_PREMULT &&
+           home[2].blend==HWC_BLENDING_NONE);
+    --home[2].frame.bottom;
+    assert(!planStack(home,4));
     s[1].blend=HWC_BLENDING_NONE;
     s[0].bytes=s[1].bytes=2;
     s[0].rotation=HWC_TRANSFORM_ROT_90;

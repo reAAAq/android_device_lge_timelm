@@ -52,9 +52,9 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     return inside(s->crop,a.width,a.height);
 }
 
-// Fold the lowest premultiplied layer into the HWC 0.1 implicit black
-// backdrop. Its RGB already equals the result of blending over black.
-// All higher translucent layers still require per-pixel blending.
+// A premultiplied pixel over black has unchanged RGB. A disjoint band
+// (e.g. the status bar) can be the bottom layer for its own rectangle.
+// Even one overlapping lower pixel still needs real blending.
 bool planStack(Slice *s, int n) {
     if (n<1 || n>MAX_LAYERS) return false;
     // Large rotated RGB565 games sustain 60 Hz on the D3 path, while
@@ -64,7 +64,16 @@ bool planStack(Slice *s, int n) {
         if (s[i].bytes==2 && (s[i].rotation & HWC_TRANSFORM_ROT_90) &&
             s[i].width()*s[i].height()>=WIDTH*HEIGHT/2) return false;
     }
-    if (s[0].blend==HWC_BLENDING_PREMULT) s[0].blend=HWC_BLENDING_NONE;
+    for (int i=0;i<n;++i) {
+        if (s[i].blend!=HWC_BLENDING_PREMULT) continue;
+        const hwc_rect_t &r=s[i].frame;
+        int j=0;
+        for (;j<i;++j) {
+            const hwc_rect_t &b=s[j].frame;
+            if (r.left<b.right && b.left<r.right && r.top<b.bottom && b.top<r.bottom) break;
+        }
+        if (j==i) s[i].blend=HWC_BLENDING_NONE;
+    }
     return covered(s,n);
 }
 
