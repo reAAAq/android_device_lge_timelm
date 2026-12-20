@@ -80,7 +80,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := libaudio
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := audio/Hardware.cpp audio/primary.c audio/afe.c
+LOCAL_SRC_FILES := audio/Hardware.cpp audio/primary.c audio/afe.c audio/capture.c
 LOCAL_C_INCLUDES := external/alsa-lib/include
 LOCAL_SHARED_LIBRARIES := libcutils libutils libbinder libmedia libhardware_legacy libdl
 LOCAL_WHOLE_STATIC_LIBRARIES := libaudiointerface

@@ -8,6 +8,7 @@
 #include <utils/Log.h>
 #include <utils/threads.h>
 #include "primary.h"
+#include "HandsetInput.h"
 
 namespace android {
 
@@ -107,25 +108,58 @@ public:
 class TimelmHardware : public AudioHardwareBase {
     Mutex lock;
     PrimaryStream *output;
+    HandsetInput *input;
+    bool muted;
 public:
-    TimelmHardware() : output(NULL) {}
-    ~TimelmHardware() { delete output; }
+    TimelmHardware() : output(NULL), input(NULL), muted(false) {}
+    ~TimelmHardware() { delete input; delete output; }
     status_t initCheck() { return NO_ERROR; }
     status_t setVoiceVolume(float) { return INVALID_OPERATION; }
     status_t setMasterVolume(float) { return INVALID_OPERATION; }
-    status_t setMicMute(bool mute) { return mute ? NO_ERROR : INVALID_OPERATION; }
-    status_t getMicMute(bool *mute) {
-        if (!mute) return BAD_VALUE;
-        *mute = true;
+    status_t setMicMute(bool value) {
+        Mutex::Autolock guard(lock);
+        muted = value;
+        if (input) input->setMuted(muted);
         return NO_ERROR;
     }
-    size_t getInputBufferSize(uint32_t, int, int) { return 0; }
-    AudioStreamIn *openInputStream(uint32_t, int *, uint32_t *, uint32_t *,
-            status_t *status, AudioSystem::audio_in_acoustics) {
-        if (status) *status = INVALID_OPERATION;
-        return NULL;
+    status_t getMicMute(bool *value) {
+        if (!value) return BAD_VALUE;
+        Mutex::Autolock guard(lock);
+        *value = muted;
+        return NO_ERROR;
     }
-    void closeInputStream(AudioStreamIn *) {}
+    size_t getInputBufferSize(uint32_t rate, int format, int count) {
+        if (format != AudioSystem::PCM_16_BIT || count < 1 || count > 2 ||
+            rate < 8000 || rate > TIMELM_RATE) return 0;
+        return ((rate + 49) / 50) * count * sizeof(int16_t);
+    }
+    AudioStreamIn *openInputStream(uint32_t device, int *format, uint32_t *channels,
+            uint32_t *rate, status_t *status, AudioSystem::audio_in_acoustics) {
+        Mutex::Autolock guard(lock);
+        unsigned requested = rate ? *rate : 0;
+        unsigned hz = requested <= 8000 && requested ? 8000 :
+                      requested <= 16000 && requested ? 16000 :
+                      requested <= 24000 && requested ? 24000 : TIMELM_RATE;
+        status_t rc = NO_ERROR;
+        if (input || device != AudioSystem::DEVICE_IN_BUILTIN_MIC) rc = INVALID_OPERATION;
+        else if ((format && *format && *format != AudioSystem::PCM_16_BIT) ||
+                 (channels && *channels && *channels != AudioSystem::CHANNEL_IN_MONO) ||
+                 (requested && requested != hz)) rc = BAD_VALUE;
+        if (format) *format = AudioSystem::PCM_16_BIT;
+        if (rate) *rate = hz;
+        if (channels) *channels = AudioSystem::CHANNEL_IN_MONO;
+        if (status) *status = rc;
+        if (rc != NO_ERROR) return NULL;
+        input = new HandsetInput(hz, muted);
+        return input;
+    }
+    void closeInputStream(AudioStreamIn *stream) {
+        Mutex::Autolock guard(lock);
+        if (input == stream) {
+            delete input;
+            input = NULL;
+        }
+    }
     AudioStreamOut *openOutputStream(uint32_t devices, int *format,
             uint32_t *channels, uint32_t *rate, status_t *status) {
         Mutex::Autolock guard(lock);

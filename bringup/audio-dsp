@@ -63,7 +63,7 @@ for n in $(seq 1 12); do
         mkdir -p /dev/snd
         chmod 755 /dev/snd
         stage_afe
-        for node in controlC0 pcmC0D0p; do
+        for node in controlC0 pcmC0D0p pcmC0D0c; do
             dev=$(cat "/sys/class/sound/$node/dev")
             path=/dev/snd/$node
             [ ! -L "$path" ] || exit 1
