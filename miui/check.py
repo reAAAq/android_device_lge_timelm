@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -76,6 +77,39 @@ def check_packages():
     print('PASS MIUI resource ID 0x06 and Android status bar overlay')
 
 
+@lru_cache(None)
+def library(name):
+    path = system / 'lib' / name
+    data = path.read_bytes()
+    require(data[:6] == b'\x7fELF\x01\x01' and data[18:20] == b'\x28\x00', name)
+    output = subprocess.check_output(['readelf', '--dyn-syms', '--wide', '-d', path],
+                                     env=dict(os.environ, LC_ALL='C'), text=True)
+    deps = re.findall(r'\(NEEDED\).*?\[(.*?)\]', output)
+    provided, required = set(), set()
+    for row in output.splitlines():
+        entry = row.split()
+        if len(entry) < 8 or not entry[0].rstrip(':').isdigit():
+            continue
+        binding, visibility, index, symbol = entry[4:8]
+        if index == 'UND':
+            if binding == 'GLOBAL':
+                required.add(symbol)
+        elif binding in ['GLOBAL', 'WEAK'] and visibility in ['DEFAULT', 'PROTECTED']:
+            provided.add(symbol)
+    return deps, provided, required
+
+
+def check_native():
+    # ICS resolves against direct dependencies. A symbol match alone
+    # cannot verify the behavior of a JNI implementation.
+    for name in ['libjni_resource_drm.so', 'libshell.so', 'libshell_jni.so']:
+        deps, exports, imports = library(name)
+        require(deps and imports, 'missing dynamic table for ' + name)
+        missing = imports - exports.union(*(library(dep)[1] for dep in deps))
+        require(not missing, f'{name} unresolved symbols {sorted(missing)}')
+        print('PASS', name, len(imports), 'required ARM symbols')
+
+
 def check_image():
     paths = ['build.prop', 'etc/permissions/miui-framework.xml', 'media/theme/default/icons',
              'media/theme/default/lockscreen', 'media/bootanimation.zip', 'app/SettingsProvider.apk',
@@ -94,5 +128,6 @@ if __name__ == '__main__':
     subprocess.run(['python3', here.parent / 'tools/check-product.py', product], check=True)
     check_sdk()
     check_packages()
+    check_native()
     check_dex.check(product)
     check_image()
