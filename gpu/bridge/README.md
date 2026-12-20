@@ -1,6 +1,6 @@
 # E10.4 offscreen client
 
-This directory tests a native Gingerbread program linked against
+This directory tests a native Android 4.0.4 program linked against
 `libGLES_timelm.so`. It runs with the ROM's 32-bit /system/bin/linker and
 Bionic. A separate ARM64 service uses the [E10.3 Mesa backend](../README.md).
 No library is installed into /system. No start-up service, egl.cfg, gralloc,
@@ -8,18 +8,18 @@ SurfaceFlinger, power policy or kernel change is needed.
 
 ## Build
 
-Start with the [Mesa build](../README.md) on the CM7 build server.
-Keep OUT and SYSROOT exported as absolute paths. Set CM7 to the source
-root, CM7_PRODUCT to the built timelm product (including obj/lib), and
-CM7_ROOTFS to the legacy Linux chroot used for CM7. The client build
-uses bubblewrap, the tree's ARM EABI 4.4.3 compiler and the matching
-Gingerbread CRT objects. The host also needs binutils for the ELF checks.
+Start with the [Mesa build](../README.md) on the CM9 build server.
+Keep OUT and SYSROOT exported as absolute paths. Set CM9 to the source
+root, CM9_PRODUCT to the built timelm product (including obj/lib), and
+CM9_ROOTFS to the legacy Linux chroot used for CM9. The client build
+uses bubblewrap, the tree's arm-linux-androideabi 4.4.x compiler and the matching
+Android 4.0.4 CRT objects. The host also needs binutils for the ELF checks.
 
 ```sh
 cd device/lge/timelm/gpu
-export CM7="$(cd ../../../.. && pwd)"
-export CM7_PRODUCT="$HOME/build/cm7-timelm-out/target/product/timelm"
-export CM7_ROOTFS="$HOME/build/cm7-env/rootfs"
+export CM9="$(cd ../../../.. && pwd)"
+export CM9_PRODUCT="$HOME/build/cm9-timelm/out/target/product/timelm"
+export CM9_ROOTFS="$HOME/build/cm7-env/rootfs"
 export OUT="$PWD/.out"
 export SYSROOT="$OUT/root"
 ./bridge/package
@@ -56,7 +56,7 @@ the correctness checks. All timings use the device's monotonic clock.
    a snapshot on submission. Tickets and replies carry a serial number.
 3. EGL configs, contexts and pbuffers have session-local integer handles.
    `eglMakeCurrent` changes the server binding and the client array state.
-4. The generator reads both Gingerbread GLES headers. It derives typed
+4. The generator reads both Android 4.0.4 GLES headers. It derives typed
    encoders and decoders for scalar and vector calls. A wire version
    computed from the command definitions and generated decoder checks
    client and worker compatibility. Always deploy both from one archive.
@@ -66,7 +66,7 @@ the correctness checks. All timings use the device's monotonic clock.
 6. The arm64 process executes Mesa calls and returns data through the
    reply region. No ARM32 pointer is dereferenced as an ARM64 address.
 
-The CM7 symbol check covers the functions declared by GLES/gl.h and
+The CM9 symbol check covers the functions declared by GLES/gl.h and
 GLES2/gl2.h. It checks exported names. The on-device suite exercises
 selected behavior, including fixed-function arrays, RGB565 sprites,
 GLSL ES 100, negative shader compilation, VBOs, uniforms, indexed drawing,
@@ -89,7 +89,7 @@ extension forwarding, variable-length GL state queries and the full
 range of pixel formats need further work. The renderer and version strings
 identify the backend.
 
-The [separate window test](../window/README.md) exercises CM7's system
+The [separate window test](../window/README.md) exercises CM9's system
 loader, a real SurfaceView, gralloc copies and KMS scanout in one test
 APK. Its display costs are outside the scope of this offscreen suite.
 [E10.6](../window/DIRECT.md) adds direct gralloc import with synchronous

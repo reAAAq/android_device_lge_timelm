@@ -1,13 +1,13 @@
-# CM7 EGL window trial
+# CM9 EGL window trial
 
-This opt-in test targets the timelm Gingerbread engineering image. The
-APK uses the platform's EGL, GLES 1.x and GLES 2.0 libraries. CM7 loads
+This opt-in test targets the timelm Android 4.0.4 engineering image. The
+APK uses the platform's EGL, GLES 1.x and GLES 2.0 libraries. CM9 loads
 the ARMv7 driver through its own egl.cfg. The [ARM64 service](../bridge/README.md)
 has two presentation paths. E10.5 reads RGBA8 from a pbuffer and copies
 rows into a gralloc window with a vertical flip. [E10.6](DIRECT.md)
 lets the GPU render straight into the window's shared backing store.
 [E10.7](APPS.md) defaults to three direct buffers and extends the trial
-to six pinned, unmodified APKs. See the [device measurements](APPS-RESULTS.md).
+to six pinned, unmodified APKs. The [older measurements](APPS-RESULTS.md) are for CM7. See [CM9 validation](../../VALIDATION.md) for results on this branch.
 
 The trial leaves the normal boot configuration intact. While mounted,
 the EGL directory is visible system-wide. The software library stays
@@ -24,7 +24,7 @@ for the tested scenes, rotation, resume and power measurements.
 ## Build and stage
 
 Use the [bridge build environment](../bridge/README.md#build) with the
-same CM7 host tools and product. From the gpu directory run
+same CM9 host tools and product. From the gpu directory run
 `./mesa` to apply the private Mesa patches, then `./window/package`.
 Use a fresh Mesa source directory in OUT when upgrading from E10.6.
 Copy `$OUT/timelm-e107.tar.gz` to the adb host. The
