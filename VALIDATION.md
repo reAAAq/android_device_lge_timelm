@@ -102,6 +102,17 @@ Falling back to the software primary kept GPU rendering in the app.
 HWC uses per-plane staging and ARMv7 rotation. Power savings and
 zero-copy display have not been established.
 
+### RGB565 unpacking
+
+After the D4 measurements, `45b4b76` changed only the 16-bit SDE format
+selection. Android stores red in the high five bits and blue in the low
+five. The [SM8250 display HAL](https://github.com/LineageOS/android_hardware_qcom_display/blob/lineage-20.0-caf-sm8250/sdm/libs/core/drm/hw_device_drm.cpp#L196-L201)
+uses BG16 for this layout. The RGBA, RGBX and software paths are unchanged.
+The full product build, filesystem check and QEMU boot with the previous
+D4 ramdisk passed. The VM reached Trebuchet using software composition.
+Physical CM9 colors after this change remain unverified. Check a 16-bit
+overlay separately from the 32-bit layers.
+
 ## Rotation regression
 
 On `27aa34d`, Settings and Trebuchet separately stalled in the TextView
