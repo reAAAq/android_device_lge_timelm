@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native init handles ueventd coldplug and owns the Android service lifecycle.
 on early-fs
+    mkdir /dev/input 0755 root root
     exec /bin/sh /bin/timelm-prepare
     start timelm_usb
 
