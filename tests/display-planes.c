@@ -40,6 +40,8 @@ int main(void)
         for (unsigned j=0;j<q.count_props;++j) {
             struct drm_mode_get_property prop={.prop_id=props[j]};
             GET(MODE_GETPROPERTY,prop);
+            if (!strncmp(prop.name,"SRC_",4))
+                printf(" %s=%u",prop.name,(unsigned)(values[j]>>16));
             if ((!strncmp(prop.name,"CRTC_",5) && strcmp(prop.name,"CRTC_ID")) ||
                 !strcmp(prop.name,"zpos") || !strcmp(prop.name,"blend_op"))
                 printf(" %s=%d",prop.name,(int)values[j]);

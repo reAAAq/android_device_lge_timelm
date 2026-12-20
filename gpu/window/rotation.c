@@ -10,7 +10,7 @@
 #include <drm.h>
 
 struct plane {
-    unsigned id, pitch;
+    unsigned id, pitch, bpp;
     const volatile uint8_t *base;
 };
 
@@ -22,13 +22,14 @@ static const struct plane *lookup(int fd, unsigned id)
         if (cache[i].id) continue;
         struct drm_mode_fb_cmd fb={.fb_id=id};
         if (ioctl(fd,DRM_IOCTL_MODE_GETFB,&fb)<0 || !fb.handle ||
-            fb.width!=1080 || fb.height!=2460 || fb.bpp!=32 ||
-            fb.pitch<4320 || fb.pitch>16384) return NULL;
+            !((fb.width==1080 && fb.height==2460 && fb.bpp==32) ||
+              (fb.width==720 && fb.height==1544 && fb.bpp==16)) ||
+            fb.pitch<fb.width*(fb.bpp/8) || fb.pitch>16384) return NULL;
         struct drm_mode_map_dumb map={.handle=fb.handle};
         if (ioctl(fd,DRM_IOCTL_MODE_MAP_DUMB,&map)<0) return NULL;
         void *p=mmap(NULL,fb.pitch*fb.height,PROT_READ,MAP_SHARED,fd,map.offset);
         if (p==MAP_FAILED) return NULL;
-        cache[i]=(struct plane){id,fb.pitch,p};
+        cache[i]=(struct plane){id,fb.pitch,fb.bpp,p};
         return &cache[i];
     }
     return NULL;
@@ -62,12 +63,17 @@ int main(void)
         unsigned a=0,b=0;
         /* 18 x 38 sample points inside the application area. */
         for (int y=20;y<1520;y+=40) {
-            const volatile uint32_t *row=(const volatile uint32_t *)(fb->base+y*3/2*fb->pitch);
+            const volatile uint8_t *row=fb->base+(fb->bpp==16 ? y : y*3/2)*fb->pitch;
             for (int x=20;x<720;x+=40) {
                 uint16_t c=src[y*720+x];
-                uint32_t d=row[x*3/2];
                 a+=((c&0xf81f)==0 && (c&0x07e0)>=0x0600);
-                b+=((d&0xff00ff)==0 && (d&0xff00)>=0xc000);
+                if (fb->bpp==16) {
+                    uint16_t d=((const volatile uint16_t *)row)[x];
+                    b+=((d&0xf81f)==0 && (d&0x07e0)>=0x0600);
+                } else {
+                    uint32_t d=((const volatile uint32_t *)row)[x*3/2];
+                    b+=((d&0xff00ff)==0 && (d&0xff00)>=0xc000);
+                }
             }
         }
         if (a>maxram) maxram=a;
