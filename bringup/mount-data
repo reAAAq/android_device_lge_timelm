@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Bind a private subdirectory of a known, unencrypted timelm ext4 filesystem.
+# This never formats a partition and never exposes the host root to Android.
+set -eu
+umask 077
+[ ! -e /run/e7-vm ] || exit 0
+[ ! -e /run/timelm-data ] || exit 0
+[ -c /dev/null ] && grep -q '^tmpfs /data tmpfs ' /proc/mounts || exit 1
+node=/dev/timelm-userdata
+host=/run/timelm-volume
+trap 'umount "$host" 2>/dev/null || :; rm -f "$node"; rmdir "$host" 2>/dev/null || :' EXIT
+for f in /sys/class/block/*/uevent; do
+    grep -qx PARTNAME=userdata "$f" || continue
+    pair=$(cat "${f%/*}/dev")
+    mknod -m 0600 "$node" b "${pair%:*}" "${pair#*:}"
+    break
+done
+[ -b "$node" ]
+# ext4 magic, exact board-specific volume label. Failed checks retain RAM mode.
+[ "$(dd if="$node" bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 53ef ]
+label=$(dd if="$node" bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000')
+[ "$label" = V60UBUNTU ] || [ "$label" = TIMELM_CM7 ]
+mkdir -m 0700 "$host"
+mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" "$host"
+root=$host/.timelm-cm7
+[ ! -L "$root" ]
+if [ ! -e "$root" ]; then
+    mkdir -m 0700 "$root"
+    echo timelm-cm7-v1 >"$root/format"
+fi
+[ -d "$root" ] && [ ! -L "$root/format" ] && [ "$(cat "$root/format")" = timelm-cm7-v1 ] || exit 1
+[ ! -L "$root/data" ]
+[ -d "$root/data" ] || mkdir -m 0771 "$root/data"
+mount -o bind "$root/data" /data
+umount "$host" || { umount /data; exit 1; }
+touch /run/timelm-data
+# Keep framebuffers and transient IPC tests off flash.
+for dir in e84 e7; do
+    mkdir -p "/data/$dir"
+    mount -t tmpfs -o size=32m,nosuid,nodev,mode=0755 tmpfs "/data/$dir"
+done
+echo "persistent data mounted ($label)"
