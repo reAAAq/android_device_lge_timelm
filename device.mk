@@ -50,6 +50,9 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
+# Only declare codecs implemented by this build. Venus is probed separately.
+PRODUCT_COPY_FILES += development/tools/emulator/system/camera/media_codecs.xml:system/etc/media_codecs.xml
+
 PRODUCT_PACKAGES += sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/configs/storage/vold.fstab:system/etc/vold.fstab
 

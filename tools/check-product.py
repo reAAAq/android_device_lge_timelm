@@ -44,7 +44,7 @@ def main():
     require(any(line.startswith("ro.cm.version=10.1") for line in props), "CM version")
     for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
                  "app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
-                 "etc/vold.fstab", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
+                 "etc/media_codecs.xml", "etc/vold.fstab", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
