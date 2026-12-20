@@ -89,7 +89,11 @@ EGLBoolean eglChooseConfig(EGLDisplay d, const EGLint *attrs, EGLConfig *cfg, EG
 #endif
     if (!cfg) n = 0;
     if (n >= SLOTS) n = SLOTS-1;
-    unsigned result = request(d, CONFIGS, ARGS(n), attrs ? attrs : none);
+    unsigned windows = 0;
+#ifdef TIMELM_WINDOW
+    windows = 1;
+#endif
+    unsigned result = request(d, CONFIGS, ARGS(n,windows), attrs ? attrs : none);
     if (!result) return EGL_FALSE;
     *num = result-1;
     if (cfg && n && answer.bytes <= n*4u) memcpy(cfg, output, answer.bytes);

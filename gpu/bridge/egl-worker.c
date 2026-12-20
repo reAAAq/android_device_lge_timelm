@@ -127,6 +127,20 @@ static int present(uint32_t id, uint8_t *out, struct answer *r)
     return 1;
 }
 
+/* CM7 cannot describe 10-bit or floating-point buffers. The imported
+ * image is single-sampled, with no separate multisample resolve target. */
+static int window_format(EGLConfig config)
+{
+    EGLint r, g, b, a, samples;
+    if (!eglGetConfigAttrib(display,config,EGL_RED_SIZE,&r) ||
+        !eglGetConfigAttrib(display,config,EGL_GREEN_SIZE,&g) ||
+        !eglGetConfigAttrib(display,config,EGL_BLUE_SIZE,&b) ||
+        !eglGetConfigAttrib(display,config,EGL_ALPHA_SIZE,&a) ||
+        !eglGetConfigAttrib(display,config,EGL_SAMPLE_BUFFERS,&samples)) return 0;
+    return !samples && ((r==5 && g==6 && b==5 && a==0) ||
+                        (r==8 && g==8 && b==8 && (a==0 || a==8)));
+}
+
 int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
 {
     const uint32_t *a = cmd->a;
@@ -159,8 +173,16 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
     case CONFIGS: {
         EGLConfig found[SLOTS-1];
         if (a[0] >= SLOTS) return 0;
-        if (!eglChooseConfig(display, attrs, a[0] ? found : NULL, a[0], &count)) break;
+        /* Filter before truncating, including the count-only pass. */
+        unsigned limit = a[1] ? SLOTS-1 : a[0];
+        if (!eglChooseConfig(display, attrs, limit ? found : NULL, limit, &count)) break;
         if (count >= SLOTS) count = SLOTS-1;
+        if (a[1]) {
+            int n=0;
+            for (int i=0; i<count; ++i)
+                if (window_format(found[i])) found[n++]=found[i];
+            count = a[0] && a[0]<(unsigned)n ? (int)a[0] : n;
+        }
         for (int i = 0; a[0] && i < count; ++i) {
             uint32_t id = handle(configs, found[i]);
             if (!id) return 0;
