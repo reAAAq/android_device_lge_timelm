@@ -322,7 +322,7 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     if (op==HOLD) {
         // The framebuffer queue can immediately recycle the former front.
         // Keep a staged overlay on screen or preserve the current FB pixels.
-        if (dpuActive()) return 0;
+        if (screen.current<0) return 0;
         Buffer *next=findBuffer(r->target);
         if (!next || next->locked) return -EINVAL;
         Buffer &old=screen.b[screen.current];
@@ -333,7 +333,10 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
             memcpy(next->base,old.base,FRAME_BYTES);
             err=cpuAccess(next->fd,false);
         }
-        if (cpuAccess(old.fd,false) || err || !present(*next)) return -EIO;
+        if (cpuAccess(old.fd,false) || err) return -EIO;
+        if (dpuActive()) {
+            if (replaceDpuBase(next->id)) return -EIO;
+        } else if (!present(*next)) return -EIO;
         screen.current=next-screen.b;
         return 0;
     }

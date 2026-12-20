@@ -68,7 +68,7 @@ struct Slot {
 struct State {
     Mixer mixer;
     Slot slots[2][MAX_LAYERS];
-    Placement plan[MAX_LAYERS];
+    Placement plan[MAX_LAYERS], visible[MAX_LAYERS];
     Slice source[MAX_LAYERS];
     int first;
     int active, pending;
@@ -194,8 +194,24 @@ int commitDpu(unsigned base) {
         d.shown[i].blend=s.blend;
     }
     memset(d.source,0,sizeof(d.source));
+    memcpy(d.visible,d.plan,count*sizeof(Placement));
     d.active=count;
     ++d.frames;
+    return 0;
+}
+
+// During rotation the queue releases the previous target even if HWC
+// keeps the same picture. Rebind a copy below the existing overlays.
+// prepareDpu may already have overwritten the pending plan.
+int replaceDpuBase(unsigned fb) {
+    State &d=state;
+    if (!d.active || !fb) return -EINVAL;
+    Placement next[MAX_LAYERS];
+    memcpy(next,d.visible,d.active*sizeof(Placement));
+    next[0].fb=fb;
+    int err=d.mixer.submit(next,d.active,d.active,false);
+    if (err) { problem("rebind",err); return err; }
+    d.visible[0].fb=fb;
     return 0;
 }
 

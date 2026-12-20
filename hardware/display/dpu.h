@@ -20,6 +20,7 @@ int commitDpu(unsigned base);
 int restorePrimary(unsigned fb);
 void reportDpu(char *out, int size);
 bool dpuActive();
+int replaceDpuBase(unsigned fb);
 void shutdownDpu();
 int openComposer1(const hw_module_t *, const gralloc_module_t *, hw_device_t **);
 }
