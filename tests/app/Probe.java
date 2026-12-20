@@ -81,7 +81,7 @@ public final class Probe extends Service {
                 stopSelf();
             } else if ("media".equals(action)) {
                 for (String key : new String[]{"touchscreen", "sensor.accelerometer", "sensor.gyroscope",
-                        "sensor.compass", "sensor.light", "sensor.proximity", "wifi"})
+                        "sensor.compass", "sensor.light", "sensor.proximity", "wifi", "microphone"})
                     result(key + "=" + getPackageManager().hasSystemFeature("android.hardware." + key));
                 checkMedia();
             } else stopSelf();

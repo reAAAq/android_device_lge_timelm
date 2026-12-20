@@ -44,3 +44,6 @@ TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
 PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
     frameworks/base/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
+
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
