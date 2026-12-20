@@ -35,6 +35,13 @@ def main():
     parser.add_argument("output", type=Path, help="out/target/product/timelm")
     product = parser.parse_args().output
     source = Path(__file__).resolve().parents[1]
+    # CM7 Make can reuse the generic vibrator.o after enabling the board
+    # hook. Both sendit implementations then link, with the local one winning.
+    legacy = (product / "system/lib/libhardware_legacy.so").read_bytes()
+    require(b"/dev/tspdrv\0" in legacy and
+            b"/sys/class/timed_output/vibrator/enable\0" not in legacy,
+            "stale vibrator hook, rebuild libhardware_legacy/vibrator/vibrator.o")
+    print("PASS libhardware_legacy uses the DW7800 device")
     lines = (product / "system/build.prop").read_text().splitlines()
     for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
                  "ro.build.version.release=2.3.7", "ro.build.version.sdk=10",
