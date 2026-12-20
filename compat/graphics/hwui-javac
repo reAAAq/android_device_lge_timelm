@@ -1,0 +1,48 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+args=("$@")
+src=frameworks/base/core/java/android/view/GLES20Canvas.java
+for i in "${!args[@]}"; do
+    case "${args[i]}" in
+        @*/framework_intermediates/classes/java-source-list-uniq)
+            list=${args[i]#@}
+            grep -qxF "$src" "$list"
+            grep -qF 'return sIsAvailable;' "$src"
+            work=$(mktemp -d)
+            trap 'rm -rf "$work"' EXIT
+            cat >"$work/policy" <<'JAVA'
+    private static volatile Boolean sTimelmEnabled;
+    static boolean isAvailable() {
+        if (!sIsAvailable) return false;
+        if (sTimelmEnabled != null) return sTimelmEnabled;
+        int uid = android.os.Process.myUid();
+        if (uid != 1000 && (uid < 10000 || uid >= 20000)) return false;
+        String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
+        String app = android.app.ActivityThread.currentPackageName();
+        if (app == null) return false;
+        boolean home = app.equals("com.cyanogenmod.trebuchet") || app.equals("com.miui.home");
+        boolean ui = mode.equals("ui") || mode.equals("apps");
+        boolean selected = uid == 1000 ? ui && app.equals("com.android.settings")
+                : mode.equals(Integer.toString(uid)) || mode.equals("apps")
+                || (home && (mode.equals("home") || ui))
+                || (ui && app.equals("com.android.systemui"));
+        boolean enabled = selected && new java.io.File("/dev/socket/timelm_gpu").canWrite();
+        sTimelmEnabled = enabled;
+        return enabled;
+    }
+JAVA
+            sed -e '/    static boolean isAvailable() {/,/^    }/d' \
+                -e "/private static boolean sIsAvailable = nIsAvailable();/r $work/policy" \
+                "$src" >"$work/GLES20Canvas.java"
+            grep -qF 'sTimelmEnabled' "$work/GLES20Canvas.java"
+            awk -v src="$src" -v dst="$work/GLES20Canvas.java" \
+                '{print ($0 == src ? dst : $0)}' "$list" >"$work/sources"
+            args[i]=@$work/sources
+            echo 'timelm: process-local HWUI gate enabled'
+            "${JAVA_HOME:?}/bin/javac" "${args[@]}"
+            exit 0 ;;
+    esac
+done
+echo "timelm: framework sources missing" >&2
+exit 1

@@ -30,3 +30,26 @@ $(TIMELM_BT_OBJ)/timelm-adapter.c: $(TIMELM_BLUEZ)/adapter.c $(TARGET_DEVICE_DIR
 	@mkdir -p $(dir $@)
 	@test "$$(grep -Fc 'if (adapter->scan_mode == scan_mode)' $<)" = 1
 	@sed 's/if (adapter->scan_mode == scan_mode)/if (!adapter->up || adapter->scan_mode == scan_mode)/' $< > $@
+
+# Keep the framework checkout untouched. Scope the driver policy to Loader.o.
+timelm_egl_loader := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libEGL_intermediates/EGL/Loader.o
+$(timelm_egl_loader): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
+$(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
+
+# Only the SystemUI javac input list is eligible for the Canvas selection.
+timelm_systemui := $(call intermediates-dir-for,APPS,SystemUI,,COMMON)/classes-full-debug.jar
+$(timelm_systemui): $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
+$(timelm_systemui): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
+
+# The API 15 build does not invalidate the JNI stubs on a board flag change.
+timelm_view_jni := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libandroid_runtime_intermediates
+# A display list can outlive the Java Bitmap, Shader, Path or ColorFilter.
+# All corresponding destructors must use the same HWUI resource cache.
+timelm_hwui_objects := $(addprefix $(timelm_view_jni)/android_view_,GLES20Canvas.o HardwareRenderer.o)
+timelm_hwui_objects += $(addprefix $(timelm_view_jni)/android/graphics/,Bitmap.o Path.o Shader.o ColorFilter.o)
+$(timelm_hwui_objects): $(addprefix $(TARGET_DEVICE_DIR)/,BoardConfig.mk AndroidBoard.mk)
+
+# GLES20Canvas is preloaded in Zygote. Decide eligibility once per app process.
+timelm_framework := $(call intermediates-dir-for,JAVA_LIBRARIES,framework,,COMMON)/classes-full-debug.jar
+$(timelm_framework): $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
+$(timelm_framework): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
