@@ -39,7 +39,7 @@ int main(void)
         printf("plane=%u crtc=%u fb=%u",p.plane_id,p.crtc_id,p.fb_id);
         struct drm_mode_fb_cmd fb={.fb_id=p.fb_id};
         GET(MODE_GETFB,fb);
-        printf(" bpp=%u pitch=%u",fb.bpp,fb.pitch);
+        printf(" fb_size=%ux%u bpp=%u pitch=%u",fb.width,fb.height,fb.bpp,fb.pitch);
         if (fb.handle) {
             struct drm_gem_close release={.handle=fb.handle};
             GET(GEM_CLOSE,release);
@@ -50,6 +50,8 @@ int main(void)
             if ((!strncmp(prop.name,"CRTC_",5) && strcmp(prop.name,"CRTC_ID")) ||
                 !strcmp(prop.name,"zpos") || !strcmp(prop.name,"blend_op"))
                 printf(" %s=%d",prop.name,(int)values[j]);
+            if (!strncmp(prop.name,"SRC_",4))
+                printf(" %s=%.2f",prop.name,(double)values[j]/65536.0);
         }
         putchar('\n');
     }
