@@ -50,8 +50,9 @@ if [ "$(getprop ro.miui.ui.version.name)" = V4 ]; then
        ! pidof com.miui.home ||
        ! find /data/data/com.miui.home/app_clock_bak -type f -size +0c | grep -q clock_ ||
        tr '\000' '\n' </run/main.log | grep -Eq 'Waiting for service miui.shell|prepare back up failed|Fatal signal|FATAL EXCEPTION' ||
-       tr '\000' '\n' </run/system.log | grep -q 'ANR in com.miui.home'; then
-        echo 'FAIL MIUI Home or shell service'
+       tr '\000' '\n' </run/system.log | grep -Eq 'ANR in com[.]miui[.]home|eglConfig not initialized|at com[.]android[.]systemui[.]ImageWallpaper.*initGL'; then
+        echo 'FAIL MIUI Home, wallpaper or shell service'
+        tr '\000' '\n' </run/system.log | grep -E -A6 'FATAL EXCEPTION|eglConfig not initialized|ANR in com.miui.home' | tail -22
         tr '\000' '\n' </run/main.log | grep -E -A6 'Fatal signal|FATAL EXCEPTION|JNI ERROR' | tail -30
         poweroff -f
         exit 1
