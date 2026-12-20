@@ -57,6 +57,10 @@ def main():
             require(b"HMI\0" in elf, "missing HAL descriptor "+path)
     runtime = (system/"lib/libandroid_runtime.so").read_bytes()
     require(b"libhwui.so" in runtime and b"uirenderer" in runtime, "HWUI JNI objects")
+    for resource in (b"EP8SkBitmap", b"EP6SkPath", b"EPNS0_10SkiaShaderE", b"EPNS0_15SkiaColorFilterE"):
+        require(b"ResourceCache10destructor" + resource in runtime,
+                "missing HWUI resource destructor " + resource.decode())
+    require(b"ResourceCache7recycleEP8SkBitmap" in runtime, "HWUI bitmap recycling")
     require(b"debug.timelm.hwui" in (system/"lib/libEGL.so").read_bytes(), "HWUI routing")
     require(b"BLUETOOTH_VENDOR_LIB_INTERFACE" in (system/"lib/libbt-vendor.so").read_bytes(),
             "Bluedroid vendor interface")
