@@ -50,7 +50,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
 PRODUCT_PACKAGES += timelm-sdcard
-PRODUCT_COPY_FILES += device/lge/timelm/bringup/vold.fstab:system/etc/vold.fstab
+PRODUCT_COPY_FILES += device/lge/timelm/services/vold.fstab:system/etc/vold.fstab
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/bin/prepare:root/bin/timelm-prepare \
@@ -58,17 +58,17 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/bin/check:root/bin/timelm-check \
     device/lge/timelm/rootdir/bin/gpu-ready:root/bin/timelm-gpu-ready \
     device/lge/timelm/rootdir/bin/usb:root/bin/timelm-usb \
-    device/lge/timelm/bringup/mount-system:root/bin/timelm-mount-system \
-    device/lge/timelm/bringup/mount-data:root/bin/timelm-data \
-    device/lge/timelm/bringup/adb-session:system/bin/timelm-adb-session
+    device/lge/timelm/services/mount-system:root/bin/timelm-mount-system \
+    device/lge/timelm/services/mount-data:root/bin/timelm-data \
+    device/lge/timelm/services/adb-session:system/bin/timelm-adb-session
 
 TIMELM_SERVICES := clock bluetooth audio-dsp audio-modules sensors
 PRODUCT_COPY_FILES += $(foreach svc,$(TIMELM_SERVICES),\
-    device/lge/timelm/bringup/$(svc):system/bin/timelm-$(svc))
+    device/lge/timelm/services/$(svc):system/bin/timelm-$(svc))
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/bringup/pd-mapper:system/bin/timelm-pd \
-    device/lge/timelm/bringup/mount-firmware:system/bin/timelm-firmware \
-    device/lge/timelm/bringup/audio.load:system/etc/timelm-audio.load
+    device/lge/timelm/services/pd-mapper:system/bin/timelm-pd \
+    device/lge/timelm/services/mount-firmware:system/bin/timelm-firmware \
+    device/lge/timelm/services/audio.load:system/etc/timelm-audio.load
 
 # Host-generated clients and the private AArch64 runtime stay outside git.
 TIMELM_GPU := device/lge/timelm/gpu/.out/apps
