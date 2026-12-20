@@ -2,7 +2,8 @@
 
 The tested product is `cm_timelm-eng`, CM 9.1.0, API 15. The hardware
 is Timelm LAO rev 1.02 on slot A. The D4 rotation fix was packaged at
-`a44b10fb`. The D1–D3 build uses device tree revision `5a45c13`.
+`a44b10fb` and the BG16 correction at `45b4b766`. Both use the D4 boot
+image. The D1–D3 build uses device tree revision `5a45c13`.
 Both `f789ced` and the intermediate display build
 `63ef915` ran on the same device. The storage, radio, audio and sensor
 observations below include earlier measurements on `1ae596d` and `f789ced`.
@@ -25,6 +26,7 @@ observations below include earlier measurements on `1ae596d` and `f789ced`.
 | Build | Target | SHA-256 |
 | --- | --- | --- |
 | D4 | boot_a | `300784e03600a3cce325d3a796946dfedfbcaa383b4a9f27fd6b0513e18236b5` |
+| D4 with BG16 | system_a | `51b7879a5f757e6ade872ffdac3fca266f2877341c309f513083280eb7a6db7d` |
 | D4 | system_a | `fd5c3bf75ceea2b6310e3ff64ed16e1b38644e73f4e5da657d11b3d187f55489` |
 | D3 | boot_a | `54af67d41c9b615c114954c8cc99e45aa0456b257865dd9ba92795eb3159a46e` |
 | D3 | system_a | `7a2287b70fef4e46e1a11729352ad3b56c33e6f121080b0a8041240b6a500603` |
@@ -110,8 +112,22 @@ five. The [SM8250 display HAL](https://github.com/LineageOS/android_hardware_qco
 uses BG16 for this layout. The RGBA, RGBX and software paths are unchanged.
 The full product build, filesystem check and QEMU boot with the previous
 D4 ramdisk passed. The VM reached Trebuchet using software composition.
-Physical CM9 colors after this change remain unverified. Check a 16-bit
-overlay separately from the 32-bit layers.
+
+The V60 passed the Recovery preflight from CM7 and booted the signed
+CM9 package. Both the mounted system image and the display HAL matched
+the build host. The phone mounted its separate CM9 data and cache paths.
+The [palette test](tests/README.md#hardware-color-checks) produced the
+following portrait results on a 1080 × 2316 primary.
+
+| Requested window | Active bits per pixel | Pitch in bytes | Swatches | Gray steps |
+| --- | ---: | ---: | ---: | ---: |
+| RGB565 | 16 | 2176 | 7/7 | 16/16 |
+| RGBX8888 | 32 | 4352 | 7/7 | 16/16 |
+
+Trebuchet returned to four active planes with zero SDE errors. The
+wallpaper, launcher and navigation bar used 32 bits and the status bar
+used 16. The handset owner confirmed both palettes, the desktop and the
+status bar looked correct. No colorimeter measurements were made.
 
 ## Rotation regression
 
