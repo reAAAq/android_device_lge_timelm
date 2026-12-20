@@ -28,7 +28,7 @@ public final class Vista extends Activity implements SurfaceHolder.Callback, Run
     private final Handler handler = new Handler();
     private SurfaceHolder holder;
     private TextView info, title;
-    private boolean resumed, ready, active, landscape;
+    private boolean resumed, ready, active, landscape, still;
     private int width, height, frames, version = 2;
     private long start, last;
 
@@ -74,7 +74,9 @@ public final class Vista extends Activity implements SurfaceHolder.Callback, Run
     }
     private void options(Intent i) {
         int next = i.getIntExtra("es", version) == 1 ? 1 : 2;
-        if (next != version) stopDrawing();
+        boolean freeze = i.getIntExtra("still", 0) == 1;
+        if (next != version || freeze != still) stopDrawing();
+        still = freeze;
         version = next;
         if (i.hasExtra("wide")) orient(i.getIntExtra("wide",0) != 0);
         startDrawing();
@@ -134,7 +136,13 @@ public final class Vista extends Activity implements SurfaceHolder.Callback, Run
     public void run() {
         if (!active) return;
         long tick=SystemClock.uptimeMillis();
-        if (!render((tick-start)*0.001f)) { failure(); return; }
+        if (!render(still ? 0f : (tick-start)*0.001f)) { failure(); return; }
+        if (still) {
+            String stats="ES "+(version==1?"1.1":"2.0")+"   /   "+width+" × "+height+"   /   still";
+            info.setText("Zink + Turnip\n"+stats);
+            Log.i("TimelmVista",stats);
+            return;
+        }
         ++frames;
         long now=SystemClock.uptimeMillis();
         if (now-last>=1000) {
