@@ -43,13 +43,28 @@ static int session(int fd)
     uint32_t serial = 0, commands = 0;
     for (;;) {
         struct ticket t;
-        ssize_t n = recv(fd, &t, sizeof(t), MSG_TRUNC);
+        iov=(struct iovec){&t,sizeof(t)};
+        msg.msg_controllen=sizeof(aux);
+        msg.msg_flags=0;
+        ssize_t n=recvmsg(fd,&msg,MSG_TRUNC|MSG_CMSG_CLOEXEC);
         if (n == 0) break;
         if (n != sizeof(t) || t.serial != ++serial || t.bytes > REGION || !t.bytes) return 1;
         /* Take ownership of the batch before checking any variable lengths. */
         memcpy(snapshot, map, t.bytes);
         struct answer reply = {.serial = serial};
-        for (uint32_t off = 0; off < t.bytes;) {
+        if (msg.msg_flags & (MSG_TRUNC|MSG_CTRUNC)) return 1;
+        c=CMSG_FIRSTHDR(&msg);
+        if (c) {
+            const struct command *cmd=(const void *)snapshot;
+            if (c->cmsg_level!=SOL_SOCKET || c->cmsg_type!=SCM_RIGHTS ||
+                c->cmsg_len!=CMSG_LEN(sizeof(int)) || CMSG_NXTHDR(&msg,c) ||
+                t.bytes!=sizeof(*cmd) || cmd->op!=FRAME_IMPORT || cmd->bytes) return 1;
+            int buffer;
+            memcpy(&buffer,CMSG_DATA(c),sizeof(buffer));
+            reply.value=register_buffer(cmd->a,buffer);
+            close(buffer);
+            ++commands;
+        } else for (uint32_t off = 0; off < t.bytes;) {
             if (t.bytes-off < sizeof(struct command)) return 1;
             const struct command *cmd = (const void *)(snapshot+off);
             off += sizeof(*cmd);

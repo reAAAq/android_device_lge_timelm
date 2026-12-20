@@ -65,13 +65,31 @@ fail:
     return 0;
 }
 
-int submit(void)
+static int flush_batch(int buffer)
 {
     if (fd < 0) return 0;
     if (!used) return 1;
     struct ticket t = {++serial, used};
     ssize_t n;
-    do n = send(fd, &t, sizeof(t), MSG_NOSIGNAL); while (n < 0 && errno == EINTR);
+    if (buffer<0) {
+        do n=send(fd,&t,sizeof(t),MSG_NOSIGNAL); while (n<0 && errno==EINTR);
+    } else {
+        struct iovec iov={&t,sizeof(t)};
+        union { struct cmsghdr align; char data[CMSG_SPACE(sizeof(int))]; } aux;
+        struct msghdr msg;
+        memset(&aux,0,sizeof(aux));
+        memset(&msg,0,sizeof(msg));
+        msg.msg_iov=&iov;
+        msg.msg_iovlen=1;
+        msg.msg_control=aux.data;
+        msg.msg_controllen=sizeof(aux);
+        struct cmsghdr *c=CMSG_FIRSTHDR(&msg);
+        c->cmsg_level=SOL_SOCKET;
+        c->cmsg_type=SCM_RIGHTS;
+        c->cmsg_len=CMSG_LEN(sizeof(buffer));
+        memcpy(CMSG_DATA(c),&buffer,sizeof(buffer));
+        do n=sendmsg(fd,&msg,MSG_NOSIGNAL); while (n<0 && errno==EINTR);
+    }
     if (n == sizeof(t)) {
         do n = recv(fd, &answer, sizeof(answer), 0); while (n < 0 && errno == EINTR);
         if (n == sizeof(answer) && answer.serial == serial && answer.bytes <= REGION) {
@@ -82,6 +100,15 @@ int submit(void)
     fprintf(stderr, "timelm-gpu: lost worker at batch %u\n", serial);
     close_channel();
     return 0;
+}
+
+int submit(void) { return flush_batch(-1); }
+
+/* The one-time import ticket carries exactly one handle, never a GL batch. */
+int import_buffer(int buffer, const uint32_t *args)
+{
+    return buffer>=0 && submit() && queue(FRAME_IMPORT,args,NULL,0) &&
+           flush_batch(buffer) && answer.value;
 }
 
 int queue(uint32_t op, const uint32_t *args, const void *data, size_t bytes)

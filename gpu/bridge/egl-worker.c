@@ -3,12 +3,16 @@
 #include <GLES2/gl2.h>
 #include <stdio.h>
 #include "worker.h"
+#include "../window/native.h"
 #include "../kgsl.h"
 
 static EGLDisplay display;
 static EGLContext contexts[SLOTS];
 static EGLSurface surfaces[SLOTS];
 static EGLConfig configs[SLOTS];
+static EGLConfig formats[SLOTS];
+static struct native_frame frames[SLOTS][FRAME_SLOTS];
+static unsigned imports, presented, readbacks;
 extern int graphics(const struct command *, const uint8_t *, uint8_t *, struct answer *);
 
 static uint32_t handle(void **slots, void *value)
@@ -19,10 +23,48 @@ static uint32_t handle(void **slots, void *value)
     return 0;
 }
 
+static void release_frames(unsigned id)
+{
+    for (unsigned i=0;i<FRAME_SLOTS;i++) free_frame(&frames[id][i],display);
+    formats[id]=NULL;
+}
+
+int register_buffer(const uint32_t *a, int fd)
+{
+    unsigned id=a[0], slot=a[1];
+    EGLint w=0,h=0;
+    if (id>=SLOTS || slot>=FRAME_SLOTS || !formats[id] ||
+        !eglQuerySurface(display,surfaces[id],EGL_WIDTH,&w) ||
+        !eglQuerySurface(display,surfaces[id],EGL_HEIGHT,&h)) return 0;
+    if (!import_frame(&frames[id][slot],display,formats[id],fd,w,h,(int)a[2])) return 0;
+    imports++;
+    return 1;
+}
+
+static int native_command(const struct command *cmd, struct answer *r)
+{
+    unsigned id=cmd->a[0], slot=cmd->a[1];
+    if (cmd->bytes || id>=SLOTS || slot>=FRAME_SLOTS || !formats[id]) return 0;
+    struct native_frame *f=&frames[id][slot];
+    EGLContext context=eglGetCurrentContext();
+    if (!f->surface || !context) return 0;
+    if (cmd->op==FRAME_SELECT) {
+        r->value=eglMakeCurrent(display,f->surface,f->surface,context);
+        if (!r->value) r->error=eglGetError();
+    } else {
+        r->value=finish_frame(f);
+        if (r->value) presented++;
+    }
+    return 1;
+}
+
 void finish_session(void)
 {
     if (display) {
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        for (unsigned i=1;i<SLOTS;i++) if (formats[i]) release_frames(i);
+        if (imports || readbacks)
+            printf("frames imported=%u direct=%u readback=%u\n",imports,presented,readbacks);
         eglTerminate(display);
         eglReleaseThread();
         display = EGL_NO_DISPLAY;
@@ -47,6 +89,7 @@ static int present(uint32_t id, uint8_t *out, struct answer *r)
     if (fbo) glBindFramebuffer(GL_FRAMEBUFFER,0);
     glGetIntegerv(GL_PACK_ALIGNMENT,&pack);
     if (pack!=4) glPixelStorei(GL_PACK_ALIGNMENT,4);
+    readbacks++;
     glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,out);
     if (pack!=4) glPixelStorei(GL_PACK_ALIGNMENT,pack);
     if (fbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
@@ -62,6 +105,8 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
     const EGLint *attrs = (const void *)data;
     EGLint value = 0, count = 0;
     r->value = r->bytes = r->error = 0;
+    if (cmd->op==FRAME_IMPORT) return 0; /* requires a descriptor */
+    if (cmd->op==FRAME_SELECT || cmd->op==FRAME_DONE) return native_command(cmd,r);
     if (cmd->op == PRESENT) return present(a[0],out,r);
     if (cmd->op >= ARRAY)
         return eglGetCurrentContext() && graphics(cmd, data, out, r);
@@ -114,6 +159,7 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
     case PBUFFER:
         if (a[0] >= SLOTS) return 0;
         r->value = handle(surfaces, eglCreatePbufferSurface(display, configs[a[0]], attrs));
+        if (r->value) formats[r->value]=configs[a[0]];
         break;
     case CURRENT:
         if (a[0] >= SLOTS || a[1] >= SLOTS || a[2] >= SLOTS ||
@@ -127,7 +173,10 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
         break;
     case DESTROY_SURF:
         if (a[0] >= SLOTS) return 0;
-        if ((r->value = eglDestroySurface(display, surfaces[a[0]]))) surfaces[a[0]] = NULL;
+        if ((r->value = eglDestroySurface(display, surfaces[a[0]]))) {
+            release_frames(a[0]);
+            surfaces[a[0]]=NULL;
+        }
         break;
     case SWAP:
         if (a[0] >= SLOTS) return 0;

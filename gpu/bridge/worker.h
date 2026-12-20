@@ -2,4 +2,5 @@
 #pragma once
 #include "wire.h"
 int execute(const struct command *, const uint8_t *, uint8_t *, struct answer *);
+int register_buffer(const uint32_t *args, int fd);
 void finish_session(void);
