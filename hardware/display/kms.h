@@ -21,7 +21,7 @@ struct Mixer {
     int count;
 
     bool discover(int card, uint32_t controller);
-    int submit(const Placement *stack, int n, int previous, bool test) const;
+    int submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie=0) const;
 };
 }
 #endif
