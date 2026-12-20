@@ -21,7 +21,7 @@ LOCAL_MODULE := lights.timelm
 LOCAL_PRELINK_MODULE := false
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
-LOCAL_SRC_FILES := lights/lights.c
+LOCAL_SRC_FILES := hardware/lights/lights.c
 LOCAL_CFLAGS := -Wall
 include $(BUILD_SHARED_LIBRARY)
 endif
@@ -45,7 +45,7 @@ ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
 LOCAL_MODULE := timelm-wifi-watch
 LOCAL_MODULE_TAGS := optional
-LOCAL_SRC_FILES := wifi/watch.c
+LOCAL_SRC_FILES := hardware/wifi/watch.c
 LOCAL_C_INCLUDES := external/wpa_supplicant
 LOCAL_SHARED_LIBRARIES := libcutils libwpa_client
 LOCAL_CFLAGS := -std=gnu99 -Wall
@@ -58,7 +58,7 @@ LOCAL_MODULE := sensors.timelm
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := sensors/ssc.c sensors/hal.c
+LOCAL_SRC_FILES := hardware/sensors/ssc.c hardware/sensors/hal.c
 LOCAL_CFLAGS := -std=gnu99 -Wall
 LOCAL_SHARED_LIBRARIES := libc libm
 include $(BUILD_SHARED_LIBRARY)
