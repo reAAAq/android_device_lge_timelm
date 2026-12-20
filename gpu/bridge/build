@@ -15,7 +15,7 @@ worker() {
         -Wl,--export-dynamic-symbol=timelm_kgsl_import -L "$mesa/lib" \
         -Wl,-rpath-link,"$mesa/lib" -lEGL -lGLESv1_CM -lGLESv2
 }
-worker daemon.c apps.c egl-worker.c gl-worker.c -o "$bin/timelm-gpud"
+worker daemon.c apps.c egl-worker.c gl-worker.c image-worker.c -o "$bin/timelm-gpud"
 worker ../window/check-native.c -o "$bin/check-native"
 bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$CM9" /src --ro-bind "$CM9_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \

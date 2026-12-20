@@ -36,9 +36,9 @@ EGLint eglGetError(void) { EGLint e = error; error = EGL_SUCCESS; return e; }
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 {
 #ifdef TIMELM_APPS
-    // SurfaceFlinger, the boot animation and other system UIDs use libagl.
+    // The EGL loader selects Settings and SurfaceFlinger individually.
     uid_t uid = getuid();
-    if (uid < 10000 || uid > 19999 || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
+    if ((uid != 1000 && (uid < 10000 || uid > 19999)) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
 #endif
     return id == EGL_DEFAULT_DISPLAY ? DISPLAY : EGL_NO_DISPLAY;
 }
@@ -61,7 +61,13 @@ const char *eglQueryString(EGLDisplay d, EGLint name)
 {
 #ifdef TIMELM_WINDOW
     /* Do not advertise Mesa's surfaceless EGL extensions as Android APIs. */
-    if (name==EGL_EXTENSIONS) return "";
+    if (name==EGL_EXTENSIONS) {
+#ifdef TIMELM_APPS
+        extern int sf_images(void);
+        if (sf_images()) return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer";
+#endif
+        return "";
+    }
 #endif
     if ((name < EGL_VENDOR || name > EGL_EXTENSIONS) && name != EGL_CLIENT_APIS) { error = EGL_BAD_PARAMETER; return NULL; }
     unsigned i = name == EGL_CLIENT_APIS ? 3 : name-EGL_VENDOR;
@@ -206,6 +212,21 @@ EGLBoolean eglDestroySurface(EGLDisplay d, EGLSurface s)
 #ifdef TIMELM_WINDOW
     release_window(ID(s));
 #endif
+    return EGL_TRUE;
+}
+EGLBoolean eglSurfaceAttrib(EGLDisplay d, EGLSurface s, EGLint attr, EGLint value)
+{
+    if (d != DISPLAY) { error=EGL_BAD_DISPLAY; return EGL_FALSE; }
+    if (!s) { error=EGL_BAD_SURFACE; return EGL_FALSE; }
+    if (attr == EGL_SWAP_BEHAVIOR && value == EGL_BUFFER_DESTROYED) return EGL_TRUE;
+    error = attr == EGL_SWAP_BEHAVIOR ? EGL_BAD_MATCH : EGL_BAD_ATTRIBUTE;
+    return EGL_FALSE;
+}
+EGLBoolean eglReleaseThread(void)
+{
+    if (current && !eglMakeCurrent(DISPLAY,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT))
+        return EGL_FALSE;
+    error=EGL_SUCCESS;
     return EGL_TRUE;
 }
 EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
