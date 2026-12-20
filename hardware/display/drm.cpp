@@ -304,7 +304,7 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
 }
 
 int timelm::control(const gralloc_module_t *, int op, ...) {
-    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX) return -EINVAL;
+    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX && op!=HOLD) return -EINVAL;
     va_list args;
     va_start(args,op);
     Request *r=va_arg(args,Request *);
@@ -318,6 +318,24 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     }
     // Keep the D3 bootstrap and VM independent of physical KMS plane support.
     if (!started || failed || screen.simulated || screen.current<0) return -ENODEV;
+    if (op==HOLD) {
+        // The framebuffer queue can immediately recycle the former front.
+        // Keep a staged overlay on screen or preserve the current FB pixels.
+        if (dpuActive()) return 0;
+        Buffer *next=findBuffer(r->target);
+        if (!next || next->locked) return -EINVAL;
+        Buffer &old=screen.b[screen.current];
+        if (&old==next) return 0;
+        if (cpuAccess(old.fd,true)) return -EIO;
+        int err=cpuAccess(next->fd,true);
+        if (!err) {
+            memcpy(next->base,old.base,FRAME_BYTES);
+            err=cpuAccess(next->fd,false);
+        }
+        if (cpuAccess(old.fd,false) || err || !present(*next)) return -EIO;
+        screen.current=next-screen.b;
+        return 0;
+    }
     if (op==PLAN || op==MIX)
         return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0) ? 0 : -EINVAL;
     Buffer *target=findBuffer(r->target);

@@ -5,7 +5,7 @@
 
 namespace timelm {
 // Private gralloc operations share the original DRM master with hwcomposer.
-enum Operation { PLAN = 0x544d01, PRESENT, REPORT, MIX };
+enum Operation { PLAN = 0x544d01, PRESENT, REPORT, MIX, HOLD };
 struct Request {
     hwc_layer_list_t *list;
     char *text;
@@ -19,6 +19,8 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *, unsigned base);
 int commitDpu(unsigned base);
 int restorePrimary(unsigned fb);
 void reportDpu(char *out, int size);
+bool dpuActive();
 void shutdownDpu();
+int openComposer1(const hw_module_t *, const gralloc_module_t *, hw_device_t **);
 }
 #endif

@@ -199,6 +199,8 @@ void reportDpu(char *out,int size) {
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
 }
 
+bool dpuActive() { return state.active!=0; }
+
 void shutdownDpu() {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         state.slots[i][j].drop(state.mixer.fd);

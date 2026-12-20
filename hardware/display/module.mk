@@ -18,7 +18,7 @@ LOCAL_MODULE := hwcomposer.timelm
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := hardware/display/hwcomposer.cpp
+LOCAL_SRC_FILES := hardware/display/hwcomposer.cpp hardware/display/composer1.cpp
 LOCAL_CFLAGS := -Wall -Wno-missing-field-initializers
-LOCAL_SHARED_LIBRARIES := libhardware libEGL libcutils liblog
+LOCAL_SHARED_LIBRARIES := libhardware libEGL libsync libcutils liblog
 include $(BUILD_SHARED_LIBRARY)

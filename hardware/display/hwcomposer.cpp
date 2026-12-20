@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <errno.h>
+#include <cutils/properties.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,6 +106,9 @@ int openDevice(const hw_module_t *module, const char *name, hw_device_t **out) {
     if (hw_get_module(GRALLOC_HARDWARE_MODULE_ID,&allocator) || !allocator) return -ENODEV;
     const gralloc_module_t *gralloc=reinterpret_cast<const gralloc_module_t *>(allocator);
     if (!gralloc->perform) return -ENODEV;
+    char mode[PROPERTY_VALUE_MAX];
+    property_get("debug.timelm.hwc",mode,"1.1");
+    if (strcmp(mode,"legacy") && !timelm::openComposer1(module,gralloc,out)) return 0;
     Composer *c=static_cast<Composer *>(calloc(1,sizeof(*c)));
     if (!c) return -ENOMEM;
     c->gralloc=gralloc;
