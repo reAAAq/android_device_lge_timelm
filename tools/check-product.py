@@ -48,7 +48,7 @@ def main():
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/timelm-sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
-                 "lib/hw/gralloc.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
+                 "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
         require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
