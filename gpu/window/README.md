@@ -17,6 +17,9 @@ runtime on this development phone. This configuration is unsuitable for
 arbitrary apps. It has one render thread, synchronous readback, a bounded
 8 MiB frame and no native GPU buffer import or explicit fence passing.
 
+See the [V60 results](RESULTS.md) for the tested scenes, rotation, resume
+and power measurements.
+
 ## Build and stage
 
 Use the [bridge build environment](../bridge/README.md#build) with the
