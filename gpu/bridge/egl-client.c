@@ -208,6 +208,21 @@ EGLBoolean eglDestroySurface(EGLDisplay d, EGLSurface s)
 #endif
     return EGL_TRUE;
 }
+EGLBoolean eglSurfaceAttrib(EGLDisplay d, EGLSurface s, EGLint attr, EGLint value)
+{
+    if (d != DISPLAY) { error=EGL_BAD_DISPLAY; return EGL_FALSE; }
+    if (!s) { error=EGL_BAD_SURFACE; return EGL_FALSE; }
+    if (attr == EGL_SWAP_BEHAVIOR && value == EGL_BUFFER_DESTROYED) return EGL_TRUE;
+    error = attr == EGL_SWAP_BEHAVIOR ? EGL_BAD_MATCH : EGL_BAD_ATTRIBUTE;
+    return EGL_FALSE;
+}
+EGLBoolean eglReleaseThread(void)
+{
+    if (current && !eglMakeCurrent(DISPLAY,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT))
+        return EGL_FALSE;
+    error=EGL_SUCCESS;
+    return EGL_TRUE;
+}
 EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
 {
 #ifdef TIMELM_WINDOW

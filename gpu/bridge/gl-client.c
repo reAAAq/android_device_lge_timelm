@@ -143,12 +143,44 @@ GLenum glGetError(void)
     uint32_t e = call(GET_VALUES, ARGS(0), NULL, 0);
     return answer.error ? GL_INVALID_OPERATION : e;
 }
+// Mesa advertises the worker's extension set. Keep format and shader
+// capabilities that use core API calls. Never advertise unforwarded entry
+// points (notably QCOM tiling, debug markers and framebuffer discard).
+static void filter_extensions(char *s)
+{
+    static const char *const keep[] = {
+        "GL_OES_texture_npot", "GL_OES_element_index_uint",
+        "GL_OES_packed_depth_stencil", "GL_OES_rgb8_rgba8",
+        "GL_OES_depth24", "GL_OES_depth32", "GL_OES_standard_derivatives",
+        "GL_OES_texture_float", "GL_OES_texture_half_float",
+        "GL_OES_texture_float_linear", "GL_OES_texture_half_float_linear",
+        "GL_EXT_texture_format_BGRA8888", "GL_EXT_texture_filter_anisotropic",
+        "GL_EXT_texture_rg", "GL_EXT_shader_texture_lod", NULL
+    };
+    char *dst=s, *src=s;
+    while (*src) {
+        while (*src==' ') ++src;
+        size_t n=strcspn(src," ");
+        for (int i=0; keep[i]; ++i) {
+            if (strlen(keep[i])==n && !memcmp(src,keep[i],n)) {
+                if (dst!=s) *dst++=' ';
+                memmove(dst,src,n);
+                dst+=n;
+                break;
+            }
+        }
+        src+=n;
+    }
+    *dst=0;
+}
 const GLubyte *glGetString(GLenum name)
 {
     unsigned idx = name == 0x8b8c ? 4 : name - GL_VENDOR;
     if (idx > 4) { fail_gl(GL_INVALID_ENUM); return NULL; }
-    if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0))
+    if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0)) {
         state->strings[idx] = strdup((char *)output);
+        if (name == GL_EXTENSIONS && state->strings[idx]) filter_extensions(state->strings[idx]);
+    }
     return (const GLubyte *)state->strings[idx];
 }
 
