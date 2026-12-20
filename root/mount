@@ -35,6 +35,12 @@ echo '<5>timelm: system data cache and Binder ready' >/dev/kmsg
 if [ ! -e /run/e7-vm ]; then
     /bin/sh /system/bin/timelm-clock restore || echo 'clock restore failed'
     /bin/sh /system/bin/timelm-firmware || echo 'firmware unavailable'
+    # On first open KGSL loads the SQE and Zap firmware with the caller's
+    # credentials. Initialize once without exposing the private vendor mount
+    # to app UIDs. The subshell closes its GPU context immediately.
+    if [ -e /run/timelm-fw ] && [ -c /dev/kgsl-3d0 ]; then
+        (exec 8<>/dev/kgsl-3d0) || echo 'KGSL firmware initialization failed'
+    fi
     /bin/sh /system/bin/timelm-audio-modules || echo 'audio modules unavailable'
     /bin/sh /system/bin/timelm-bluetooth || echo 'UART unavailable'
 fi
