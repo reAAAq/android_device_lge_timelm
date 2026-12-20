@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+[ ! -e /run/e7-vm ] || exit 0
+export PATH=/bin:/sbin
+while :; do
+    /bin/usb-debug >>/run/usb.log 2>&1
+    sleep 5
+done

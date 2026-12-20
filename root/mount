@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+export PATH=/bin:/sbin:/system/bin
+umask 022
+fail() {
+    echo "<3>timelm: failed $1" >/dev/kmsg
+    if [ -e /run/e7-vm ]; then
+        echo "FAILED $1" >/dev/console
+        poweroff -f
+    else
+        exec /bin/system-failure
+    fi
+}
+exec >/run/mount.log 2>&1
+/bin/sh /bin/timelm-mount-system || fail system_a
+/sbin/timelm_nodes || fail binder
+[ -c /dev/binder ] && [ -c /dev/ashmem ] || fail ipc
+if [ -e /run/e7-vm ]; then
+    mount -t tmpfs -o size=768m tmpfs /data || fail data
+    mount -t tmpfs -o size=128m tmpfs /cache || fail cache
+else
+    /bin/sh /bin/timelm-data || fail userdata
+fi
+mkdir -p /data/e84
+mount -t tmpfs -o size=16m,nosuid,nodev,mode=0750,uid=1000,gid=1003 tmpfs /data/e84 || fail display
+if [ -e /run/e7-vm ]; then
+    touch /data/e84/virtual
+fi
+# The NCM shell has its own libc account database in the ramdisk.
+# Publish Android configuration alongside it before the root turns read-only.
+for f in /system/etc/*; do
+    [ -e "/etc/${f##*/}" ] || ln -s "$f" /etc/
+done
+echo '<5>timelm: system data cache and Binder ready' >/dev/kmsg

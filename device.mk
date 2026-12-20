@@ -48,3 +48,12 @@ PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_d
 PRODUCT_COPY_FILES += \
     device/lge/timelm/bringup/vold.fstab:system/etc/vold.fstab \
     device/lge/timelm/bringup/public-volume:system/bin/timelm-public
+
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/root/prepare:root/bin/timelm-prepare \
+    device/lge/timelm/root/mount:root/bin/timelm-fs \
+    device/lge/timelm/root/check:root/bin/timelm-check \
+    device/lge/timelm/root/usb:root/bin/timelm-usb \
+    device/lge/timelm/bringup/mount-system:root/bin/timelm-mount-system \
+    device/lge/timelm/bringup/mount-data:root/bin/timelm-data \
+    device/lge/timelm/bringup/adb-session:system/bin/timelm-adb-session

@@ -1,4 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-# Run after CM7 init has mounted its own /dev tmpfs.
-on early-init
-    exec /sbin/timelm_nodes
+# Native init handles ueventd coldplug and owns the Android service lifecycle.
+on early-fs
+    exec /bin/sh /bin/timelm-prepare
+    start timelm_usb
+
+on emmc-fs
+    exec /bin/sh /bin/timelm-fs
+
+on post-fs-data
+    mkdir /data/misc/wifi 0770 wifi wifi
+    mkdir /data/misc/dhcp 0770 dhcp dhcp
+    mkdir /data/system/wpa_supplicant 0770 wifi wifi
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+
+service timelm_usb /bin/sh /bin/timelm-usb
+    user root
+    disabled
+    oneshot
+
+service timelm_check /bin/sh /bin/timelm-check
+    class core
+    user root
+    oneshot

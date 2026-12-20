@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+export PATH=/bin:/sbin
+/bin/busybox --install -s /bin
+umask 077
+mount -t tmpfs -o mode=0755,nosuid,nodev,size=96m tmpfs /run
+mount -t tmpfs -o mode=1777,nosuid,nodev,size=32m tmpfs /tmp
+ip link set lo up
+if grep -qw timelm.vmtest=1 /proc/cmdline; then
+    touch /run/e7-vm
+else
+    mount -t pstore pstore /sys/fs/pstore 2>/dev/null || :
+    insmod /lib/timelm/timelm_alarm.ko || :
+fi
+# This kernel lacks the legacy logger driver. Drain engineering logs into
+# bounded RAM files when no kernel endpoints were published by ueventd.
+mkdir -p /dev/log
+chmod 0755 /dev/log
+for stream in main radio events system; do
+    pipe=/dev/log/$stream
+    [ ! -e "$pipe" ] || continue
+    mkfifo -m 0622 "$pipe" || continue
+    chmod 0622 "$pipe"
+    (
+        exec 3<>"$pipe"
+        while :; do
+            head -c 2097152 <&3 >"/run/$stream.log"
+            mv -f "/run/$stream.log" "/run/$stream.previous"
+        done
+    ) &
+done
+echo '<5>timelm: native init coldplug complete' >/dev/kmsg
