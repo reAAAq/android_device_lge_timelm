@@ -75,11 +75,11 @@ def main():
     require(b"service sdcard /system/bin/timelm-sdcard /data/media 1023 1023\n    class main"
             in ramdisk["init.timelm.rc"][1], "emulated storage startup")
     inputs = product/"obj/SHARED_LIBRARIES/libinput_intermediates"
-    require("device/lge/timelm/init/event_clock.h" in (inputs/"EventHub.P").read_text(),
+    require("device/lge/timelm/compat/input/event_clock.h" in (inputs/"EventHub.P").read_text(),
             "EventHub clock selection")
     for path in inputs.glob("*.P"):
         if path.name != "EventHub.P":
-            require("init/event_clock.h" not in path.read_text(), path.name)
+            require("compat/input/event_clock.h" not in path.read_text(), path.name)
     bluez = product/"obj/SHARED_LIBRARIES/libbluetoothd_intermediates"
     require("timelm-adapter.c" in (bluez/"adapter.P").read_text(), "BlueZ power ordering")
     require((system/"etc/permissions/android.hardware.bluetooth.xml").exists(), "Bluetooth feature")

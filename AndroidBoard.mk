@@ -14,8 +14,8 @@ $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
 
 # The CM9 input dispatcher compares event timestamps with systemTime().
 TIMELM_EVENT_HUB := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libinput_intermediates/EventHub.o
-$(TIMELM_EVENT_HUB): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/init/event_clock.h
-$(TIMELM_EVENT_HUB): $(TARGET_DEVICE_DIR)/init/event_clock.h
+$(TIMELM_EVENT_HUB): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/input/event_clock.h
+$(TIMELM_EVENT_HUB): $(TARGET_DEVICE_DIR)/compat/input/event_clock.h
 
 # The controller can report scan mode while BlueZ is still starting. CM9
 # interprets it as readiness and treats the following Powered as a reset.
