@@ -71,6 +71,8 @@ struct State {
     Placement plan[MAX_LAYERS];
     int active, bank, pending;
     bool probed, ready, fault;
+    bool scaleValidated, scaleFailed;
+    unsigned scaledFrames;
     unsigned frames, rotated, tests, rejected, restores, errors;
     int lastError;
 };
@@ -83,16 +85,21 @@ static bool problem(const char *where,int err) {
 }
 }
 
-bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
+static bool discover(int fd, unsigned crtc) {
     State &d=state;
-    d.pending=0;
-    if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
     if (!d.probed) {
         d.probed=true;
         d.ready=d.mixer.discover(fd,crtc);
         LOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
     }
-    if (!d.ready || (int)list->numHwLayers>d.mixer.count) return false;
+    return d.ready;
+}
+
+bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
+    State &d=state;
+    d.pending=0;
+    if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
+    if (!discover(fd,crtc) || (int)list->numHwLayers>d.mixer.count) return false;
     int n=list->numHwLayers;
     Slice layers[MAX_LAYERS];
     bool rotated=false;
@@ -150,11 +157,32 @@ int commitDpu() {
     return 0;
 }
 
-int restorePrimary(unsigned fb) {
+// A software-composed frame still needs scaling. Legacy PAGE_FLIP
+// cannot specify the destination rectangle and would lose the mapping.
+bool presentScaled(int fd,unsigned crtc,unsigned fb) {
+    State &d=state;
+    if (d.scaleFailed || !discover(fd,crtc)) return false;
+    Placement p={fb,0,0,WIDTH,HEIGHT,1};
+    int err=0;
+    if (!d.scaleValidated || d.active)
+        err=d.mixer.submit(&p,1,d.active,true);
+    if (!err) err=d.mixer.submit(&p,1,d.active,false);
+    if (err) {
+        d.scaleFailed=d.fault=true;
+        return problem("primary scale",err);
+    }
+    d.scaleValidated=true;
+    if (d.active) ++d.restores;
+    d.active=0;
+    ++d.scaledFrames;
+    return true;
+}
+
+int restorePrimary(unsigned fb, bool nativeBuffer) {
     State &d=state;
     if (!d.active) return 0;
-    Placement p={fb,0,0,WIDTH,HEIGHT,1};
-    int err=d.mixer.submit(&p,1,d.active,false);
+    Placement p={fb,0,0,nativeBuffer ? PANEL_W : WIDTH,nativeBuffer ? PANEL_H : HEIGHT,1};
+    int err=d.mixer.submit(&p,1,d.active,false,nativeBuffer);
     if (err) { problem("restore",err); return err; }
     d.active=0;
     ++d.restores;
@@ -167,9 +195,11 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u\n",
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u\n"
+        "  timelm render=%dx%d dpi=%d panel=%dx%d scaledPrimary=%u scaleFailed=%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024);
+        d.restores,d.errors,d.lastError,bytes/1024,
+        WIDTH,HEIGHT,DENSITY,PANEL_W,PANEL_H,d.scaledFrames,d.scaleFailed);
 }
 
 void shutdownDpu() {
