@@ -12,6 +12,7 @@ struct Entry {
 };
 static Locker registry;
 static Entry *entries;
+static uint64_t nextGeneration;
 }
 
 void rememberLayer(buffer_handle_t h, const Source &source) {
@@ -20,6 +21,7 @@ void rememberLayer(buffer_handle_t h, const Source &source) {
     e->handle=h;
     e->source=source;
     Locker::Autolock guard(registry);
+    e->source.generation=++nextGeneration;
     e->next=entries;
     entries=e;
 }

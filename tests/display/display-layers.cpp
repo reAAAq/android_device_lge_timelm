@@ -47,6 +47,17 @@ static void check(int rotation) {
     l.flags=HWC_SKIP_LAYER; assert(!describe(l,&s)); l.flags=0;
     l.visibleRegionScreen.numRects=2; assert(!describe(l,&s)); l.visibleRegionScreen.numRects=1;
     ++l.displayFrame.right; assert(!describe(l,&s)); --l.displayFrame.right;
+    if (!rotation) {
+        l.displayFrame=visible;
+        visible.right=l.displayFrame.right=w*3/2;
+        visible.bottom=l.displayFrame.bottom=h/2;
+        assert(describe(l,&s) && s.scaled() && s.bufferWidth()==w && s.bufferHeight()==h);
+        memset(dst,0,sizeof(dst));
+        copySlice(s,dst,sizeof(dst[0]));
+        assert(dst[h-1][w-1]==src[crop.bottom-1][crop.right-1] && !dst[h-1][w]);
+        visible.right=l.displayFrame.right=2*w+1;
+        assert(!describe(l,&s));
+    }
     l.sourceCrop.left=-1; assert(!describe(l,&s));
 }
 
@@ -91,7 +102,18 @@ int main() {
     s[0].blend=HWC_BLENDING_PREMULT;
     assert(!covered(s,3) && planStack(s,3) && s[0].blend==HWC_BLENDING_NONE);
     s[1].blend=HWC_BLENDING_PREMULT;
+    assert(planStack(s,3) && s[1].blend==HWC_BLENDING_NONE);
+    s[1].blend=HWC_BLENDING_PREMULT;
+    --s[1].frame.top;
     assert(!planStack(s,3) && s[1].blend==HWC_BLENDING_PREMULT);
+    ++s[1].frame.top;
+    timelm::Slice home[]={s[1],s[1],s[0],s[2]};
+    home[0].blend=HWC_BLENDING_NONE;
+    home[2].blend=HWC_BLENDING_PREMULT;
+    assert(planStack(home,4) && home[1].blend==HWC_BLENDING_PREMULT &&
+           home[2].blend==HWC_BLENDING_NONE);
+    --home[2].frame.bottom;
+    assert(!planStack(home,4));
     s[1].blend=HWC_BLENDING_NONE;
     s[0].bytes=s[1].bytes=2;
     s[0].rotation=HWC_TRANSFORM_ROT_90;

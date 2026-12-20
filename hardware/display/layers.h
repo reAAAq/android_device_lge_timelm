@@ -10,6 +10,8 @@ enum { MAX_LAYERS = 4 };
 struct Source {
     const void *pixels;
     int width, height, stride, format;
+    uint64_t generation;
+    int dma; // borrowed from the registered handle, -1 for ashmem
 };
 
 // The CM9 private handle carries no format, dimensions or pitch. Keep this
@@ -22,6 +24,9 @@ struct Slice {
     Source src;
     hwc_rect_t crop, frame;
     int rotation, blend, bytes;
+    int bufferWidth() const { return rotation ? width() : crop.right-crop.left; }
+    int bufferHeight() const { return rotation ? height() : crop.bottom-crop.top; }
+    bool scaled() const { return bufferWidth()!=width() || bufferHeight()!=height(); }
     int width() const { return frame.right-frame.left; }
     int height() const { return frame.bottom-frame.top; }
 };

@@ -10,7 +10,7 @@ static bool inside(const hwc_rect_t &r, int width, int height) {
            r.right>r.left && r.bottom>r.top;
 }
 
-// Only rectangular, unscaled layers can be promoted. Never consume a
+// Only rectangular layers can be promoted. Never consume a
 // transparent hole or coordinates beyond the actual gralloc allocation.
 bool describe(const hwc_layer_t &l, Slice *s) {
     if (!l.handle || l.flags || l.visibleRegionScreen.numRects!=1 ||
@@ -31,13 +31,20 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     const hwc_rect_t &c=l.sourceCrop;
     int w=c.right-c.left, h=c.bottom-c.top;
     bool swap=l.transform & HWC_TRANSFORM_ROT_90;
-    if ((int64_t)f.right-f.left!=(swap ? h : w) ||
-        (int64_t)f.bottom-f.top!=(swap ? w : h) ||
-        !inside(v,WIDTH,HEIGHT) || v.left<f.left || v.top<f.top ||
+    if (!inside(v,WIDTH,HEIGHT) || v.left<f.left || v.top<f.top ||
         v.right>f.right || v.bottom>f.bottom) return false;
     s->blend=l.blending;
     s->rotation=l.transform;
     s->frame=v;
+    if ((int64_t)f.right-f.left!=(swap ? h : w) ||
+        (int64_t)f.bottom-f.top!=(swap ? w : h)) {
+        // Clipping a scaled rectangle needs fractional source coordinates.
+        // Delegate those layers and combined transforms to the GPU.
+        if (l.transform || memcmp(&v,&f,sizeof(v))) return false;
+        s->crop=c;
+        return w<=2*s->width() && h<=2*s->height() &&
+               s->width()<=2*w && s->height()<=2*h;
+    }
     int x=v.left-f.left, y=v.top-f.top, dx=s->width(), dy=s->height();
     int left=x, top=y;
     switch (l.transform) {
@@ -52,9 +59,9 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     return inside(s->crop,a.width,a.height);
 }
 
-// Fold the lowest premultiplied layer into the HWC 0.1 implicit black
-// backdrop. Its RGB already equals the result of blending over black.
-// All higher translucent layers still require per-pixel blending.
+// A premultiplied pixel over black has unchanged RGB. A disjoint band
+// (e.g. the status bar) can be the bottom layer for its own rectangle.
+// Even one overlapping lower pixel still needs real blending.
 bool planStack(Slice *s, int n) {
     if (n<1 || n>MAX_LAYERS) return false;
     // Large rotated RGB565 games sustain 60 Hz on the D3 path, while
@@ -64,7 +71,16 @@ bool planStack(Slice *s, int n) {
         if (s[i].bytes==2 && (s[i].rotation & HWC_TRANSFORM_ROT_90) &&
             s[i].width()*s[i].height()>=WIDTH*HEIGHT/2) return false;
     }
-    if (s[0].blend==HWC_BLENDING_PREMULT) s[0].blend=HWC_BLENDING_NONE;
+    for (int i=0;i<n;++i) {
+        if (s[i].blend!=HWC_BLENDING_PREMULT) continue;
+        const hwc_rect_t &r=s[i].frame;
+        int j=0;
+        for (;j<i;++j) {
+            const hwc_rect_t &b=s[j].frame;
+            if (r.left<b.right && b.left<r.right && r.top<b.bottom && b.top<r.bottom) break;
+        }
+        if (j==i) s[i].blend=HWC_BLENDING_NONE;
+    }
     return covered(s,n);
 }
 
@@ -138,7 +154,7 @@ void copySlice(const Slice &s, void *dst, unsigned pitch) {
     const uint8_t *src=(const uint8_t *)s.src.pixels;
     src+=(s.crop.top*s.src.stride+s.crop.left)*s.bytes;
     int row=s.src.stride*s.bytes;
-    for (int y=0;y<s.height();++y)
-        memcpy((uint8_t *)dst+y*pitch,src+y*row,s.width()*s.bytes);
+    for (int y=0;y<s.bufferHeight();++y)
+        memcpy((uint8_t *)dst+y*pitch,src+y*row,s.bufferWidth()*s.bytes);
 }
 }
