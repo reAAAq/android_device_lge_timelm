@@ -1,8 +1,8 @@
-# Hardware probes on Android 4.0.4
+# Hardware probes on Android 4.2.2
 
 Run `device/lge/timelm/tests/build-api17 out` from the platform source root
 in the Java 6 build environment. Transfer `out/timelm-api17.jar` to the connected
-engineering image. These probes use the private API 15 framework.
+engineering image. These probes use the private API 17 framework.
 
 ```sh
 adb push out/timelm-api17.jar /data/local/tmp/timelm-api17.jar
@@ -39,10 +39,27 @@ adb pull /run/cadence.tsv
 
 Each `F` row gives elapsed microseconds, interval, framebuffer ID, longest
 poll gap since the previous transition and ioctl time. Discard the initial
-state and the delay before the first actual flip. Compare the same continuous
+zero interval. Keep start-up delays when comparing whole gestures. Compare the same continuous
 motion on both builds. An idle scene can legitimately stop flipping. This
 measures observed display updates, with polling uncertainty, independent
 of the app's render counter.
+
+### Timelm workspace
+
+From the platform root run `device/lge/timelm/tests/build-native`.
+Copy `display-planes` and `display-cadence` from `out/timelm-tests` together
+with `tests/display/launcher-bench` and `tests/display/usb-samples` from this
+tree to the same directory on the device. Make the binaries executable.
+Focus the portrait Trebuchet workspace. From that directory run
+`sh launcher-bench run1`. Wait for the foreground and plane checks to
+pass. Pull run1.cad and run1.pwr to the host alongside one another.
+
+Run `python3 tests/display/report.py run1.cad` in the device tree. The
+report includes the first nonzero interval and any pauses between swipes.
+The p95 index is floor(0.95 × N) in the sorted zero-based array. The
+USB estimate averages paired input voltage and current samples. Keep
+charge state, brightness and power source consistent. Battery discharge
+requires separate testing.
 
 ## Hardware composition and rotation
 
@@ -56,7 +73,7 @@ for name in planes rotation; do
 done
 adb shell 'chmod 700 /run/planes /run/rotation'
 adb shell 'dumpsys SurfaceFlinger | grep -E "OVERLAY|timelm HWC|timelm SDE"'
-adb shell '/run/planes && grep HW_FB /data/e84/kms.log | tail -2'
+adb shell '/run/planes && grep HW_FB /data/e84/kms.log | tail -3'
 ```
 
 On the launcher, match the visible layers against the destinations,
@@ -65,15 +82,24 @@ z positions and blend modes of the active planes. The HWC counter
 `rejected` counts unsupported layer stacks. Inspect `errors` separately.
 
 Open Settings with the normal light text visible. Run
-`adb shell '/run/rotation FIRST SECOND 10'`, replacing FIRST and SECOND
-with the two numeric HW_FB framebuffer IDs above. Turn the phone from
+`adb shell '/run/rotation FIRST SECOND THIRD 10'`, replacing FIRST, SECOND and THIRD
+with the three numeric HW_FB framebuffer IDs above. Turn the phone from
 portrait to each landscape orientation and back during the ten seconds.
 Check the orientation in SurfaceFlinger and confirm the final planes.
 
+Each row records monotonic time in ms, the primary framebuffer ID and
+the number of dark sample points. A value of -1 marks a plane outside
+the three full-screen software buffers. A near-black state requires at
+least 624 of 630 samples to have all channels below 8. Run this only
+on a known nonblank scene. Each observed ID change is sampled once.
+The probe cannot see the final color of blended hardware planes.
+Verify the transitions on the physical panel too. The older single-plane
+scanout helper assumes a 1080 × 2460 primary and cannot inspect a stack.
+
 ## Hardware color checks
 
-Set CM9 to the platform tree, CM9_OUT to its complete build output and
-CM9_ROOTFS to the Java 6 build root. Set OUT to an absolute staging
+Set CM10 to the platform tree, CM10_OUT to its complete build output and
+CM10_ROOTFS to the Java 6 build root. Set OUT to an absolute staging
 directory outside the source files. On the Linux host with bubblewrap,
 run these commands from the device directory. The APK uses the platform
 test key and stays outside the product.
@@ -98,7 +124,8 @@ adb shell 'dumpsys window | grep mCurrentFocus | grep -q timelm.palette && /run/
 
 Wait for the animation to finish before reading the primary. The test
 requires a 1080 × 2316 DPU plane and a separate navigation strip. Repeat
-the last two commands with 32 for RGBX8888. Each run compares seven exact
+the last two commands with 32 for RGBX8888. Append `--ez hwui true`
+to the 32-bit launch for a separate accelerated run. Each run compares seven exact
 swatches and 16 shades of gray. RGB565 allows one five-bit quantization
 step on gray. The probe reads the input to the DPU. Check the visible
 colors against the labels and compare the launcher and status bar too.
@@ -108,15 +135,6 @@ adb shell 'input keyevent 3'
 adb shell 'pm uninstall org.cyanogenmod.timelm.palette'
 adb shell 'rm -f /run/compare /data/local/tmp/TimelmPalette.apk'
 ```
-
-Each row records monotonic time in ms, the primary framebuffer ID and
-the number of dark sample points. A value of -1 marks a plane outside
-the two full-screen software buffers. A near-black state requires at
-least 624 of 630 samples to have all channels below 8. Run this only
-on a known nonblank scene. Each observed ID change is sampled once.
-The probe cannot see the final color of blended hardware planes.
-Verify the transitions on the physical panel too. The older single-plane
-scanout helper assumes a 1080 × 2460 primary and cannot inspect a stack.
 
 ## Historical CM7 procedures
 
