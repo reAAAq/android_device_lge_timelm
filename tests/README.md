@@ -44,6 +44,41 @@ motion on both builds. An idle scene can legitimately stop flipping. This
 measures observed display updates, with polling uncertainty, independent
 of the app's render counter.
 
+## Hardware composition and rotation
+
+Build these read-only diagnostics from the device directory. They require
+the engineering shell and the current boot's DRM devices.
+
+```sh
+for name in planes rotation; do
+    aarch64-linux-gnu-gcc -O2 -static -Idisplay/drm tests/display-$name.c -o /tmp/$name
+    adb push /tmp/$name /run/$name
+done
+adb shell 'chmod 700 /run/planes /run/rotation'
+adb shell 'dumpsys SurfaceFlinger | grep -E "OVERLAY|timelm HWC|timelm SDE"'
+adb shell '/run/planes && grep HW_FB /data/e84/kms.log | tail -2'
+```
+
+On the launcher, match the visible layers against the destinations,
+z positions and blend modes of the active planes. The HWC counter
+`held` counts presentations skipped while a rotation mask was visible.
+`rejected` counts unsupported layer stacks. Inspect `errors` separately.
+
+Open Settings with the normal light text visible. Run
+`adb shell '/run/rotation FIRST SECOND 10'`, replacing FIRST and SECOND
+with the two numeric HW_FB framebuffer IDs above. Turn the phone from
+portrait to each landscape orientation and back during the ten seconds.
+Check the orientation in SurfaceFlinger and confirm the final planes.
+
+Each row records monotonic time in ms, the primary framebuffer ID and
+the number of dark sample points. A value of -1 marks a plane outside
+the two full-screen software buffers. A near-black state requires at
+least 624 of 630 samples to have all channels below 8. Run this only
+on a known nonblank scene. Each observed ID change is sampled once.
+The probe cannot see the final color of blended hardware planes.
+Verify the transitions on the physical panel too. The older single-plane
+scanout helper assumes a 1080 × 2460 primary and cannot inspect a stack.
+
 ## Historical CM7 procedures
 
 The remaining notes describe the older engineering image. See
