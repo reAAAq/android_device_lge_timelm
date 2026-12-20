@@ -1,0 +1,41 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Package the source-built timelm base using MiCode's original ics build.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+cd "${WORK:?set WORK to the prepared build directory}"
+exec 9>compile.lock
+flock -n 9
+boot=$(realpath "${1:?supply the packed V60 boot image}")
+test "$(stat -c %s "$boot")" = 100663296
+test -f out/target/product/timelm/system.img
+"$here/sync"
+mkdir -p patchrom/timelm
+stage=$(mktemp -d "$PWD/port-XXXXXXXX")
+echo "PatchROM workspace $stage"
+cp -a "$here"/patchrom/. "$stage/"
+cp "$boot" "$stage/boot.img"
+bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
+    --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$PWD/out" /mnt \
+    --ro-bind "$PWD/patchrom" /port --bind "$stage" /port/timelm \
+    --clearenv --setenv HOME /tmp --setenv USER timelm --setenv LANG C \
+    --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
+    --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib --setenv PYTHONDONTWRITEBYTECODE 1 \
+    --chdir /port /bin/bash -ec '
+    . build/envsetup.sh -p timelm
+    cd "$PORT_ROOT/timelm"
+    p=/mnt/target/product/timelm
+    mkdir out
+    (cd "$p"; zip -q -0 -r -y /port/timelm/stockrom.zip system)
+    zip -q -0 stockrom.zip boot.img
+    keep=()
+    for f in framework.jar services.jar android.policy.jar framework-res.apk framework-miui-res.apk; do
+        cp "$p/system/framework/$f" "out/$f"
+        keep+=(-o "out/$f")
+    done
+    make -j1 "${keep[@]}" fullota
+    test -s out/fullota.zip
+    test -s out/target_files.zip
+    unzip -p out/fullota.zip META-INF/com/google/android/updater-script | grep -Fq "Use the timelm split package"
+    '
+echo "PASS PatchROM fullota $stage/out"
