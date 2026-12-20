@@ -54,7 +54,10 @@ static int request(struct ssc *s, const uint8_t *uid, uint32_t msg,
     b[pos++] = 10; b[pos++] = 18;
     memcpy(b + pos, uid, 18); pos += 18;
     b[pos++] = 21; memcpy(b + pos, &msg, 4); pos += 4;
-    memcpy(b + pos, "\032\004\010\001\020\000", 6); pos += 6;
+    /* APSS suspend config. Continuous samples and light changes should
+     * queue on SLPI while the host sleeps. Keep proximity wake-capable. */
+    memcpy(b + pos, "\032\004\010\001\020", 5); pos += 5;
+    b[pos++] = (msg == 513 || (msg == 514 && uid == s->sensors[LIGHT].uid)) ? 1 : 0;
     b[pos++] = 34; b[pos++] = len ? len + 2 : 0;
     if (len) {
         b[pos++] = 18; b[pos++] = len;
