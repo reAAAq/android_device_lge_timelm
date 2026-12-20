@@ -95,6 +95,7 @@ endif
 ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
 LOCAL_MODULE := timelm-sdcard
+LOCAL_C_INCLUDES := system/core/sdcard
 LOCAL_MODULE_CLASS := EXECUTABLES
 LOCAL_MODULE_TAGS := optional
 # Linux 4.19 checks the negotiated max_write plus headers on every FUSE
