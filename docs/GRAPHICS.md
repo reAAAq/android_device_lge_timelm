@@ -86,6 +86,85 @@ holds a mixed scene, gralloc copies the current client target to the
 replacement slot and rebinds it below the same overlays. Keep the rotation
 and buffer-lock checks in the [hardware probe procedure](../tests/README.md#hardware-composition-and-rotation).
 
+## GPU composition on LAO rev 1.02
+
+Device revision `33f244d8` passed the default full product make, image
+checks, e2fsck, ARM64 virtual boot and virtual HWC tests. The recovery
+installer verified the previous hashes and changed only system_a.
+Boot, recovery, DTBO and vbmeta matched the previous readback. The cold
+boot used Android 4.2.2, API 17, at 1080 × 2460 with 480 dpi. The 22
+runtime files checked against the development build matched. SurfaceFlinger
+reported Mesa 25.0.7, Zink and Turnip on Adreno 650.
+
+### Settings and launcher
+
+The [transition probe](../tests/README.md#opening-settings-and-returning-home)
+opened Settings and returned home over ADB. The baseline used three
+pairs on the previous image. The flashed GPU build ran three pairs after
+boot and six more after rotation testing. Measurements are CRTC framebuffer
+ID changes. They do not establish when a touch reached the panel.
+
+| Measurement | Previous build | GPU composition |
+| --- | ---: | ---: |
+| Open, median client interval | 66.49 ms | 16.62 ms |
+| Open, p95 client interval | 116.41 ms | 16.65 ms |
+| Home, median client interval | 66.51 ms | 16.63 ms |
+| Home, p95 client interval | 66.53 ms | 16.65 ms |
+| Client intervals over 25 ms | 25 / 25 | 0 / 221 |
+| Last observed DPU change to first client frame on Home, median | 166.24 ms | 80.09 ms |
+| CPU layer snapshots per pair | 68 | 1 |
+
+The longest observed client interval was 17.73 ms. The Home boundary
+still took 63.25–81.19 ms, outside the consecutive client frame samples.
+A stationary primary may hide other plane updates. This measurement
+alone cannot assign the entire gap to a particular framework component.
+The nine pairs registered 641 new direct presentations, 641 releases,
+734 async commits, 9 scaler commits, 9 staged copies and 2631 reused
+layers. No commit errors, failed presents or async fallbacks occurred.
+
+An eight-second Trebuchet drag capture tracked the translucent workspace
+plane. It recorded 400 changes with a median interval of 16.01 ms and
+p95 of 23.00 ms. Its only interval over 25 ms was the initial 99.30 ms
+before the first change. Twelve portrait/landscape changes preserved
+the Settings, SystemUI and SurfaceFlinger PIDs and the rotation settings.
+The sampler found no near-black targets in 22 client frames.
+
+Before flashing, the same graphics binaries passed the panel swatch test
+with a 32-bit HWUI app and 16-bit and 32-bit software apps, both normally
+and with forced GPU composition. All six checks matched seven colors
+and sixteen grays, with 565 quantization tolerance for the 16-bit source.
+The Zink memory-fd fix was required for repeated rotation. After the fix
+the compositor worker held 10–15 descriptors during the preflash test.
+
+### Power measurements
+
+The USB supply stayed attached at full charge and brightness setting 117.
+The nine paired runs averaged 1.812 W across 120 samples. The battery
+sensor peaked at 30.8 °C. The separate drag run averaged 2.06 W over
+27 samples. The older three-pair capture averaged 1.640 W. Differences
+in startup activity and the short windows limit comparisons across boots.
+
+The flashed image also ran a four-window control at full charge in
+auto, stage, stage, auto order. Each window included three pairs.
+The stage control keeps Adreno client composition and disables both
+direct plane import and async submission. The same USB method sampled
+each configuration 80 times.
+
+| Mode | USB window means | Pooled mean | CPU snapshots | Home exit to DPU, median |
+| --- | --- | ---: | ---: | ---: |
+| Auto | 1.705 W, 1.577 W | 1.641 W | 6 | 16.65 ms |
+| Stage | 1.778 W, 1.792 W | 1.785 W | 435 | 33.28 ms |
+
+Across all 15 automatic pairs (the first nine plus the six controls),
+365 consecutive client intervals stayed below 25 ms. The median Home
+entry boundary was 80.09 ms, spanning 46.87–81.66 ms. HWC reported
+1074 direct presentations and 15 CPU snapshots. Three live direct
+layers remained on the launcher. The 200 USB samples averaged 1.743 W.
+The preflash comparison yielded 1.706 W for auto and 1.715 W for stage.
+These brief measurements include idle gaps, ADB sampling and the phone's
+charging electronics. They cannot establish battery life or an isolated
+GPU energy saving.
+
 ## Previous HWUI baseline on LAO rev 1.02
 
 The earlier runtime used device revision `6672adc` on the same ARM64
