@@ -1,6 +1,6 @@
 # E10.4 offscreen client
 
-This directory tests a native Android 4.0.4 program linked against
+This directory tests a native Android 4.2.2 program linked against
 `libGLES_timelm.so`. It runs with the ROM's 32-bit /system/bin/linker and
 Bionic. A separate ARM64 service uses the [E10.3 Mesa backend](../README.md).
 No library is installed into /system. No start-up service, egl.cfg, gralloc,
@@ -12,8 +12,8 @@ Start with the [Mesa build](../README.md) on the CM10 build server.
 Keep OUT and SYSROOT exported as absolute paths. Set CM10 to the source
 root, CM10_PRODUCT to the built timelm product (including obj/lib), and
 CM10_ROOTFS to the legacy Linux chroot used for CM10. The client build
-uses bubblewrap, the tree's arm-linux-androideabi 4.4.x compiler and the matching
-Android 4.0.4 CRT objects. The host also needs binutils for the ELF checks.
+uses bubblewrap, the tree's arm-linux-androideabi 4.6 compiler and the matching
+Android 4.2.2 CRT objects. The host also needs binutils for the ELF checks.
 
 ```sh
 cd device/lge/timelm/gpu
@@ -56,7 +56,7 @@ the correctness checks. All timings use the device's monotonic clock.
    a snapshot on submission. Tickets and replies carry a serial number.
 3. EGL configs, contexts and pbuffers have session-local integer handles.
    `eglMakeCurrent` changes the server binding and the client array state.
-4. The generator reads both Android 4.0.4 GLES headers. It derives typed
+4. The generator reads both Android 4.2.2 GLES headers. It derives typed
    encoders and decoders for scalar and vector calls. A wire version
    computed from the command definitions and generated decoder checks
    client and worker compatibility. Always deploy both from one archive.

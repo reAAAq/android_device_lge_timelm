@@ -1,6 +1,6 @@
-# LG V60 ThinQ (timelm) · CyanogenMod 9.1
+# LG V60 ThinQ (timelm) · CyanogenMod 10.1.3
 
-This branch builds Android 4.0.4 (API 15) for the LG V60, SM8250.
+This branch builds Android 4.2.2 (API 17) for the LG V60, SM8250.
 It pairs a 32-bit ARMv7 userspace with the tested LineageOS ARM64 kernel.
 The device tree supplies the product, board configuration, HALs, init
 services, hardware helpers and recovery installer. The reference hardware
@@ -12,15 +12,15 @@ retains the CM7 build and its historical tests.
 
 ## Platform build
 
-Place this checkout at `device/lge/timelm` in a complete CM9 checkout.
+Place this checkout at `device/lge/timelm` in a complete CM10.1 checkout.
 Use a legacy Linux environment with Java 6, Python 2.7, GNU Make 3.81,
-the 32-bit host libraries and the tree's arm-linux-androideabi 4.4.x
-toolchain. Start with an output directory separate from CM7.
+the 32-bit host libraries and the tree's arm-linux-androideabi 4.6
+toolchain. Start with an output directory dedicated to CM10.1. Packaging also requires AArch64 GNU binutils for the GENI helper.
 
 ```sh
 . build/envsetup.sh
 lunch cm_timelm-eng
-export CM_BUILD=timelm CM_RELEASE=true
+export CM_BUILD=timelm CM_BUILDTYPE=RELEASE
 make -j18
 ```
 
@@ -75,7 +75,7 @@ Use the copy for filesystem normalization, VM boot testing and packaging.
 The source manifest contains SHA-256 records for `/dev/block/by-name/boot_a`,
 `recovery_a`, `dtbo_a`, `vbmeta_a` under the same directory and
 `/dev/block/mapper/system_a`. Each line uses the standard sha256sum format.
-Sign the resulting `timelm.zip` using the matching CM9 host tools.
+Sign the resulting `timelm.zip` using the matching CM10.1 host tools.
 
 ```sh
 key=build/target/product/security/testkey
@@ -110,31 +110,26 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   the full-screen primary and disables unused planes in one transaction.
   Large quarter-turned RGB565 layers take this path for performance.
   The virtual display also uses the software path and checks row padding.
-- CM9's rotation effect requires a framebuffer object that PixelFlinger
+- The legacy rotation effect requires a framebuffer object that PixelFlinger
   cannot supply. The rotation resources switch directly to the first
   redrawn layout. [HWC](../hardware/display/rotation.h) recognizes the full-screen
   synthetic top layer during relayout and keeps the last scanout in
   place. This avoids sampling a missing texture. HWC 0.1 provides no
   layer names, so the match uses the layer geometry and flags. Matching
   requests received after 350 ms resume ordinary presentation.
-- Ordinary app layers still use ashmem and the CM9 mapper. The EGL bridge
+- Ordinary app layers still use ashmem and the board mapper. The EGL bridge
   flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
   each row to 64 bytes and the storage height to four rows, while the
   visible size stays unchanged across rotation.
-- The board selects EventHub's monotonic receive-time fallback for its
-  translation unit. Linux 4.19 defaults to realtime evdev timestamps.
-- The existing ext4 userdata partition hosts `.timelm-cm9/data` and
-  `.timelm-cm9/cache`. Keep the CM7 directories separate. CM9 exports
-  `/data/media` as `/mnt/sdcard` via FUSE. The generated sdcard source
-  uses its full request buffer to satisfy the kernel's max_write check.
-- Framework UI drawing remains software based. Composition can use the
-  DPU independently of app rendering. With the optional runtime, ordinary
-  GLES apps use Turnip on demand. The [single-app trial](../gpu/window/README.md)
-  is a separate diagnostic for a software-only image. The platform's
-  high-density phone heap profile and a Trebuchet resource overlay give
-  the launcher room for full-resolution widget previews. The device's
-  Dalvik configuration single-steps TextView constructor traces after
-  reproducible hangs in both Settings and Trebuchet.
+- EventHub requests monotonic evdev timestamps directly.
+- The ext4 userdata partition hosts `.timelm-cm10.1/data` and
+  `.timelm-cm10.1/cache`. The platform FUSE service exports
+  `/data/media` at `/mnt/shell/emulated`. Zygote maps storage per user.
+- The framework uses software rendering. HWC can still use the DPU.
+  The optional EGL driver waits for acquire fences before importing buffers.
+  Set `debug.timelm.gpu` to an application UID for one client or `apps`
+  to target eligible application UIDs. The default is `off`. Restart the
+  test process after changes. The driver selection is made at first EGL use.
 - [USB debugging](../tools/usb-adb.py) uses one ADB connection over SSH on
   the USB NCM link. Supply the matching private key and verified host-key
   file. The listener binds to localhost. Recovery has its own USB ADB.
