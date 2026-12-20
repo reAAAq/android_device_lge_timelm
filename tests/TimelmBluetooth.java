@@ -42,5 +42,6 @@ public final class TimelmBluetooth {
         boolean off = await(bt, BluetoothAdapter.STATE_OFF, 12000);
         if (!on || !off) throw new IllegalStateException("Incomplete adapter cycle");
         System.out.println("PASS CM7 Bluetooth adapter cycle");
+        System.exit(0);
     }
 }
