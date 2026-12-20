@@ -78,6 +78,24 @@ int main(int argc, char **argv)
     REQUIRE(phase==0.5f);
     const GLfloat vertex[]={-1,-1, 1,-1, -1,1, 1,1};
     const GLushort index[]={0,1,2,2,1,3};
+    /* libGDX-style glyph draw: client vertices, an element-buffer offset,
+     * then deleting the bound EBO must restore application indices. */
+    GLuint ebo=0;
+    GLushort padded[7]={0};
+    glGenBuffers(1,&ebo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER,sizeof(padded),padded,GL_STATIC_DRAW);
+    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER,sizeof(GLushort),sizeof(index),index);
+    glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,vertex);
+    glEnableVertexAttribArray(0);
+    glViewport(0,0,W,H);
+    glDrawElements(GL_TRIANGLES,6,GL_UNSIGNED_SHORT,(const void *)sizeof(GLushort));
+    GLubyte corner[4]={0};
+    glReadPixels(W-1,H-1,1,1,GL_RGBA,GL_UNSIGNED_BYTE,corner);
+    REQUIRE(glGetError()==GL_NO_ERROR && corner[0]>=126 && corner[0]<=129 &&
+            corner[1]>=254 && corner[2]>=254);
+    glDeleteBuffers(1,&ebo);
+    puts("PASS client attributes with updated EBO and byte offset");
     GLuint vbo=0;
     glGenBuffers(1,&vbo);
     glBindBuffer(GL_ARRAY_BUFFER,vbo);
