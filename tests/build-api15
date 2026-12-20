@@ -9,6 +9,6 @@ boot="$java_libs/core_intermediates/classes.jar:$java_libs/framework_intermediat
 classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 javac -source 1.6 -target 1.6 -bootclasspath "$boot" -d "$classes" \
-    "$here"/Timelm{Audio,Loopback,Sensors,Network,Wifi,Bluetooth,Discovery}.java
+    "$here"/framework/Timelm{Audio,Loopback,Sensors,Network,Wifi,Bluetooth,Discovery}.java
 java -jar "$out/host/linux-x86/framework/dx.jar" --dex \
     --output="${2:-$out/board9.jar}" "$classes"
