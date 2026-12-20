@@ -4,9 +4,10 @@ Experimental ARM32 build target for Android 2.3.7 (API 10) on LG's SM8250.
 This branch builds the Gingerbread userspace with CM7's own toolchain.
 The phone kernel, board DTB and boot image remain separate build products.
 
-**Build artifacts only. Do not flash these images.** The ext4 sizes are
-offline image budgets. They carry no mapping to the phone's dynamic
-partitions. The standard droid target produces no boot, recovery or OTA image.
+**Use a paired recovery package for hardware.** The default build produces
+a sparse system image sized to the validated 1,192,992,768-byte system_a
+extent. The 128 MiB userdata image is a host test fixture. The engineering
+release adds its matching boot image and hardware support after the build.
 
 ## Build from a CM7 source root
 
@@ -22,7 +23,7 @@ git clone --depth=1 --branch android-2.3.7/cm7.2 \
 ./device/lge/timelm/setup-product.sh
 . build/envsetup.sh
 lunch cyanogen_timelm-eng
-make -j8 droid
+make -j8
 python3 device/lge/timelm/tools/check-product.py out/target/product/timelm
 ```
 
@@ -61,13 +62,13 @@ The E9 harness builds a separate boot image for the rev 1.02 board.
 CM7 stays running until a manual reboot. To return to recovery, run
 `sync && /bin/to-recovery` in the authenticated USB root shell.
 
-The image embeds a subset of the CM7 product, a matching ARM64 kernel and
+The earlier boot-only image embeds a subset of CM7, a matching ARM64 kernel and
 a few ARM64 helpers. Only the 32-bit CM7 runtime participates in Binder.
 The helpers read firmware and sensor calibration from the test phone.
 These files and the debug keys are excluded from the device repository.
 
 The bringup directory supplies board hooks. The harness inserts these
-into its own init sequence. On a supported ext4 volume, mount-data binds
+into its own init sequence. On boot-only builds, mount-data binds
 separate .timelm-cm7/data and .timelm-cm7/cache directories to /data
 and /cache. The public volume is a sparse 4 GiB FAT32 image in the
 private Android data directory. Vold manages only that loop device.
@@ -82,5 +83,28 @@ and vbmeta_a. Sign the resulting ZIP with signapk -w. The installer checks
 those hashes at install time and only writes boot_a. The test packages
 are device specific. Keep a separate copy of the previous boot image.
 The emergency copy in /tmp only survives the current recovery session.
+
+## Split system and data
+
+On the validated LAO rev 1.02 layout, early init checks the super metadata
+and exposes system_a as one read-only dm-linear device. It starts at sector
+2048 and covers 2330064 sectors. The full CM7 product and board additions
+live on ext4. The boot ramdisk contains the mount helper and no system files.
+
+The installer accepts an existing v1 or v2 timelm data volume. It migrates
+the v1 Android tree to the root of userdata with same-filesystem renames.
+The prior host tree is retained under the root-owned .timelm-cm7/legacy
+directory. There is no physical cache partition, so .timelm-cache backs
+/cache. Public storage still uses the FAT32 image managed by vold.
+
+Use tools/split-ota.py with a verified split release and a private source
+directory containing boot.img, system.img and partitions.sha256. The
+manifest holds hashes for boot_a, system_a, recovery_a, dtbo_a and vbmeta_a.
+Sign both ZIPs with signapk -w and verify the certificate and payloads on
+the host. Each installer supports TIMELM_CHECK_ONLY=1 under recovery.
+The reverse ZIP restores both source images and the v1 layout. It preserves
+the current Android files and does not revert app data to a snapshot.
+Keep backups and signed packages private. These engineering packages are
+bound to the measured partition layout and source images.
 
 See [the test notes](tests/README.md) for the CM7 hardware probes.

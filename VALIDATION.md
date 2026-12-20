@@ -17,8 +17,8 @@ boot a phone or validate a hardware abstraction layer.
 Gingerbread's default make_ext4fs leaves zero padding in partial inode
 bitmaps. Current e2fsck reports this as a filesystem error. The timelm
 image recipe uses stock make_ext4fs with a full 32,768-inode bitmap per
-128 MiB block group. This increases metadata size and keeps the original
-sparse format. Check both images on a host with simg2img and e2fsprogs.
+128 MiB block group, including the partial ninth group of system_a.
+The default build keeps the Android sparse format. Check both images on a host with simg2img and e2fsprogs.
 
 ```sh
 dir=out/target/product/timelm
