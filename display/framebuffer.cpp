@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-// CM7's gralloc.cpp and mapper.cpp still allocate and import ashmem buffers.
-// E8.7 also sends the completed frame to the in-process DRM backend.
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -13,25 +11,11 @@
 #include "gr.h"
 #include "display.h"
 
-// Called under private_module_t::lock. Like the CM7 fbdev module, the front
-// mapping belongs to the module and is shared by all opens in this process.
+// The generic allocator only needs the geometry in single-buffer mode.
+// It returns separate ashmem allocations for the native window.
 int mapFrameBufferLocked(private_module_t *m) {
     if (m->framebuffer) return 0;
-    int fd = open(FRONT_PATH, O_RDWR | O_CREAT | O_NOFOLLOW, 0640);
-    if (fd < 0) return -errno;
-    if (fchmod(fd, 0640) || ftruncate(fd, FRAME_BYTES)) {
-        int err = errno;
-        close(fd);
-        return -err;
-    }
-    void *map = mmap(NULL, FRAME_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (map == MAP_FAILED) {
-        int err = errno;
-        close(fd);
-        return -err;
-    }
-    m->framebuffer = new private_handle_t(fd, FRAME_BYTES, private_handle_t::PRIV_FLAGS_FRAMEBUFFER);
-    m->framebuffer->base = intptr_t(map);
+    m->framebuffer = new private_handle_t(-1, FRAME_BYTES, private_handle_t::PRIV_FLAGS_FRAMEBUFFER);
     m->info.xres = WIDTH;
     m->info.yres = HEIGHT;
     m->info.bits_per_pixel = 16;
@@ -39,13 +23,11 @@ int mapFrameBufferLocked(private_module_t *m) {
     m->numBuffers = 1; // gralloc allocates independent ashmem back buffers
     m->xdpi = m->ydpi = 320.0f;
     m->fps = 60.0f;
-    LOGI("RAM display %dx%d RGB565", WIDTH, HEIGHT);
+    LOGI("DSI display %dx%d RGB565", WIDTH, HEIGHT);
     return 0;
 }
 
-#ifdef TIMELM_DRM
-void timelmPost(const void *, void *);
-#endif
+void timelmPost(const void *);
 static int post(framebuffer_device_t *dev, buffer_handle_t handle) {
     private_module_t *m = reinterpret_cast<private_module_t *>(dev->common.module);
     if (private_handle_t::validate(handle)) return -EINVAL;
@@ -55,12 +37,7 @@ static int post(framebuffer_device_t *dev, buffer_handle_t handle) {
     int err = m->base.lock(&m->base, handle, GRALLOC_USAGE_SW_READ_OFTEN,
                            0, 0, WIDTH, HEIGHT, &src);
     if (err) return err;
-    void *front = reinterpret_cast<void *>(m->framebuffer->base);
-#ifdef TIMELM_DRM
-    if (src) timelmPost(src, front);
-#else
-    if (src) memcpy(front, src, FRAME_BYTES);
-#endif
+    if (src) timelmPost(src);
     int unlock = m->base.unlock(&m->base, handle);
     return src ? unlock : -EFAULT;
 }

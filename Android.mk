@@ -86,7 +86,7 @@ LOCAL_C_INCLUDES := hardware/libhardware/modules/gralloc $(LOCAL_PATH)/display/d
 LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp \
     ../../../hardware/libhardware/modules/gralloc/gralloc.cpp \
     ../../../hardware/libhardware/modules/gralloc/mapper.cpp
-LOCAL_CFLAGS := -DTIMELM_DRM -fno-strict-aliasing -Wno-missing-field-initializers -DLOG_TAG=\"TimelmFB\" -Wall
+LOCAL_CFLAGS := -fno-strict-aliasing -Wno-missing-field-initializers -DLOG_TAG=\"TimelmFB\" -Wall
 LOCAL_ARM_MODE := arm
 LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++
 include $(BUILD_SHARED_LIBRARY)

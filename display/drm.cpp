@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// In-process ARM32 KMS sink for timelm. Keep the original software front for diagnostics.
+// In-process ARM32 KMS sink for timelm.
 #include <stdint.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -184,16 +184,13 @@ static void draw(const uint16_t *pixels) {
     screen.current^=1;
 }
 
-// Touch can change while Android has no dirty layers. Repaint on transitions
-// using the last committed front, serialized with normal SurfaceFlinger posts.
 }
-void timelmPost(const void *pixels, void *front) {
+void timelmPost(const void *pixels) {
     pthread_mutex_lock(&lock);
     if (!started) {
         started=true;
         if (!initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; }
     }
-    memcpy(front,pixels,FRAME_BYTES);
-    draw((const uint16_t *)front);
+    draw((const uint16_t *)pixels);
     pthread_mutex_unlock(&lock);
 }
