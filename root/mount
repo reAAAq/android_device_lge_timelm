@@ -31,6 +31,15 @@ fi
 for f in /system/etc/*; do
     [ -e "/etc/${f##*/}" ] || ln -s "$f" /etc/
 done
+# This release registers the Theme Manager shared UID as 1300, but its
+# Bionic group table omits theme_manager. getGidForName accepts numeric IDs.
+# Keep the stock permission set and replace only that unresolved group name.
+permissions=/system/etc/permissions/platform.xml
+if grep -q 'gid="theme_manager"' "$permissions"; then
+    sed 's/gid="theme_manager"/gid="1300"/' "$permissions" >/run/timelm-permissions.xml || fail permissions
+    chmod 0644 /run/timelm-permissions.xml
+    mount -o bind /run/timelm-permissions.xml "$permissions" || fail permissions
+fi
 echo '<5>timelm: system data cache and Binder ready' >/dev/kmsg
 if [ ! -e /run/e7-vm ]; then
     /bin/sh /system/bin/timelm-clock restore || echo 'clock restore failed'
