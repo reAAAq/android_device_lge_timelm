@@ -26,7 +26,7 @@ if [ "${1:-}" != nodes ]; then
         [ "${sum%% *}" = 77c497188a78a09a52522ba2fa373fe4336ec67f8bf61c0359086b6b37acf3a5 ]
     fi
     pair=$(cat /sys/class/misc/device-mapper/dev)
-    mknod -m 0600 /dev/device-mapper c "${pair%:*}" "${pair#*:}"
+    [ -c /dev/device-mapper ] || mknod -m 0600 /dev/device-mapper c "${pair%:*}" "${pair#*:}"
     /bin/system-map r
 fi
 for disk in /sys/class/block/dm-*; do
