@@ -2,9 +2,10 @@
 
 E10.0–E10.3 exercise the **ARM64 rendering backend** on a running timelm
 CM7 engineering image. The board's normal system build does not depend
-on these tools. For later stages see the [E10.4 ARM32 offscreen bridge](bridge/README.md)
-and the [E10.5 CM7 window trial](window/README.md). The window test is
-opt-in and scoped to one test APK.
+on these tools. For later stages see the [E10.4 ARM32 offscreen bridge](bridge/README.md),
+the [E10.5 CM7 window trial](window/README.md) and the
+[E10.6 shared-buffer implementation](window/DIRECT.md). The window test
+is opt-in and scoped to one test APK.
 
 ## Build on an x86-64 Linux host
 

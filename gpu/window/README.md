@@ -1,12 +1,11 @@
-# E10.5 · CM7 EGL window trial
+# CM7 EGL window trial
 
 This opt-in test targets the timelm Gingerbread engineering image. The
 APK uses the platform's EGL, GLES 1.x and GLES 2.0 libraries. CM7 loads
-the ARMv7 driver through its own egl.cfg. A native window is backed by
-an equally sized Mesa pbuffer in the [ARM64 service](../bridge/README.md).
-At swap time the worker reads RGBA8 to the shared reply region. The
-client copies rows into the dequeued gralloc buffer with a vertical flip,
-observes the pixel stride and queues the result to SurfaceFlinger.
+the ARMv7 driver through its own egl.cfg. The [ARM64 service](../bridge/README.md)
+has two presentation paths. E10.5 reads RGBA8 from a pbuffer and copies
+rows into a gralloc window with a vertical flip. [E10.6](DIRECT.md)
+lets the GPU render straight into the window's shared backing store.
 
 The trial leaves the normal boot configuration intact. While mounted,
 the EGL directory is visible system-wide. The software library stays
@@ -14,17 +13,18 @@ available and the new DSO is readable by the test app group and root.
 The service drops to the app UID with the graphics group, uses a private
 socket and checks peer credentials. Use only a trusted test APK and
 runtime on this development phone. This configuration is unsuitable for
-arbitrary apps. It has one render thread, synchronous readback, a bounded
-8 MiB frame and no native GPU buffer import or explicit fence passing.
+arbitrary apps. It has one render thread, an 8 MiB frame limit and
+synchronous completion. The platform's compositor still uses software.
 
-See the [V60 results](RESULTS.md) for the tested scenes, rotation, resume
-and power measurements.
+See the [E10.5 results](RESULTS.md) and the [E10.6 comparison](DIRECT-RESULTS.md)
+for the tested scenes, rotation, resume and power measurements.
 
 ## Build and stage
 
 Use the [bridge build environment](../bridge/README.md#build) with the
-same Mesa output, CM7 host tools and product. From the gpu directory run
-`./window/package`. Copy `$OUT/timelm-e105.tar.gz` to the adb host. The
+same CM7 host tools and product. From the gpu directory run
+`./mesa` to apply the private Mesa patches, then `./window/package`.
+Copy `$OUT/timelm-e106.tar.gz` to the adb host. The
 archive contains a test-key APK and private runtime. Keep it local.
 
 Use the authenticated root USB adb session. Start with no prior Vista
@@ -34,13 +34,15 @@ EGL layout. Check that the selected serial is the intended test device.
 ```sh
 adb shell 'getprop ro.product.device; getprop ro.build.version.release; id; ls /system/lib/egl'
 adb shell 'test ! -e /data/data/org.cyanogenmod.timelm.gpu && mkdir -m 700 /data/local/tmp/timelm-e105'
-adb push .out/timelm-e105.tar.gz /data/local/tmp/timelm-e105/
-adb shell 'cd /data/local/tmp/timelm-e105 && tar xzf timelm-e105.tar.gz && sha256sum -cs SHA256SUMS'
+adb push .out/timelm-e106.tar.gz /data/local/tmp/timelm-e105/
+adb shell 'cd /data/local/tmp/timelm-e105 && tar xzf timelm-e106.tar.gz && sha256sum -cs SHA256SUMS'
 adb shell 'cd /data/local/tmp/timelm-e105 && chmod 755 . && chmod 644 TimelmVista.apk && pm install "$PWD/TimelmVista.apk"'
-adb shell 'cd /data/local/tmp/timelm-e105 && /bin/sh ./trial start'
+adb shell 'cd /data/local/tmp/timelm-e105 && /bin/sh ./trial start direct'
 ```
 
-Stop on any failed check. To run the demo, unlock the screen and use
+Stop on any failed check. Use `start copy` for the readback control.
+The original timelm-e105 directory name is part of the socket path and
+is shared by both modes. To run the demo, unlock the screen and use
 
 ```sh
 adb shell 'am start -n org.cyanogenmod.timelm.gpu/.Vista --ei es 2 --ei wide 0'
@@ -48,7 +50,8 @@ adb shell 'am start -n org.cyanogenmod.timelm.gpu/.Vista --ei es 2 --ei wide 0'
 
 Use `--ei es 1` for the fixed-function triangle, `--ei wide 1` for
 landscape and `--ei still 1` to retain a single frame. A tap rotates the
-scene. Press Home and reopen the activity, then try screen off and
+scene. Use `--ei fast 1` to remove Vista’s 33 ms delay. Press Home and
+reopen the activity, then try screen off and
 unlock. Each pause should release EGL and the render worker. The idle
 listener stays available. In this CM7 build the am shell process may
 linger after delivery. Verify foreground state with `dumpsys window`.

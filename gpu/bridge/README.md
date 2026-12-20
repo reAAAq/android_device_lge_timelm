@@ -89,7 +89,8 @@ identify the backend.
 The [separate window test](../window/README.md) exercises CM7's system
 loader, a real SurfaceView, gralloc copies and KMS scanout in one test
 APK. Its display costs are outside the scope of this offscreen suite.
-Direct buffer import and native fence hand-off remain open.
+[E10.6](../window/DIRECT.md) adds direct gralloc import with synchronous
+completion. Explicit fence hand-off remains open.
 
 See the [on-device validation and power measurements](RESULTS.md) for
 the tested workload, timing, transfer costs and limits of the results.
