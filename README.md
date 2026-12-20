@@ -1,146 +1,89 @@
-# LG V60 ThinQ (timelm) · CyanogenMod 7.2
+# LG V60 ThinQ (timelm) · CyanogenMod 9.1
 
-Experimental ARM32 build target for Android 2.3.7 (API 10) on LG's SM8250.
-This branch builds the Gingerbread userspace with CM7's own toolchain.
-The phone kernel, board DTB and boot image remain separate build products.
+This branch builds Android 4.0.4 (API 15) for the LG V60, SM8250.
+It pairs a 32-bit ARMv7 userspace with the tested LineageOS ARM64 kernel.
+The device tree supplies the product, board configuration, HALs, init
+services, hardware helpers and recovery installer. The reference hardware
+is the unlocked Timelm LAO rev 1.02 running slot A.
 
-**Use a paired recovery package for hardware.** The default build produces
-a sparse system image sized to the validated 1,192,992,768-byte system_a
-extent. The 128 MiB userdata image is a host test fixture. The engineering
-release adds its matching boot image and hardware support after the build.
+See [device validation](VALIDATION.md) for measured results and limitations.
+The [Android 2.3.7 branch](https://github.com/reAAAq/android_device_lge_timelm/tree/android-2.3.7/cm7.2)
+retains the CM7 build and its historical tests.
 
-## Build from a CM7 source root
+## Platform build
 
-Use a complete CyanogenMod `gb-release-7.2` checkout with its device
-dependencies, Java 6, Make 3.81, Python 2, the ARM GCC 4.4.3 prebuilt and
-the required 32-bit host libraries. CM7's common product also references
-`vendor/cyanogen/proprietary/RomManager.apk`. Supply that historical
-dependency separately. It is not distributed here.
+Place this checkout at `device/lge/timelm` in a complete CM9 checkout.
+Use a legacy Linux environment with Java 6, Python 2.7, GNU Make 3.81,
+the 32-bit host libraries and the tree's arm-linux-androideabi 4.4.x
+toolchain. Start with an output directory separate from CM7.
 
 ```sh
-git clone --depth=1 --branch android-2.3.7/cm7.2 \
-    https://github.com/reAAAq/android_device_lge_timelm.git device/lge/timelm
-./device/lge/timelm/setup-product.sh
 . build/envsetup.sh
-lunch cyanogen_timelm-eng
-make -j8
-python3 device/lge/timelm/tools/check-product.py out/target/product/timelm
+lunch cm_timelm-eng
+export CM_BUILD=timelm CM_RELEASE=true
+make -j18
 ```
 
-Run the final check on a modern host with Python 3.9 or later, outside the
-legacy build environment if needed. Use a fresh output directory when
-changing products. The setup script adds one relative symlink under
-`vendor/cyanogen/products/` because CM7 looks up `cyanogen_*` products
-there when `CM_BUILD` is set. It refuses to overwrite an existing unrelated
-file. The base `full_timelm-eng` target is also registered for bring-up.
+The common product omits ROM Manager and Android Terminal when the old
+vendor prebuilts are unavailable. The output includes a raw ext4 system
+image and the Android root directory. The small userdata image is a host
+fixture. **Never flash it to the phone.**
 
-## Standalone product scope
+## Prepare the engineering image
 
-- `BoardConfig.mk` selects ARMv7-A with NEON, SMP, the ARM TLS register and
-  the armeabi-v7a / armeabi combination. The camera uses the generic build
-  option. AudioFlinger links a duplex handset HAL and the CM7 policy
-  manager. The speaker path requires the engineering DSP setup below.
-  No proprietary LG modules or calibration files are included.
-- `root/init.rc` expects an externally provided `/system`, uses tmpfs for
-  data and starts servicemanager and Zygote without system_server.
-  The diagnostic profile leaves SurfaceFlinger disabled.
-- `androidboot.hardware=timelm` selects `root/init.timelm.rc`. Its static
-  helper populates the required character devices and mounts binderfs
-  after init replaces /dev. The profile does not coldplug storage.
-- The external kernel must support ARM32 compat, 4 KiB pages, ashmem and
-  Binder protocol 7. The [LG SM8250 kernel baseline](https://github.com/reAAAq/android_kernel_lge_sm8250/tree/android-2.3.7)
-  requires the optional vendor/timelm-gingerbread.config fragment after
-  kona-perf_defconfig and vendor/timelm.config. The QEMU kernel is a
-  separate test build and must never be used on the phone.
-
-See [VALIDATION.md](VALIDATION.md) for test coverage and known limits.
-
-
-## V60 engineering boot
-
-The E9 harness builds a separate boot image for the rev 1.02 board.
-CM7 stays running until a manual reboot. To return to recovery, run
-`sync && /bin/to-recovery` in the authenticated USB root shell.
-
-The earlier boot-only image embeds a subset of CM7, a matching ARM64 kernel and
-a few ARM64 helpers. Only the 32-bit CM7 runtime participates in Binder.
-The helpers read firmware and sensor calibration from the test phone.
-These files and the debug keys are excluded from the device repository.
-
-The bringup directory supplies board hooks. The harness inserts these
-into its own init sequence. On boot-only builds, mount-data binds
-separate .timelm-cm7/data and .timelm-cm7/cache directories to /data
-and /cache. The public volume is a sparse 4 GiB FAT32 image in the
-private Android data directory. Vold manages only that loop device.
-The PMIC clock remains unchanged. The boot hook restores a recorded
-UTC offset when the hardware epoch is invalid. On an unrecognized filesystem
-the trial keeps its temporary data mount. Confirm /run/timelm-data
-before testing persistence.
-
-tools/boot-ota.py wraps a complete tested boot image with an A-slot
-installer. Supply a fresh sha256sum list for boot_a, dtbo_a, recovery_a
-and vbmeta_a. Sign the resulting ZIP with signapk -w. The installer checks
-those hashes at install time and only writes boot_a. The test packages
-are device specific. Keep a separate copy of the previous boot image.
-The emergency copy in /tmp only survives the current recovery session.
-
-## Split system and data
-
-On the validated LAO rev 1.02 layout, early init checks the super metadata
-and exposes system_a as one read-only dm-linear device. It starts at sector
-2048 and covers 2330064 sectors. The full CM7 product and board additions
-live on ext4. The boot ramdisk contains the mount helper and no system files.
-
-The installer accepts an existing v1 or v2 timelm data volume. It migrates
-the v1 Android tree to the root of userdata with same-filesystem renames.
-The prior host tree is retained under the root-owned .timelm-cm7/legacy
-directory. There is no physical cache partition, so .timelm-cache backs
-/cache. Public storage still uses the FAT32 image managed by vold.
-
-Use tools/split-ota.py with a verified split release and a private source
-directory containing boot.img, system.img, partitions.sha256 and layout.
-Record the installed layout in the layout file as v1 (nested data) or v2
-(direct userdata). The
-manifest holds hashes for boot_a, system_a, recovery_a, dtbo_a and vbmeta_a.
-Sign both ZIPs with signapk -w and verify the certificate and payloads on
-the host. Each installer supports TIMELM_CHECK_ONLY=1 under recovery.
-The reverse ZIP restores both source images and the recorded layout. It preserves
-the current Android files and does not revert app data to a snapshot.
-Keep backups and signed packages private. These engineering packages are
-bound to the measured partition layout and source images.
-
-See [the test notes](tests/README.md) for the CM7 hardware probes.
-
-## Phone status bar and device navigation
-
-The CM7 resource overlay leaves the phone status bar in its stock position.
-The device build supplies gralloc.timelm, timelm-touch and the key layout.
-It uses CM7's original gralloc allocation and mapping code. The KMS ABI
-headers under display/drm are taken from the LG SM8250 kernel's exported
-UAPI and retain their original notices.
-
-The Android framebuffer is 720 by 1544 at 320 dpi. The display HAL scales
-each pair of rows to three panel rows. Android occupies the first 2316
-physical rows. The remaining 144 belong to Back, Home and Menu in that
-order, even when a fullscreen app hides the status bar. The strip stays
-on the physical chin in landscape, like hardware buttons. A screenshot
-taken from Android captures only its own framebuffer.
-
-The touch bridge routes a contact once at the first complete Type B report.
-A drag from Android into the strip stays a display touch. A navigation
-contact produces key down and up through uinput. CM7's key policy handles
-long presses. A local socket requests visual feedback without requiring
-an app or a framework window. Simulated gestures run in the VM only.
-
-After the default make and verify-build, run the device-owned adapter from
-the split engineering lab to stage the built modules and validate the new
-geometry. It creates an isolated copy of the QEMU fixtures.
+On a Linux host with Python 3.10 or newer, set `PRODUCT` to the built
+`out/target/product/timelm` directory. Set `TEMPLATE` to the verified
+rev102 hardware boot image and `BOOT_TOOLS` to a directory containing
+`mkbootimg.py`, `unpack_bootimg.py` and `avbtool.py`. The template is
+pinned by SHA-256 in [pack-timelm](tools/pack-timelm). It supplies the
+kernel, DTB, matching ARM64 helpers, module, firmware access and the
+authorized USB debugging key. These inputs are external to this repository.
 
 ```sh
-cm7/device/lge/timelm/tools/build-navigation >nav.log 2>&1
+set -eu
+T=device/lge/timelm
+R=$(mktemp -d)
+python3 "$T/tools/check-product.py" "$PRODUCT"
+python3 "$T/tools/pack-timelm" "$TEMPLATE" "$PRODUCT/root" "$BOOT_TOOLS" "$R"
+cp --sparse=always "$PRODUCT/system.img" "$R/system.img"
+e2fsck -pf "$R/system.img" || test "$?" = 1
+e2fsck -fn "$R/system.img"
+python3 "$T/tools/split-ota.py" "$R" "$SOURCE_MANIFEST" "$R/timelm"
 ```
 
-Use the lab's sign-split with a matching source manifest. For split-to-split
-updates, verify both whole-file signatures first and then check the pair
-using tests/check-navigation-ota.py with the installed partition manifest,
-upgrade ZIP and rollback ZIP, in that order.
+Use the copy for filesystem normalization, VM boot testing and packaging.
+The source manifest contains SHA-256 records for `/dev/block/by-name/boot_a`,
+`recovery_a`, `dtbo_a`, `vbmeta_a` under the same directory and
+`/dev/block/mapper/system_a`. Each line uses the standard sha256sum format.
+Sign the resulting `timelm.zip` using the matching CM9 host tools.
+
+```sh
+key=build/target/product/security/testkey
+java -Xmx3g -jar out/host/linux-x86/framework/signapk.jar -w \
+    "$key.x509.pem" "$key.pk8" "$R/timelm.zip" "$R/timelm-signed.zip"
+```
+
+These builds use public Android test keys and a device-specific USB debug
+configuration. Keep the images local. The installer requires this tested
+partition layout and matching source hashes. It verifies the boot and
+system payloads, board revision, power, metadata, partition mappings and
+protected partition hashes. `TIMELM_CHECK_ONLY=1` stops before writes.
+Installation updates the bounded 1,192,992,768-byte system_a extent, then
+boot_a, with SHA-256 readback of both. Retain a working recovery path.
+
+## Runtime design
+
+- Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
+  Trebuchet own their normal platform functions. The device uses a
+  720 × 1640 logical screen on the 1080 × 2460 panel.
+- The board selects EventHub's monotonic receive-time fallback for its
+  translation unit. Linux 4.19 defaults to realtime evdev timestamps.
+- The existing ext4 userdata partition hosts `.timelm-cm9/data` and
+  `.timelm-cm9/cache`. Keep the CM7 directories separate. CM9 exports
+  `/data/media` as `/mnt/sdcard` via FUSE. The generated sdcard source
+  uses its full request buffer to satisfy the kernel's max_write check.
+- The desktop runs the software EGL path. The [EGL window test](gpu/window/README.md)
+  exercises a separately staged Adreno driver on selected apps.
+- [USB debugging](tools/usb-adb.py) uses one ADB connection over SSH on
+  the USB NCM link. Supply the matching private key and verified host-key
+  file. The listener binds to localhost. Recovery has its own USB ADB.
