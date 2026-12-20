@@ -36,3 +36,4 @@ WIFI_FIRMWARE_LOADER := timelm_wifi
 
 # Use the Gingerbread BlueZ JNI and libbluedroid service interface.
 BOARD_HAVE_BLUETOOTH := true
+BOARD_CUSTOM_BLUEDROID := ../../../device/lge/timelm/bluetooth/bluedroid.c
