@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.cyanogenmod.timelm.palette">
+    <uses-sdk android:minSdkVersion="15" android:targetSdkVersion="15" />
+    <application android:label="Timelm color probe" android:hardwareAccelerated="false"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <activity android:name=".Palette" android:screenOrientation="portrait" android:exported="true"/>
+    </application>
+</manifest>
