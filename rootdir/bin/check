@@ -11,8 +11,9 @@ for i in $(seq 1 90); do
     if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
-        /system/bin/logcat -d -b main -v brief '*:E' |tail -30
-        /system/bin/logcat -d -b system -v brief '*:E' |tail -20
+        for f in /run/main.log /run/system.log; do
+            tr '\000' '\n' <"$f" |grep -E 'FATAL|Exception|Caused by|UnsatisfiedLinkError|Abort|Fatal signal' |tail -15
+        done
         tail -5 /data/e84/kms.log
     fi
 done
