@@ -12,7 +12,7 @@ service dbus /system/bin/dbus-daemon --system --nofork
     disabled
     oneshot
 
-service hciattach /system/bin/timelm-hci
+service hciattach /lib/timelm/geni-h4 -n /dev/ttyHS0 any 115200 flow
     user bluetooth
     group bluetooth net_bt_admin
     disabled

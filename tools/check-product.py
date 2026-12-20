@@ -63,7 +63,7 @@ def main():
     runtime = (product / "system/lib/libandroid_runtime.so").read_bytes()
     require(b"bt_enable\0" in runtime and b"libbluedroid.so\0" in runtime,
             "rebuild libandroid_runtime after enabling Bluetooth")
-    for daemon in ("hciattach", "timelm-hci", "bluetoothd", "dbus-daemon", "pand"):
+    for daemon in ("hciattach", "bluetoothd", "dbus-daemon", "pand"):
         require((product / "system/bin" / daemon).is_file(), daemon)
     lines = (product / "system/build.prop").read_text().splitlines()
     for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
