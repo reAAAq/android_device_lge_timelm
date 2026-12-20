@@ -1,0 +1,117 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Offline A-slot update for the verified LAO 1.02 super layout.
+set -eu
+umask 077
+fd=$2
+zip=$3
+case "$fd" in ''|*[!0-9]*) exit 2;; esac
+ui() { printf 'ui_print %s\nui_print\n' "$*" >&"$fd"; }
+fail() { ui "$*"; exit 7; }
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+field() { unzip -p "$zip" "checks/$1"; }
+check() { [ -n "$2" ] && [ "$(digest "$1")" = "$2" ] || fail "Checksum mismatch for $1"; }
+size() { [ "$(blockdev --getsize64 "$1")" = "$2" ] || fail "Unexpected size for $1"; }
+[ "$(getprop ro.product.device)" = timelm ] || fail 'Expected timelm'
+[ "$(getprop ro.boot.slot_suffix)" = _a ] || fail 'Expected slot A'
+[ "$(getprop ro.boot.verifiedbootstate)" = orange ] || fail 'Expected unlocked device'
+[ "$(tr -d '\000' </proc/device-tree/model)" = 'LG Electronics, Timelm_lao, rev_1.02' ] || fail 'Unexpected board'
+[ "$(cat /sys/class/power_supply/battery/capacity)" -ge 35 ] || fail 'Battery below 35 percent'
+by=/dev/block/by-name
+boot=$by/boot_a
+data=$by/userdata
+size "$boot" 100663296
+size "$by/super" 21474836480
+[ "$(readlink -f "$by/super")" = /dev/block/sda25 ] || fail 'Unexpected super device'
+[ "$(readlink -f "$data")" = /dev/block/sda28 ] || fail 'Unexpected userdata device'
+[ "$(cat /sys/class/block/sda28/size)" = 200871568 ] || fail 'Unexpected userdata size'
+for b in sda25 sda28 "$(basename "$(readlink -f "$boot")")"; do
+    [ -z "$(ls /sys/class/block/"$b"/holders)" ] || fail "$b has active mappings"
+    if grep -q " $(cat /sys/class/block/"$b"/dev) " /proc/self/mountinfo; then fail "$b mounted"; fi
+done
+[ -z "$(losetup -j "$by/super")" ] || fail 'Active super loop'
+metadata() {
+    sum=$(dd if="$by/super" bs=4096 count=256 2>/dev/null | sha256sum)
+    [ "${sum%% *}" = 77c497188a78a09a52522ba2fa373fe4336ec67f8bf61c0359086b6b37acf3a5 ] || fail 'Unexpected LP metadata'
+}
+metadata
+for part in dtbo_a recovery_a vbmeta_a; do check "$by/$part" "$(field "$part")"; done
+work=$(mktemp -d /tmp/timelm.XXXXXX)
+mapped=0
+mounted=0
+keep=0
+cleanup() {
+    if [ "$mounted" = 1 ]; then umount "$work/volume" || return 1; fi
+    if [ "$mapped" = 1 ]; then "$work/system-map" d || return 1; fi
+    if [ "$keep" = 0 ]; then rm -rf "$work"; else ui "Preserved $work for recovery"; fi
+}
+trap cleanup EXIT
+for file in system-map migrate-data; do
+    unzip -p "$zip" "tools/$file" >"$work/$file"
+    check "$work/$file" "$(field "$file")"
+    chmod 0700 "$work/$file"
+done
+goal=$(field layout)
+case "$goal" in v1|v2) ;; *) fail 'Unknown data layout';; esac
+mkdir "$work/volume"
+volume() {
+    mount -t ext4 -o "$1,nosuid,nodev,noexec" "$data" "$work/volume"
+    mounted=1
+    sh "$work/migrate-data" "$work/volume" "$2" "$goal"
+    umount "$work/volume"
+    mounted=0
+}
+volume ro,noload check
+"$work/system-map" w
+mapped=1
+sleep 1
+set -- /sys/class/block/sda25/holders/*
+[ "$#" = 1 ] && [ "$(cat "$1/dm/name")" = timelm-install ] || fail 'Unexpected linear target'
+sys=/dev/block/${1##*/}
+size "$sys" 1192992768
+[ "$(blockdev --getro "$sys")" = 0 ] || fail 'Read-only installer mapping'
+ui 'Verifying boot and system payloads'
+for name in boot system; do
+    unzip -p "$zip" "$name.img" >"$work/$name"
+    check "$work/$name" "$(field "$name-target")"
+done
+[ "$(stat -c %s "$work/boot")" = 100663296 ] || fail 'Truncated boot'
+[ "$(stat -c %s "$work/system")" = 1192992768 ] || fail 'Truncated system'
+oldboot=$(digest "$boot")
+oldsys=$(digest "$sys")
+newboot=$(field boot-target)
+newsys=$(field system-target)
+[ "$oldboot" = "$(field boot-source)" ] || [ "$oldboot" = "$newboot" ] || fail 'Source boot changed'
+[ "$oldsys" = "$(field system-source)" ] || [ "$oldsys" = "$newsys" ] || fail 'Source system changed'
+if [ "${TIMELM_CHECK_ONLY:-0}" = 1 ]; then
+    ui 'Preflight passed. No changes made.'
+    exit 0
+fi
+save() {
+    dd if="$1" of="$work/$2.orig" bs=1048576
+    check "$work/$2.orig" "$3"
+}
+write_image() {
+    dd if="$1" of="$2" bs=1048576 && sync && blockdev --flushbufs "$2" && [ "$(digest "$2")" = "$3" ]
+}
+save "$boot" boot "$oldboot"
+save "$sys" system "$oldsys"
+keep=1
+ui 'Writing bounded system_a and checking readback'
+if [ "$oldsys" != "$newsys" ] && ! write_image "$work/system" "$sys" "$newsys"; then
+    write_image "$work/system.orig" "$sys" "$oldsys" || fail 'Manual restore required'
+    keep=0
+    fail 'System write failed. Original restored.'
+fi
+metadata
+ui 'Migrating offline userdata and activating boot_a'
+volume rw apply
+if [ "$oldboot" != "$newboot" ] && ! write_image "$work/boot" "$boot" "$newboot"; then
+    write_image "$work/boot.orig" "$boot" "$oldboot" || fail 'Manual boot restore required'
+    write_image "$work/system.orig" "$sys" "$oldsys" || fail 'Manual system restore required'
+    fail 'Images restored. Run the reverse package to revert data layout.'
+fi
+metadata
+keep=0
+ui "Installed $newboot"
+ui "Verified system_a $newsys"
