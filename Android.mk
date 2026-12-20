@@ -74,3 +74,19 @@ LOCAL_CFLAGS += -DWITH_A2DP
 endif
 include $(BUILD_SHARED_LIBRARY)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := libaudio
+LOCAL_MODULE_TAGS := optional
+LOCAL_PRELINK_MODULE := false
+LOCAL_SRC_FILES := audio/Hardware.cpp audio/primary.c
+LOCAL_C_INCLUDES := external/alsa-lib/include
+LOCAL_SHARED_LIBRARIES := libcutils libutils libbinder libmedia libhardware_legacy libdl
+LOCAL_WHOLE_STATIC_LIBRARIES := libaudiointerface
+ifeq ($(BOARD_HAVE_BLUETOOTH),true)
+LOCAL_SHARED_LIBRARIES += liba2dp
+LOCAL_CFLAGS += -DWITH_A2DP
+endif
+include $(BUILD_SHARED_LIBRARY)
+endif

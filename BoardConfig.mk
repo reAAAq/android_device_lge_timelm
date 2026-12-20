@@ -24,7 +24,7 @@ BOARD_FLASH_BLOCK_SIZE := 4096
 
 # Build without a device vendor tree while validating the platform.
 USE_CAMERA_STUB := true
-BOARD_USES_GENERIC_AUDIO := true
+BOARD_USES_GENERIC_AUDIO := false
 WITH_DEXPREOPT := false
 
 BOARD_HAS_VIBRATOR_IMPLEMENTATION := ../../device/lge/timelm/vibrator.c
