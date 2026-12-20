@@ -1,10 +1,25 @@
-# Hardware probes
+# Hardware probes on Android 4.0.4
 
-Run only on an engineering boot of timelm. Build the Java tests against
-the private CM7 framework and package classes.dex with the platform dx.
-Start each class with app_process and pass the JAR in CLASSPATH. Run
-TimelmScreen separately, after the sensor test. TimelmWifi toggles
-the radio and counts scan results. It does not join a network.
+Run `device/lge/timelm/tests/build-api15 out` from the platform source root
+in the Java 6 build environment. Transfer `out/board9.jar` to the connected
+engineering image. These probes use the private API 15 framework.
+
+```sh
+adb push out/board9.jar /data/local/tmp/board9.jar
+adb shell 'CLASSPATH=/data/local/tmp/board9.jar app_process /system/bin TimelmSensors'
+adb shell 'CLASSPATH=/data/local/tmp/board9.jar app_process /system/bin TimelmAudio'
+```
+
+`TimelmAudio` streams silence at two sample rates. `TimelmLoopback acoustic`
+plays two short, quiet tones and samples the microphone for two seconds.
+Run it with consent. It retains only signal statistics. `TimelmNetwork`
+needs an already joined network and tests DNS and a TCP connection to
+example.com. Passing `cycle` also disconnects and reconnects Wi-Fi.
+
+## Historical CM7 procedures
+
+The remaining notes describe the older engineering image. See
+[validation](../VALIDATION.md) for the actual coverage of this branch.
 
 ## GPU and decoder
 
