@@ -20,7 +20,9 @@ sf=$(pid /system/bin/surfaceflinger)
 grep -q 'libGLES_timelm.so' "/proc/$app/maps" || exit 2
 rotation() {
     dumpsys window policy | /bin/busybox awk -F'[= ]+' '/mUserRotationMode=[01] mUserRotation=[0-3]/ {
-        print 1-$(NF-2),$NF; exit
+        for (i=1;i<=NF;i++) if ($i=="mUserRotationMode") {
+            print 1-$(i+1),$(i+3); exit
+        }
     }'
 }
 set -- $(rotation)
