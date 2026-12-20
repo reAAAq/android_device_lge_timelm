@@ -17,16 +17,16 @@ cp -a "$here"/patchrom/. "$stage/"
 cp "$boot" "$stage/boot.img"
 bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
     --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$PWD/out" /mnt \
-    --ro-bind "$PWD/patchrom" /port --bind "$stage" /port/timelm \
+    --ro-bind "$PWD/patchrom" /tmp/port --bind "$stage" /tmp/port/timelm \
     --clearenv --setenv HOME /tmp --setenv USER timelm --setenv LANG C \
     --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
     --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib --setenv PYTHONDONTWRITEBYTECODE 1 \
-    --chdir /port /bin/bash -ec '
+    --chdir /tmp/port /bin/bash -ec '
     . build/envsetup.sh -p timelm
     cd "$PORT_ROOT/timelm"
     p=/mnt/target/product/timelm
     mkdir out
-    (cd "$p"; zip -q -0 -r -y /port/timelm/stockrom.zip system)
+    (cd "$p"; zip -q -0 -r -y /tmp/port/timelm/stockrom.zip system)
     zip -q -0 stockrom.zip boot.img
     keep=()
     for f in framework.jar services.jar android.policy.jar framework-res.apk framework-miui-res.apk; do
