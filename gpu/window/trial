@@ -60,7 +60,7 @@ case "$1" in
     *) exit 2 ;;
 esac
 [ "$(getprop ro.product.device)" = timelm ]
-[ "$(getprop ro.build.version.release)" = 2.3.7 ]
+[ "$(getprop ro.build.version.release)" = 4.0.4 ]
 if mounted || [ -e "$target/egl.cfg" ]; then echo "unexpected EGL layout" >&2; exit 1; fi
 if [ "$#" -eq 3 ]; then
     [ "$2" = triple ] && select_test "$3" || { echo 'expected triple and a pinned APK' >&2; exit 1; }
