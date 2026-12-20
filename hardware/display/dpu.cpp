@@ -182,7 +182,7 @@ int commitDpu(unsigned base) {
         Slot &slot=d.slots[d.next[i]][i];
         ++d.copied;
         if ((err=cpuAccess(slot.dma,true))) break;
-        int dma=d.source[i].dma;
+        int dma=d.source[i].src.dma;
         if (dma>=0) err=cpuAccess(dma,true);
         if (!err) {
             copySlice(d.source[i],slot.base,slot.pitch);
