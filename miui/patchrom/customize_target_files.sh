@@ -19,3 +19,10 @@ test -z "$(find DATA -name '*.apk' -print -quit)"
 test -s SYSTEM/lib/libshellservice.so
 test -s SYSTEM/xbin/shelld
 grep -qx ro.product.mod_device=timelm SYSTEM/build.prop
+# MiCode installd writes optimized system APKs to /data/dalvik-cache.
+# Select the same directory in CM9 libdex before zygote starts.
+if grep -q '^dalvik.vm.dexopt-data-only=' SYSTEM/build.prop; then
+    sed -i 's/^dalvik.vm.dexopt-data-only=.*/dalvik.vm.dexopt-data-only=1/' SYSTEM/build.prop
+else
+    echo 'dalvik.vm.dexopt-data-only=1' >> SYSTEM/build.prop
+fi

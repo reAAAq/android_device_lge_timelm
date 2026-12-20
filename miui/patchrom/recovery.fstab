@@ -3,4 +3,3 @@
 /system ext4 /dev/block/mapper/system_a
 /data ext4 /dev/block/by-name/userdata
 /recovery emmc /dev/block/by-name/recovery_a
-/cache ext4 /dev/block/by-name/cache
