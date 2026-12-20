@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run at the CM7 root inside the legacy build container.
+set -eu
+path=device/lge/timelm/tests/app
+tools=out/host/linux-x86
+sdk=prebuilt/sdk/10/android.jar
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/classes"
+javac -target 1.6 -source 1.6 -bootclasspath "$sdk" -d "$tmp/classes" "$path/Probe.java"
+java -Xmx256m -jar "$tools/framework/dx.jar" --dex --output="$tmp/classes.dex" "$tmp/classes"
+"$tools/bin/aapt" package -f -M "$path/AndroidManifest.xml" -I "$sdk" -F "$tmp/test.apk"
+(cd "$tmp" && zip -q test.apk classes.dex)
+key=build/target/product/security/testkey
+java -jar "$tools/framework/signapk.jar" "$key.x509.pem" "$key.pk8" "$tmp/test.apk" out/timelm-check.apk

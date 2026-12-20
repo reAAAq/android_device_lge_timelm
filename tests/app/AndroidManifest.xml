@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.cyanogenmod.timelm.check">
+    <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <application android:label="Timelm hardware check">
+        <service android:name=".Probe" android:exported="true"/>
+    </application>
+</manifest>
