@@ -42,6 +42,17 @@ def main():
             b"/sys/class/timed_output/vibrator/enable\0" not in legacy,
             "stale vibrator hook, rebuild libhardware_legacy/vibrator/vibrator.o")
     print("PASS libhardware_legacy uses the DW7800 device")
+    flinger = (product / "system/lib/libaudioflinger.so").read_bytes()
+    hardware = (product / "system/lib/libaudio.so").read_bytes()
+    policy = (product / "system/lib/libaudiopolicy.so").read_bytes()
+    require(b"libaudio.so\0" in flinger and b"libaudiopolicy.so\0" in flinger
+            and b"createAudioPolicyManager\0" in flinger,
+            "rebuild libaudioflinger after disabling generic audio")
+    require(b"ro.kernel.qemu\0" in hardware and b"createAudioHardware\0" in hardware
+            and b"PRI_MI2S_RX Audio Mixer MultiMedia1\0" in hardware
+            and b"createAudioPolicyManager\0" in policy,
+            "rebuild libaudiointerface, libaudio and libaudiopolicy")
+    print("PASS AudioFlinger uses the timelm output and CM7 policy factories")
     # An incremental CM7 build may not invalidate these objects when
     # BOARD_HAVE_BLUETOOTH changes. The stub PAN path kills system_server.
     netd = (product / "system/bin/netd").read_bytes()
@@ -64,7 +75,8 @@ def main():
     print("PASS cyanogen_timelm Android 2.3.7 SDK 10")
     for name in ("root/init", "root/sbin/timelm_nodes", "system/bin/servicemanager",
                  "system/bin/app_process", "system/bin/dalvikvm", "system/lib/libbinder.so",
-                 "system/lib/libdvm.so", "system/lib/libandroid_servers.so"):
+                 "system/lib/libaudio.so", "system/lib/libaudiopolicy.so",
+                 "system/lib/libaudioflinger.so", "system/lib/libdvm.so", "system/lib/libandroid_servers.so"):
         with (product / name).open("rb") as f:
             header = f.read(20)
         require(header[:6] == b"\x7fELF\x01\x01" and header[18:20] == b"\x28\0", name)
