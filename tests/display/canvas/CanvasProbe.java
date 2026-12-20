@@ -10,11 +10,46 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
+import android.opengl.EGL14;
+import javax.microedition.khronos.egl.EGL10;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLContext;
+import javax.microedition.khronos.egl.EGLDisplay;
 
 /** Keep navigation visible and vary only the status bar on an opaque window. */
 public final class CanvasProbe extends Activity {
+    // Mirror HardwareRenderer.Gl20Renderer without changing the View renderer.
+    private static void probeConfigs() {
+        EGL10 egl = (EGL10) EGLContext.getEGL();
+        EGLDisplay display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);
+        if (display == EGL10.EGL_NO_DISPLAY || !egl.eglInitialize(display, new int[2])) {
+            Log.e("TimelmCanvas", "EGL init error=" + egl.eglGetError());
+            return;
+        }
+        try {
+            for (int extra : new int[] { EGL14.EGL_SWAP_BEHAVIOR_PRESERVED_BIT, 0 }) {
+                int[] spec = {
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                    EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 0, EGL10.EGL_STENCIL_SIZE, 0,
+                    EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT | extra, EGL10.EGL_NONE
+                };
+                int[] count = new int[1];
+                EGLConfig[] config = new EGLConfig[1];
+                boolean ok = egl.eglChooseConfig(display, spec, config, 1, count);
+                Log.i("TimelmCanvas", "ES2 preserved=" + (extra != 0) +
+                        " ok=" + ok + " matched=" + (ok && count[0] > 0 && config[0] != null) +
+                        " error=" + Integer.toHexString(egl.eglGetError()));
+            }
+        } finally {
+            egl.eglTerminate(display);
+        }
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (getIntent().getBooleanExtra("egl", false)) probeConfigs();
         final boolean fullscreen = getIntent().getBooleanExtra("fullscreen", false);
         if (fullscreen) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
