@@ -10,8 +10,16 @@ if [ "$#" != 5 ] || [ "$3" != ext4 ] || [ ! -d "$1" ]; then
 fi
 case "$4" in system|data) ;; *) echo "Unexpected image: $4" >&2; exit 2 ;; esac
 case "$5" in ''|*[!0-9]*) echo 'Expected a byte count' >&2; exit 2 ;; esac
-if [ "$5" -lt 134217728 ] || [ "$(($5 % 134217728))" -ne 0 ]; then
-    echo 'Image size must be a positive multiple of 128 MiB' >&2
-    exit 2
-fi
-exec make_ext4fs -s -b 4096 -l "$5" -i "$(($5 / 4096))" -a "$4" "$2" "$1"
+# system_a ends within the ninth block group. Keep its inode bitmap full.
+case "$4:$5" in
+    system:1192992768) groups=9 ;;
+    *)
+        if [ "$5" -lt 134217728 ] || [ "$(($5 % 134217728))" -ne 0 ]; then
+            echo 'Unsupported ext4 geometry' >&2
+            exit 2
+        fi
+        groups=$(($5 / 134217728)) ;;
+esac
+sparse=-s
+if [ "${TIMELM_RAW_EXT4:-0}" = 1 ]; then sparse=; fi
+exec make_ext4fs $sparse -b 4096 -l "$5" -i "$((groups * 32768))" -a "$4" "$2" "$1"
