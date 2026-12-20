@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <resources>
-    <!-- timelm has no physical Android navigation keys. Keep the phone UI. -->
-    <bool name="cm_default_has_soft_buttons">true</bool>
-    <bool name="cm_default_bottom_status_bar">true</bool>
-    <bool name="cm_default_show_soft_home">true</bool>
-    <bool name="cm_default_show_soft_menu">true</bool>
-    <bool name="cm_default_show_soft_back">true</bool>
-    <bool name="cm_default_show_soft_search">false</bool>
-    <bool name="cm_default_show_soft_quick_na">false</bool>
     <!-- Primary media belongs to internal flash. Use the stable external.db. -->
     <bool name="config_externalStorageRemovable" product="default">false</bool>
 </resources>

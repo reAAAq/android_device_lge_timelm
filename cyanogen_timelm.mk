@@ -11,7 +11,7 @@ PRODUCT_RELEASE_NAME := timelm
 PRODUCT_VERSION_DEVICE_SPECIFIC :=
 include vendor/cyanogen/products/common_versions.mk
 
-# Use the stock CM7 status-bar controls and its original HDPI boot movie.
+# Keep the phone status bar and original HDPI boot movie.
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_COPY_FILES += \
     vendor/cyanogen/prebuilt/hdpi/media/bootanimation.zip:system/media/bootanimation.zip
