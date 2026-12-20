@@ -11,7 +11,7 @@ export VK_DRIVER_FILES="$base/turnip.json"
 export MESA_SHADER_CACHE_DISABLE=true
 export EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=zink
 case "${1:-}" in
-    identify) ;;
-    *) echo "expected identify" >&2; exit 2 ;;
+    identify|triangle) ;;
+    *) echo "expected identify or triangle" >&2; exit 2 ;;
 esac
 exec "$base/ld-linux-aarch64.so.1" --inhibit-cache --library-path "$base" "$base/$1"

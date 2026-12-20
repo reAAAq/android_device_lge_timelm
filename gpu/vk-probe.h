@@ -11,7 +11,7 @@ static VkPhysicalDevice probe(VkInstance *instance)
     setbuf(stdout, NULL);
     VkApplicationInfo app = {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-        .pApplicationName = "timelm-e10", .apiVersion = VK_API_VERSION_1_2,
+        .pApplicationName = "timelm-e10", .apiVersion = VK_API_VERSION_1_3,
     };
     VkInstanceCreateInfo ci = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app,
@@ -33,7 +33,7 @@ static VkPhysicalDevice probe(VkInstance *instance)
            VK_API_VERSION_MAJOR(p->apiVersion), VK_API_VERSION_MINOR(p->apiVersion),
            VK_API_VERSION_PATCH(p->apiVersion), p->deviceName, p->vendorID, p->deviceID,
            drv.driverName, drv.driverInfo);
-    if (drv.driverID != VK_DRIVER_ID_MESA_TURNIP || p->vendorID != 0x5143 ||
+    if (p->apiVersion < VK_API_VERSION_1_3 || drv.driverID != VK_DRIVER_ID_MESA_TURNIP || p->vendorID != 0x5143 ||
         !strstr(p->deviceName, "650") || p->deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
         fprintf(stderr, "Expected Turnip on Adreno 650\n");
         exit(1);

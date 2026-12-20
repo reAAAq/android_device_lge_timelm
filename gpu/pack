@@ -21,4 +21,8 @@ cc() {
     aarch64-linux-gnu-gcc --sysroot="$sys" -std=gnu11 -Wall -Wextra -Werror -O2 "$@"
 }
 cc -o payload/identify "$base/identify.c" -lvulkan
+for stage in vert frag; do
+    glslangValidator -V --vn "$stage" -o "$stage.h" "$base/triangle.$stage"
+done
+cc -I. -o payload/triangle "$base/triangle.c" -lvulkan
 tar -C payload -czf timelm-e10.tar.gz .
