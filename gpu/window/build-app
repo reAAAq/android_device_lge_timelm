@@ -6,9 +6,9 @@ bin="$OUT/window"
 mkdir -p "$bin"
 python3 -c 'import json,sys;print("static const char scene[]="+json.dumps(sys.stdin.read())+";")' \
     <app/scene.frag > "$bin/scene.h"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
-    --ro-bind "$CM7_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM9" /src --ro-bind "$CM9_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
+    --ro-bind "$CM9_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
     --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
     --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu

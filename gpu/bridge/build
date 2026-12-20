@@ -6,7 +6,7 @@ out=${OUT:-$base/../.out}
 mesa="$out/dest/usr"
 bin="$out/bridge"
 mkdir -p "$bin"
-python3 "$base/generate.py" "$CM7/frameworks/base/opengl/include" "$bin"
+python3 "$base/generate.py" "$CM9/frameworks/base/opengl/include" "$bin"
 cd "$base"
 worker() {
     aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
@@ -17,8 +17,8 @@ worker() {
 }
 worker daemon.c egl-worker.c gl-worker.c -o "$bin/timelm-gpud"
 worker ../window/check-native.c -o "$bin/check-native"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM9" /src --ro-bind "$CM9_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
     --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
     --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
@@ -49,4 +49,4 @@ probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
-python3 "$base/symbols.py" "$CM7/frameworks/base/opengl/include" "$bin"
+python3 "$base/symbols.py" "$CM9/frameworks/base/opengl/include" "$bin"
