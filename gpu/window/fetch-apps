@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# F-Droid archive, pinned for the API 10 compatibility run.
+set -euo pipefail
+list=$(dirname "$0")/apps.list
+: "${1:?usage: fetch-apps DOWNLOAD_DIR}"
+mkdir -p "$1"
+dir=$(cd "$1" && pwd)
+tmp=$(mktemp -d "$dir/incoming.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+while read -r pkg activity version api file hash; do
+    [[ "$api" -le 10 && "$file" == "$pkg"_*.apk && "$hash" =~ ^[a-f0-9]{64}$ ]]
+    apk="$dir/$file"
+    if [[ ! -f "$apk" ]]; then
+        apk="$tmp/$file"
+        curl --fail --location --retry 2 --proto '=https' --proto-redir '=https' \
+            "https://f-droid.org/archive/$file" -o "$apk"
+    fi
+    printf '%s  %s\n' "$hash" "$apk" | shasum -a 256 -c -
+    apksigner verify --min-sdk-version 10 --max-sdk-version 10 "$apk"
+    if [[ "$apk" == "$tmp/"* ]]; then mv "$apk" "$dir/$file"; fi
+    printf '%s %s (minSdk %s) verified\n' "$pkg" "$version" "$api"
+done <"$list"
