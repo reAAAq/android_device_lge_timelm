@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include "../audio/capture.h"
+#include "../hardware/audio/capture.h"
 int main(void)
 {
     int16_t frame[960];

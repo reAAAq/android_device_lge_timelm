@@ -224,7 +224,7 @@ For both sessions, confirm increasing hardware pointers during playback,
 one DSP configuration and close event per open, zero HAL errors and
 eventual standby. Check the log for calibration failures even if the
 Java test passes. For a separate direct test, link tests/pcm.c with
-audio/primary.c and audio/afe.c against CM7 Bionic and the headers in
+hardware/audio/primary.c and hardware/audio/afe.c against CM7 Bionic and the headers in
 external/alsa-lib/include. Run cm7-pcm only after AudioFlinger is idle.
 It checks two one-second silent sessions and restores the mixer control.
 Neither test verifies audible output, gain, distortion or capture.
