@@ -73,7 +73,7 @@ Keyguard. Only the VM generates test touches.
 | Audio | 48 kHz full-duplex acoustic loopback. AudioRecord detected both tones. A single output open recovered four underruns. Separate 48 and 44.1 kHz silence streams completed without further underruns | Concurrent capture quality, ASM calibration, wired headphones, Quad DAC and gain verification |
 | Sensors | All six API 10 callbacks. Removed above-range gyro startup samples and checked stationary gravity and angular rate. The sensor daemon waits for the SDSP FastRPC endpoint | Multi-pose calibration, magnetometer accuracy and proximity transitions |
 | Suspend | USB unplugged and Bluetooth off. With non-wakeup continuous sensor delivery, one RTC test measured 10558 ms asleep. The kernel identified pm8xxx_rtc_alarm. Callback arrived 1725 ms late | Wake latency, repeated long sleeps and temperature under load |
-| Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
+| Graphics | [Per-application GLES and two-plane scanout](#application-gles-and-two-plane-scanout) | Broader app coverage and sustained power |
 | Video | ARM32 Bionic drove Venus directly. The luma fixture passed all 98,304 samples. 120 H.264 frames each at 720p and 1080p matched all 480 software Y and UV plane checksums | Stagefright integration, presentation, seeking, B pictures and additional codecs |
 
 Build the product with a fresh output directory when board options change.
@@ -94,3 +94,43 @@ discovery and boolean reader, a file link in place of the mount and a
 JNI field recorder. Run `python3 tests/power-supply.py /path/to/cm7`.
 Before mapping, usb online alone appeared disconnected. After mapping,
 CM7 classified it as AC. Confirm on a physical PD supply as a separate test.
+
+## Application GLES and two-plane scanout
+
+The engineering image built from `d73700f` passed the default full make,
+product checks, split VM boot, package signature and rollback checks.
+Recovery verified the source and target on the handset. The phone booted
+Android 2.3.7 with the original CM7 SurfaceFlinger and a separate
+application renderer. The [build guide](gpu/INTEGRATION.md) covers staging.
+
+The active primary scaled 720 × 1544 to 1080 × 2316. A separate plane
+covered the remaining 1080 × 144 pixels at y = 2316. The driver used BG16
+for the Android RGB565 scene. All seven swatches matched both the RAM
+front and the DPU input. The handset owner confirmed the visible colors
+on the palette and desktop. This was a visual check, without colorimetry.
+
+The standalone KGSL import test passed nine sizes in both 16-bit and
+32-bit formats with eight patterns per combination. Vista, Gears and
+GLTron each used a worker with the application's UID, Turnip, KGSL and
+three imported buffers. SurfaceFlinger kept the stock software EGL driver.
+The app tests used the installed system driver without a temporary mount.
+
+| Foreground scene | Observed intervals | Primary updates/s | P99 gap (ms) | Longest gap (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Vista ES2 portrait | 299 | 60.13 | 17.81 | 17.91 |
+| Vista ES2 landscape | 299 | 60.13 | 17.81 | 17.84 |
+| Gears ES2 landscape | 300 | 60.17 | 17.86 | 17.96 |
+| GLTron landscape | 300 | 60.12 | 26.62 | 27.78 |
+
+The probe polled CRTC framebuffer IDs for five seconds per scene, after
+a two-second settling period. It discarded the first transition. These
+short observations can miss flips and do not measure unique app frames.
+On `d15b881` periodic full-frame validation coincided with nine gaps of
+at least 45 ms per scene. The first blocking two-plane build `87105ed`
+averaged 30.08 and 30.07 updates/s in Gears and GLTron respectively.
+The final asynchronous path had no gaps of 45 ms or longer in these runs.
+
+Across three Vista orientation changes the rotation probe sampled 684
+points 750 times per change, observed 529 flips and detected no green
+flash. No new import rejection or GPU fault appeared during these tests.
+Long sessions, untested EGL extensions and energy consumption remain open.

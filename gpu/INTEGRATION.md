@@ -46,6 +46,14 @@ fallback and startup, while Adreno and DPU require the handset.
   callbacks. The app path avoids a readback into the window, but composing
   Android, retaining a RAM front and feeding the DPU still involve CPU work.
 
+The [SM8250 display HAL](https://github.com/LineageOS/android_hardware_qcom_display/blob/lineage-20.0-caf-sm8250/sdm/libs/core/drm/hw_device_drm.cpp#L196-L201)
+maps Android RGB565 to BG16. This mapping is specific to the Qualcomm
+unpacker. The actual 16-bit pixels in RAM remain unchanged. After initial
+blocking setup, the HAL requests a flip event and waits before reusing
+the retired buffers. If asynchronous submission fails it retries blocking.
+
+See the [V60 results](../VALIDATION.md#application-gles-and-two-plane-scanout).
+
 ## Handset checks
 
 Check `getprop init.svc.timelm_gpu`, `getprop ro.opengles.version` and
