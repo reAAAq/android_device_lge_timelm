@@ -1,7 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Bind a private subdirectory of a known, unencrypted timelm ext4 filesystem.
-# This never formats a partition and never exposes the host root to Android.
+# Use the whole ext4 volume on split builds. Retain the boot-only layout for rescue.
 set -eu
 umask 077
 [ ! -e /run/e7-vm ] || exit 0
@@ -25,17 +24,29 @@ mkdir -m 0700 "$host"
 mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" "$host"
 root=$host/.timelm-cm7
 [ ! -L "$root" ]
-if [ ! -e "$root" ]; then
-    mkdir -m 0700 "$root"
-    echo timelm-cm7-v1 >"$root/format"
+if [ -x /bin/timelm-mount-system ]; then
+    # Recovery finished the root migration before activating the boot image.
+    [ -d "$root" ] && [ ! -L "$root/format" ] && [ "$(cat "$root/format")" = timelm-cm7-v2 ] || exit 1
+    [ ! -L "$host/.timelm-cache" ] && [ -d "$host/.timelm-cache" ] || exit 1
+    umount "$host"
+    umount /data
+    mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" /data
+    cache=/data/.timelm-cache
+else
+    cache=$root/cache
+    if [ ! -e "$root" ]; then
+        mkdir -m 0700 "$root"
+        echo timelm-cm7-v1 >"$root/format"
+    fi
+    [ -d "$root" ] && [ ! -L "$root/format" ] && [ "$(cat "$root/format")" = timelm-cm7-v1 ] || exit 1
+    [ ! -L "$root/data" ]
+    [ -d "$root/data" ] || mkdir -m 0771 "$root/data"
+    [ ! -L "$root/cache" ]
+    [ -d "$root/cache" ] || mkdir -m 0770 "$root/cache"
+    mount -o bind "$root/data" /data
 fi
-[ -d "$root" ] && [ ! -L "$root/format" ] && [ "$(cat "$root/format")" = timelm-cm7-v1 ] || exit 1
-[ ! -L "$root/data" ]
-[ -d "$root/data" ] || mkdir -m 0771 "$root/data"
-[ ! -L "$root/cache" ]
-[ -d "$root/cache" ] || mkdir -m 0770 "$root/cache"
 mkdir -p /cache
-mount -o bind "$root/cache" /cache
+mount -o bind "$cache" /cache
 chown 1000:2001 /cache
 chmod 0771 /cache
 # CM7 resolves preloaded boot jars through /cache. Preserve existing odex
@@ -43,8 +54,7 @@ chmod 0771 /cache
 if [ ! -e /cache/dalvik-cache ] && [ ! -L /cache/dalvik-cache ]; then
     ln -s /data/dalvik-cache /cache/dalvik-cache
 fi
-mount -o bind "$root/data" /data
-umount "$host" || { umount /data; exit 1; }
+if [ ! -x /bin/timelm-mount-system ]; then umount "$host"; fi
 touch /run/timelm-data
 # Keep framebuffers and transient IPC tests off flash.
 for dir in e84 e7; do
