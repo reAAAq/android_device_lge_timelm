@@ -10,6 +10,11 @@
 #include "kms.h"
 #include "ion.h"
 #include "release.h"
+#include <cutils/properties.h>
+
+#ifndef F_DUPFD_CLOEXEC
+#define F_DUPFD_CLOEXEC 1030
+#endif
 
 namespace timelm {
 namespace {
@@ -82,6 +87,9 @@ struct Slot {
 struct State {
     Mixer mixer;
     ReleaseSource release;
+    // Stored as fd+1 so a zero-initialized state has no pending fences.
+    int live[MAX_LAYERS];
+    unsigned direct, demoted, released;
     Slot slots[2][MAX_LAYERS];
     Placement plan[MAX_LAYERS], visible[MAX_LAYERS];
     Slice source[MAX_LAYERS];
@@ -107,6 +115,15 @@ struct State {
 };
 static State state;
 
+static void retire(State &d, int i) {
+    if (!d.live[i]) return;
+    int fd=d.live[i]-1;
+    if (!d.release.signal(fd)) ALOGE("DPU release signal failed: %d",errno);
+    else ++d.released;
+    close(fd);
+    d.live[i]=0;
+}
+
 static bool problem(const char *where,int err) {
     if (state.errors++<4) ALOGW("DPU %s failed: %d",where,err);
     state.lastError=err;
@@ -127,6 +144,9 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
     const int first=base ? 1 : 0;
     int n=list->numHwLayers+first;
     if (!d.ready || n>d.mixer.count) return false;
+    char mode[PROPERTY_VALUE_MAX];
+    property_get("debug.timelm.compose",mode,"");
+    const bool direct=fences && d.release.source.id && strcmp(mode,"stage");
     Slice *layers=d.source;
     d.first=first;
     if (first) {
@@ -163,9 +183,17 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
         bool same=i<d.active && last.generation && last.generation==s.src.generation &&
             !memcmp(&last.crop,&s.crop,sizeof(s.crop)) &&
             last.rotation==s.rotation && last.blend==s.blend;
+        bool prime=direct && s.src.dma>=0 && s.src.generation && !s.rotation &&
+            !s.crop.left && !s.crop.top && s.crop.right==s.src.width &&
+            s.crop.bottom==s.src.height && !(s.src.stride*s.bytes%64);
+        if (same && !!d.live[i]!=prime) same=false;
         d.next[i]=same ? d.bank[i] : 1-d.bank[i];
         Slot &slot=d.slots[d.next[i]][i];
-        int err=slot.configure(fd,s);
+        int err=slot.configure(fd,s,prime);
+        if (err && prime && !same) {
+            ++d.demoted;
+            err=slot.configure(fd,s);
+        }
         if (err) return problem("allocate",err);
         Placement &p=d.plan[i];
         p.fb=slot.fb;
@@ -193,9 +221,20 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
     // HWC 1.1 supplies acquire fences at set(), after prepare().
     // Dereference the registered buffers only after waiting on them.
     int err=0;
+    int created[MAX_LAYERS]={};
     for (int i=d.first;i<count;++i) {
         if (d.next[i]==d.bank[i]) { ++d.reused; continue; }
         Slot &slot=d.slots[d.next[i]][i];
+        if (slot.generation) {
+            if (!outputs) { err=-EINVAL; break; }
+            int fence=d.release.create();
+            if (fence<0) { err=-EIO; break; }
+            created[i]=fence+1;
+            int copy=fcntl(fence,F_DUPFD_CLOEXEC,0);
+            if (copy<0) { err=-errno; break; }
+            outputs[i-d.first].releaseFenceFd=copy;
+            continue;
+        }
         ++d.copied;
         if ((err=cpuAccess(slot.dma,true))) break;
         int dma=d.source[i].src.dma;
@@ -211,9 +250,22 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
 
     if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
     if (err) {
+        for (int i=d.first;i<count;++i) if (created[i]) {
+            int &copy=outputs[i-d.first].releaseFenceFd;
+            if (copy>=0) close(copy);
+            copy=-1;
+            d.release.signal(created[i]-1);
+            close(created[i]-1);
+        }
         d.fault=true;
         problem("commit",err);
         return err;
+    }
+    for (int i=0;i<MAX_LAYERS;++i) {
+        if (i>=d.first && i<count && d.next[i]==d.bank[i]) continue;
+        retire(d,i);
+        d.live[i]=created[i];
+        if (created[i]) ++d.direct;
     }
     memset(d.shown,0,sizeof(d.shown));
     for (int i=d.first;i<count;++i) {
@@ -253,6 +305,7 @@ int restorePrimary(unsigned fb) {
     Placement p={fb,0,0,WIDTH,HEIGHT,1};
     int err=d.mixer.submit(&p,1,d.active,false);
     if (err) { problem("restore",err); return err; }
+    for (int i=0;i<MAX_LAYERS;++i) retire(d,i);
     d.active=0;
     ++d.restores;
     return 1;
@@ -264,11 +317,11 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d\n"
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,
+        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released,d.demoted,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
@@ -279,6 +332,7 @@ bool dpuActive() { return state.active!=0; }
 void shutdownDpu() {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         state.slots[i][j].drop(state.mixer.fd);
+    for (int i=0;i<MAX_LAYERS;++i) retire(state,i);
     state.release.stop();
     memset(&state,0,sizeof(state));
 }
