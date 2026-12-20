@@ -42,8 +42,14 @@ static void configure(struct queue *q, unsigned format)
     if (p->pixelformat != format || p->width != WIDTH || p->height != coded_rows ||
         p->num_planes > 2 || !p->num_planes) exit(1);
     q->planes = p->num_planes;
-    q->stride = p->plane_fmt[0].bytesperline;
-    q->rows = p->plane_fmt[0].reserved[0];
+    /* API 17 uses a 16-bit bytesperline. The 4.19 UAPI uses 32 bits
+     * and puts the downstream scanline count at byte offset eight. */
+    typedef char check_plane_format[sizeof(p->plane_fmt[0]) == 20 ? 1 : -1];
+    (void)sizeof(check_plane_format);
+    uint16_t rows;
+    memcpy(&q->stride, (const uint8_t *)&p->plane_fmt[0] + 4, 4);
+    memcpy(&rows, (const uint8_t *)&p->plane_fmt[0] + 8, 2);
+    q->rows = rows;
     for (unsigned j = 0; j < q->planes; j++) {
         q->len[j] = p->plane_fmt[j].sizeimage;
         printf("queue=%u plane=%u bytes=%u stride=%u\n", q->type, j, q->len[j], q->stride);
