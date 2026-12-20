@@ -181,6 +181,10 @@ static void decode(struct ssc *s, struct span uid, struct span event,
             memcpy(xyz, v.p, n);
             for (int j = 0; j < 3; ++j) if (!isfinite(xyz[j])) return;
         } else return;
+        /* At startup the gyro sometimes emits a saturated triplet beyond
+         * its 2000 dps limit. Do not integrate it into the CM7 orientation. */
+        if (i == GYRO && (fabsf(xyz[0]) > 34.91f || fabsf(xyz[1]) > 34.91f ||
+                          fabsf(xyz[2]) > 34.91f)) return;
         cb(cookie, i, xyz);
         return;
     }
