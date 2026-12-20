@@ -118,7 +118,8 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64
         int z=zoom>0 ? (i==0 ? zoom : i==zoom ? 0 : i) : i;
         const Placement &p=stack[z];
         uint32_t fieldsToSet[]={p.fb,crtc,(uint32_t)p.x,(uint32_t)p.y,
-            (uint32_t)p.width,(uint32_t)p.height,0,0,
+            (uint32_t)p.width,(uint32_t)p.height,
+            (uint32_t)p.srcX<<16,(uint32_t)p.srcY<<16,
             (uint32_t)(p.srcW ? p.srcW : p.width)<<16,
             (uint32_t)(p.srcH ? p.srcH : p.height)<<16,
             (uint32_t)z,255,(uint32_t)p.blend};

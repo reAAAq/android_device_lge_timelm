@@ -41,10 +41,12 @@ struct Slot {
         unsigned fmt=s.bytes==2 ? DRM_FORMAT_BGR565 :
             s.blend==HWC_BLENDING_NONE ? DRM_FORMAT_XBGR8888 : DRM_FORMAT_ABGR8888;
         uint64_t wanted=direct ? s.src.generation : 0;
-        if (fb && generation==wanted && width==s.bufferWidth() && height==s.bufferHeight() && fmt==format) return 0;
+        int w=direct ? s.src.width : s.bufferWidth();
+        int h=direct ? s.src.height : s.bufferHeight();
+        if (fb && generation==wanted && width==w && height==h && fmt==format) return 0;
         drop(fd);
-        width=s.bufferWidth();
-        height=s.bufferHeight();
+        width=w;
+        height=h;
         format=fmt;
         generation=wanted;
         if (direct) {
@@ -203,11 +205,10 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
         const Slice &s=layers[i];
         const State::Snapshot &last=d.shown[i];
         bool same=i<d.active && last.generation && last.generation==s.src.generation &&
-            !memcmp(&last.crop,&s.crop,sizeof(s.crop)) &&
+            (d.live[i] || !memcmp(&last.crop,&s.crop,sizeof(s.crop))) &&
             last.rotation==s.rotation && last.blend==s.blend;
         bool prime=direct && s.src.dma>=0 && s.src.generation && !s.rotation &&
-            !s.crop.left && !s.crop.top && s.crop.right==s.src.width &&
-            s.crop.bottom==s.src.height && !(s.src.stride*s.bytes%64);
+            !(s.src.stride*s.bytes%64);
         if (same && !!d.live[i]!=prime) same=false;
         d.next[i]=same ? d.bank[i] : 1-d.bank[i];
         Slot &slot=d.slots[d.next[i]][i];
@@ -221,6 +222,10 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
         p.fb=slot.fb;
         p.x=s.frame.left; p.y=s.frame.top;
         p.width=s.width(); p.height=s.height();
+        // HWC crops exclude the status/navigation bars even for a full
+        // size producer. Import the real FB and program its visible region.
+        p.srcX=slot.generation ? s.crop.left : 0;
+        p.srcY=slot.generation ? s.crop.top : 0;
         p.srcW=s.bufferWidth(); p.srcH=s.bufferHeight();
         p.blend=s.blend==HWC_BLENDING_NONE ? 1 : 2;
     }
