@@ -6,6 +6,9 @@ endif
 
 PRODUCT_PACKAGES += framework-miui-res
 PRODUCT_PACKAGES += MiuiHome MiuiSystemUI MiuiSettings MiuiThemes
+# PatchROM adds framework drawables with no mdpi fallback. Keep their
+# actual density buckets so styles never refer to empty resource entries.
+PRODUCT_AAPT_CONFIG += mdpi hdpi xhdpi
 PRODUCT_PROPERTY_OVERRIDES += ro.miui.ui.version.name=V4
 PRODUCT_COPY_FILES := $(filter-out %:system/media/bootanimation.zip,$(PRODUCT_COPY_FILES))
 PRODUCT_COPY_FILES += \
