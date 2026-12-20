@@ -37,7 +37,12 @@ fi
 mkdir -p /cache
 mount -o bind "$root/cache" /cache
 chown 1000:2001 /cache
-chmod 0770 /cache
+chmod 0771 /cache
+# CM7 resolves preloaded boot jars through /cache. Preserve existing odex
+# files and the per-application permissions set by installd.
+if [ ! -e /cache/dalvik-cache ] && [ ! -L /cache/dalvik-cache ]; then
+    ln -s /data/dalvik-cache /cache/dalvik-cache
+fi
 mount -o bind "$root/data" /data
 umount "$host" || { umount /data; exit 1; }
 touch /run/timelm-data
