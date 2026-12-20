@@ -67,7 +67,7 @@ With the same build environment, run from the device directory
 ./tests/palette/build
 for file in tests/display-planes.c tests/display-cadence.c gpu/window/rotation.c; do
     aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -O2 -Wall -Werror -static \
-        -Idisplay/drm "$file" -o "$OUT/$(basename "$file" .c)"
+        -Ihardware/display/drm "$file" -o "$OUT/$(basename "$file" .c)"
 done
 ```
 

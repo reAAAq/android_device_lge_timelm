@@ -19,9 +19,9 @@ check_hook "$lib/libvulkan_freedreno.so" timelm_kgsl_import
 ../bridge/build
 ./build-app
 aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -O2 -Wall -Werror \
-    -I../../display/drm scanout.c -o "$OUT/window/scanout"
+    -I../../hardware/display/drm scanout.c -o "$OUT/window/scanout"
 aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -O2 -Wall -Werror \
-    -I../../display/drm rotation.c -o "$OUT/window/rotation"
+    -I../../hardware/display/drm rotation.c -o "$OUT/window/rotation"
 tmp=$(mktemp -d "$OUT/window.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 tar xzf "$OUT/timelm-e10.tar.gz" -C "$tmp" --wildcards './*.so*' './turnip.json'

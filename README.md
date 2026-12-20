@@ -124,7 +124,7 @@ The CM7 resource overlay leaves the phone status bar in its stock position.
 The device build supplies gralloc.timelm, timelm-touch and the key layout.
 It uses CM7's original gralloc allocation and mapping code, with stride
 and allocation height alignment for marked GPU buffers only. The KMS ABI
-headers under display/drm are taken from the LG SM8250 kernel's exported
+headers under hardware/display/drm are taken from the LG SM8250 kernel's exported
 UAPI and retain their original notices.
 
 The Android framebuffer is 720 by 1544 at 320 dpi. After navigation starts,

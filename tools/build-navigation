@@ -46,7 +46,7 @@ s = s[:s.index('readelf -Ws out/gralloc.timelm.so')]
 if '/mnt/probe.cpp' not in s or 'drm.cpp' in s:
     raise ValueError('Unexpected compositor probe')
 compiler.write_text(s)
-(harness/'e84/display.h').write_text('#include "/src/device/lge/timelm/display/display.h"\n')
+(harness/'e84/display.h').write_text('#include "/src/device/lge/timelm/hardware/display/display.h"\n')
 edit('e5/stage', "add('system/lib/hw/gralloc.timelm.so',g/'out/gralloc.timelm.so')",
      "add('system/lib/hw/gralloc.timelm.so')")
 edit('e5/stage', "add('bin/cm7-touch',g/'out/cm7-touch')", "add('system/bin/timelm-touch')")
