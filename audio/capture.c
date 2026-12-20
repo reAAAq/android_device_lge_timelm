@@ -52,6 +52,9 @@ static int enable(struct timelm_input *in, unsigned i)
     if (s->kind == SNDRV_CTL_ELEM_TYPE_BOOLEAN &&
             (v.value.integer.value[0] || (s->count == 2 && v.value.integer.value[1])))
         return -EBUSY;
+    /* Do not issue an inactive DEC gain write for an existing value. */
+    if (s->label ? v.value.enumerated.item[0] == s->wanted :
+                   v.value.integer.value[0] == s->wanted) return 0;
     in->original[in->saved++] = v;
     if (s->label) v.value.enumerated.item[0] = s->wanted;
     else v.value.integer.value[0] = s->wanted;
