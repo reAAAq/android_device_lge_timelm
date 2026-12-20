@@ -4,6 +4,14 @@
 set -eu
 umask 077
 ulimit -c 0
+if [ "${1:-}" = ready ]; then
+    [ ! -e /run/e7-vm ] && [ -e /run/timelm-fw ] && [ -c /dev/kgsl-3d0 ] || exit 0
+    [ -x /system/bin/timelm-ld64 ] || exit 1
+    # The first open needs access to the private firmware mount. Close
+    # that context before init launches the credential-checking listener.
+    (exec 8<>/dev/kgsl-3d0) || exit 1
+    exec /system/bin/setprop ctl.start timelm_gpu
+fi
 cd /system/lib64/timelm
 export HOME=/ TMPDIR=/ XDG_RUNTIME_DIR=/
 export VK_DRIVER_FILES="$PWD/turnip.json" MESA_SHADER_CACHE_DISABLE=true

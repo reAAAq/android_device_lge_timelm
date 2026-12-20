@@ -1,0 +1,14 @@
+# The split image mounts firmware during early-init. Keep the virtual
+# machine and failed hardware boots on the stock software driver.
+on boot
+    start timelm_gpu_ready
+
+service timelm_gpu_ready /bin/sh /system/bin/timelm-gpu ready
+    user root
+    disabled
+    oneshot
+
+service timelm_gpu /system/bin/timelm-gpu
+    user root
+    socket timelm_gpu seqpacket 0666 root root
+    disabled
