@@ -69,7 +69,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := libaudiopolicy
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := audio/Policy.cpp
+LOCAL_SRC_FILES := hardware/audio/Policy.cpp
 LOCAL_SHARED_LIBRARIES := libcutils libutils libmedia
 LOCAL_STATIC_LIBRARIES := libaudiopolicybase
 ifeq ($(BOARD_HAVE_BLUETOOTH),true)
@@ -83,7 +83,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := libaudio
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := audio/Hardware.cpp audio/primary.c audio/afe.c audio/capture.c
+LOCAL_SRC_FILES := hardware/audio/Hardware.cpp hardware/audio/primary.c hardware/audio/afe.c hardware/audio/capture.c
 LOCAL_C_INCLUDES := external/alsa-lib/include
 LOCAL_SHARED_LIBRARIES := libcutils libutils libbinder libmedia libhardware_legacy libdl
 LOCAL_WHOLE_STATIC_LIBRARIES := libaudiointerface

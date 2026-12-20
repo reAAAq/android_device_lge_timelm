@@ -7,7 +7,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <sound/asound.h>
-#include "../audio/primary.h"
+#include "../hardware/audio/primary.h"
 
 static int cycle(void)
 {
