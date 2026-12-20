@@ -110,6 +110,13 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   the full-screen primary and disables unused planes in one transaction.
   Large quarter-turned RGB565 layers take this path for performance.
   The virtual display also uses the software path and checks row padding.
+- CM9's rotation effect requires a framebuffer object that PixelFlinger
+  cannot supply. The rotation resources switch directly to the first
+  redrawn layout. [HWC](display/rotation.h) recognizes the full-screen
+  synthetic top layer during relayout and keeps the last scanout in
+  place. This avoids sampling a missing texture. HWC 0.1 provides no
+  layer names, so the match uses the layer geometry and flags. Matching
+  requests received after 350 ms resume ordinary presentation.
 - Ordinary app layers still use ashmem and the CM9 mapper. The EGL bridge
   flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
   each row to 64 bytes and the storage height to four rows, while the
@@ -125,7 +132,9 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   GLES apps use Turnip on demand. The [single-app trial](gpu/window/README.md)
   is a separate diagnostic for a software-only image. The platform's
   high-density phone heap profile and a Trebuchet resource overlay give
-  the launcher room for full-resolution widget previews.
+  the launcher room for full-resolution widget previews. The device's
+  Dalvik configuration single-steps TextView constructor traces after
+  reproducible hangs in both Settings and Trebuchet.
 - [USB debugging](tools/usb-adb.py) uses one ADB connection over SSH on
   the USB NCM link. Supply the matching private key and verified host-key
   file. The listener binds to localhost. Recovery has its own USB ADB.
