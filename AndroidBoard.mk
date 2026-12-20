@@ -11,17 +11,3 @@ $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM
 
 # Product property overrides do not trigger regeneration on this build system.
 $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
-
-# The controller can report scan mode while BlueZ is still starting. CM9
-# interprets it as readiness and treats the following Powered as a reset.
-# BlueZ writes the requested scan mode again after btd_adapter_start().
-TIMELM_BT_OBJ := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libbluetoothd_intermediates
-TIMELM_BLUEZ := external/bluetooth/bluez/src
-TIMELM_BT_CC := $(TARGET_DEVICE_DIR)/hardware/bluetooth/compile-adapter
-$(TIMELM_BT_OBJ)/adapter.o: $(TIMELM_BT_OBJ)/timelm-adapter.c $(TIMELM_BT_CC)
-$(TIMELM_BT_OBJ)/adapter.o: override PRIVATE_CC := $(TIMELM_BT_CC) $(TIMELM_BLUEZ)/adapter.c $(TIMELM_BT_OBJ)/timelm-adapter.c $(TARGET_CC)
-$(TIMELM_BT_OBJ)/adapter.o: override PRIVATE_DEBUG_CFLAGS += -I$(TIMELM_BLUEZ)
-$(TIMELM_BT_OBJ)/timelm-adapter.c: $(TIMELM_BLUEZ)/adapter.c $(TARGET_DEVICE_DIR)/AndroidBoard.mk
-	@mkdir -p $(dir $@)
-	@test "$$(grep -Fc 'if (adapter->scan_mode == scan_mode)' $<)" = 1
-	@sed 's/if (adapter->scan_mode == scan_mode)/if (!adapter->up || adapter->scan_mode == scan_mode)/' $< > $@

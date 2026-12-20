@@ -65,12 +65,6 @@ on property:init.svc.timelm_pd=running
     start timelm_sensors
     start timelm_audio
 
-service hciattach /lib/timelm/geni-h4 -n /dev/ttyHS0 any 115200 flow
-    user bluetooth
-    group bluetooth net_bt_admin
-    disabled
-    oneshot
-
 service timelm_wifi /bin/sh /system/bin/timelm-wifi
     user root
     disabled

@@ -15,7 +15,6 @@ include frameworks/base/data/sounds/NewAudio.mk
 include frameworks/base/data/sounds/AudioPackageNewWave.mk
 include vendor/cm/config/cm_audio.mk
 $(call inherit-product, frameworks/base/data/videos/VideoPackage2.mk)
-PRODUCT_COPY_FILES += system/bluetooth/data/main.conf:system/etc/bluetooth/main.conf
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.config.ringtone=CyanTone.ogg \
     ro.config.notification_sound=CyanMessage.ogg \

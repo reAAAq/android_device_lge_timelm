@@ -33,10 +33,7 @@ PRODUCT_PACKAGES += timelm-wifi-watch
 
 PRODUCT_PACKAGES += sensors.timelm
 
-PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
-PRODUCT_COPY_FILES += device/lge/timelm/configs/permissions/android.hardware.bluetooth.xml:system/etc/permissions/android.hardware.bluetooth.xml
-
-PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default audio.a2dp.default
+PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default
 
 # Advertise only capabilities exercised through the Android API.
 TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
