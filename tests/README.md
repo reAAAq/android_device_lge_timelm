@@ -274,7 +274,7 @@ Read the app-private files/report through the engineering shell. Repeat
 `media` after a reboot, then use `cleanup` to remove the verified silent
 WAV. Uninstall the test app when finished.
 
-After one app test, launch `tests/timelm-suspend` on the phone in a
+After one app test, launch `tests/power/timelm-suspend` on the phone in a
 detached session. Redirect output to a private file in /run. Let the
 initial trial wake lock expire and switch off Bluetooth before testing
 deep sleep. Disconnect the cable for at least 35 seconds. The script
