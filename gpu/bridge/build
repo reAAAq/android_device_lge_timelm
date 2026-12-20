@@ -20,18 +20,18 @@ worker ../window/check-native.c -o "$bin/check-native"
 bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
     --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
-    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-eabi-4.4.3/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
 plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
 flags=(-std=gnu99 -O2 -Wall -Werror -fPIC -fno-strict-aliasing -fno-short-enums -nostdinc
- -I/tmp/out -I/mnt -isystem "$(arm-eabi-gcc -print-file-name=include)" -I bionic/libc/include
+ -I/tmp/out -I/mnt -isystem "$(arm-linux-androideabi-gcc -print-file-name=include)" -I bionic/libm/include -I bionic/libc/include
  -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm
- -I frameworks/base/native/include -I frameworks/base/include -I system/core/include -I frameworks/base/opengl/include -I hardware/libhardware/include
+ -isystem frameworks/base/native/include -I frameworks/base/include -isystem system/core/include -I frameworks/base/opengl/include -I hardware/libhardware/include
  -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__)
 crt=/home/admin/obj/lib
-libgcc=$(arm-eabi-gcc "${plat[@]}" -print-libgcc-file-name)
+libgcc=$(arm-linux-androideabi-gcc "${plat[@]}" -print-libgcc-file-name)
 link=(-nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined)
-cc32() { arm-eabi-gcc "${plat[@]}" "${flags[@]}" "${link[@]}" "$@"; }
+cc32() { arm-linux-androideabi-gcc "${plat[@]}" "${flags[@]}" "${link[@]}" "$@"; }
 cc32 -shared -Wl,-soname,libGLES_timelm.so /mnt/bridge/{transport,egl-client,gl-client}.c \
     -lc -lm "$libgcc" -o /tmp/out/libGLES_timelm.so
 cc32 -DTIMELM_WINDOW -shared -Wl,-Bsymbolic -Wl,-soname,libGLES_timelm.so \
