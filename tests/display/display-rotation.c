@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include "../gpu/window/plane.h"
+#include "../../gpu/window/plane.h"
 
 static long long now_ms(void)
 {

@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <vector>
-#include "../hardware/display/expand.h"
+#include "../../hardware/display/expand.h"
 
 static int sourcePixel(int output) {
     // Sample pixel centres. A tie belongs to the preceding source pixel.
