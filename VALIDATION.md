@@ -75,6 +75,35 @@ times across three verified changes of orientation. It saw 84 flips
 and no green flash. The standalone import test also checked nine sizes
 in RGB565 and RGBA8888 with eight patterns each.
 
+## Rotation regression
+
+On `27aa34d`, Settings and Trebuchet separately stalled in the TextView
+attribute switch at line 568. The Settings main thread was still there
+more than a minute after its first stack trace. With the constructor
+trace exclusion enabled, the same Settings process handled twelve
+orientation changes. Its Dalvik JIT code cache was still present.
+
+With that exclusion in both runs, the same phone switched from portrait
+to each landscape orientation and back three times. We polled the
+primary framebuffer ID and recorded the monotonic time of each change.
+The delay below starts just before requesting rotation through
+WindowManager. It ends at the first observed change to a DPU primary
+at least 15 ms later. Sensor latency and panel response are outside
+this measurement. The request timestamp has 10 ms granularity.
+
+| Settings | Directions verified | Median delay | Range | Full-screen software states | Near-black states |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original effect | 12/12 | 689 ms | 646–750 ms | 255 | 163 |
+| Direct switch | 12/12 | 175 ms | 158–200 ms | 0 | 0 |
+
+The [probe](tests/README.md#hardware-composition-and-rotation) only
+samples colors on full-screen software buffers. The fixed run stayed
+on the DPU, with three planes active after every switch and no increase
+in the primary restore count. The previous complete frame stays visible
+until the new layout is ready. There is no animated spin. PixelFlinger
+still lacks framebuffer objects, so the framework may log screenshot
+capture failures during rotation and ordinary screencap remains limited.
+
 ## Hardware observations
 
 | Area | Test | Result |
