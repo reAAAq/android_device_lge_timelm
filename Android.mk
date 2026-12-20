@@ -29,7 +29,7 @@ LOCAL_MODULE := timelm-adbd
 LOCAL_MODULE_TAGS := optional
 LOCAL_C_INCLUDES := system/core/adb
 LOCAL_SRC_FILES := adb/stdio.c $(addprefix ../../../system/core/adb/, \
-    fdevent.c transport.c transport_local.c transport_usb.c sockets.c services.c \
+    backup_service.c fdevent.c transport.c transport_local.c transport_usb.c sockets.c services.c \
     file_sync_service.c jdwp_service.c framebuffer_service.c remount_service.c \
     usb_linux_client.c log_service.c utils.c)
 LOCAL_CFLAGS := -O2 -DADB_HOST=0 -D_XOPEN_SOURCE -D_GNU_SOURCE -DANDROID_GADGET=1

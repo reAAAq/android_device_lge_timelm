@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/* Use the CM7 transport and services over one authenticated SSH channel.
+/* Use the platform transport and services over one authenticated SSH channel.
  * Do not run adb_main(): it also starts unauthenticated TCP listeners. */
-#define main cm7_default_main
+#define main timelm_default_main
 #include "adb.c"
 #undef main
 
@@ -33,9 +33,6 @@ int main(void)
         dup2(STDERR_FILENO, STDIN_FILENO) < 0 ||
         adb_socketpair(channel) < 0) return 1;
     signal(SIGPIPE, SIG_IGN);
-#ifdef HAVE_FORKEXEC
-    signal(SIGCHLD, sigchld_handler);
-#endif
     adb_trace_init();
     init_transport_registration();
     rx.src = in;
