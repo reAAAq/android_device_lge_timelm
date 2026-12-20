@@ -159,15 +159,17 @@ int present_window(unsigned id)
 {
     struct target *t=&targets[id];
     int slot=t->acquired;
-    if (slot<0 || !call(FRAME_DONE,ARGS(id,slot),NULL,0)) return 0;
+    if (slot<0) return 0;
+    unsigned done=call(FRAME_DONE,ARGS(id,slot),NULL,0);
+    if (!done) return 0;
     android_native_buffer_t *b=t->buffers[slot];
     int stride=b->stride;
-    /* FRAME_DONE includes glFinish on the worker. No pending writer. */
+    /* The worker has completed its fence and invalidated the CPU cache. */
     if (t->win->queueBuffer(t->win,b,-1)) return 0;
     t->acquired=-1;
     if (++t->posted==1 || !(t->posted%300))
-        __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d",
-                            t->posted,t->width,t->height,stride);
+        __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d sync=%s",
+                            t->posted,t->width,t->height,stride,done==2 ? "KHR" : "finish");
     return begin_window(id);
 }
 

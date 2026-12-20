@@ -5,6 +5,9 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <GLES2/gl2.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <string.h>
 #define __user
 #include "msm_kgsl.h"
 #include "native.h"
@@ -87,14 +90,48 @@ int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
     return 1;
 }
 
+/* Cache ownership must be returned before publishing an ashmem buffer.
+ * Scope the wait to the submitted commands. Keep the old synchronous path
+ * for Mesa configurations that cannot create a completion fence. */
+static int complete_frame(void)
+{
+    static int initialized;
+    static PFNEGLCREATESYNCKHRPROC create;
+    static PFNEGLCLIENTWAITSYNCKHRPROC wait;
+    static PFNEGLDESTROYSYNCKHRPROC destroy;
+    EGLDisplay display=eglGetCurrentDisplay();
+    if (!initialized) {
+        initialized=1;
+        const char *ext=eglQueryString(display,EGL_EXTENSIONS);
+        if (ext && strstr(ext,"EGL_KHR_fence_sync")) {
+            create=(PFNEGLCREATESYNCKHRPROC)eglGetProcAddress("eglCreateSyncKHR");
+            wait=(PFNEGLCLIENTWAITSYNCKHRPROC)eglGetProcAddress("eglClientWaitSyncKHR");
+            destroy=(PFNEGLDESTROYSYNCKHRPROC)eglGetProcAddress("eglDestroySyncKHR");
+        }
+    }
+    if (create && wait && destroy) {
+        EGLSyncKHR fence=create(display,EGL_SYNC_FENCE_KHR,NULL);
+        if (fence!=EGL_NO_SYNC_KHR) {
+            EGLint status=wait(display,fence,EGL_SYNC_FLUSH_COMMANDS_BIT_KHR,1000000000ULL);
+            destroy(display,fence);
+            if (status==EGL_CONDITION_SATISFIED_KHR) return 2;
+            if (status==EGL_TIMEOUT_EXPIRED_KHR) return 0;
+        }
+        eglGetError();
+    }
+    glFinish();
+    return 1;
+}
+
 int finish_frame(struct native_frame *f)
 {
     if (!f->id || eglGetCurrentSurface(EGL_DRAW)!=f->surface) return 0;
-    glFinish();
+    int done=complete_frame();
+    if (!done) return 0;
     struct kgsl_gpumem_sync_cache sync={.id=f->id,.op=KGSL_GPUMEM_CACHE_FROM_GPU};
     if (ioctl(f->gpu,IOCTL_KGSL_GPUMEM_SYNC_CACHE,&sync)) {
         perror("KGSL invalidate");
         return 0;
     }
-    return 1;
+    return done;
 }
