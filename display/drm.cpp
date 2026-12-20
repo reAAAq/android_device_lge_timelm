@@ -42,7 +42,7 @@ struct Screen {
     Buffer b[SLOTS];
 };
 static Screen screen;
-static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+static Locker screenLock;
 static bool started,failed;
 static FILE *logfile;
 #define NOTE(...) do { if (logfile) { fprintf(logfile, __VA_ARGS__); fputc('\n', logfile); fflush(logfile); } } while(0)
@@ -177,7 +177,7 @@ static Buffer *findBuffer(buffer_handle_t h) {
 }
 
 int openScreen() {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     if (started) return -EBUSY;
     memset(&screen,0,sizeof(screen));
     screen.fd=screen.current=-1;
@@ -193,7 +193,7 @@ int openScreen() {
 }
 
 int closeScreen(hw_device_t *dev) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     for (int i=0;i<SLOTS;++i) if (screen.b[i].owner) return -EBUSY;
     resetScreen();
     free(dev);
@@ -201,7 +201,7 @@ int closeScreen(hw_device_t *dev) {
 }
 
 int acquireScanout(buffer_handle_t *out, int *stride) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     if (!started || failed) return -ENODEV;
     for (int i=0;i<SLOTS;++i) {
         Buffer &b=screen.b[i];
@@ -219,7 +219,7 @@ int acquireScanout(buffer_handle_t *out, int *stride) {
 }
 
 int releaseScanout(buffer_handle_t h) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     Buffer *b=findBuffer(h);
     if (!b) return -EINVAL;
     if (b->locked) return -EBUSY;
@@ -230,7 +230,7 @@ int releaseScanout(buffer_handle_t h) {
 }
 
 int lockScanout(buffer_handle_t h, int usage, void **addr) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     Buffer *b=findBuffer(h);
     if (!b || failed) return -EINVAL;
     if (b->locked || ((usage & GRALLOC_USAGE_SW_WRITE_MASK) &&
@@ -243,7 +243,7 @@ int lockScanout(buffer_handle_t h, int usage, void **addr) {
 }
 
 int unlockScanout(buffer_handle_t h) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     Buffer *b=findBuffer(h);
     if (!b || !b->locked) return -EINVAL;
     int err=screen.simulated ? 0 : timelm::cpuAccess(b->fd,false);
@@ -253,7 +253,7 @@ int unlockScanout(buffer_handle_t h) {
 }
 
 int postScanout(framebuffer_device_t *, buffer_handle_t h) {
-    Locker::Autolock guard(&lock);
+    Locker::Autolock guard(screenLock);
     Buffer *b=findBuffer(h);
     if (!b || b->locked || failed) return -EINVAL;
     int index=b-screen.b;
