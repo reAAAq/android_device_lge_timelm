@@ -1,0 +1,5 @@
+# MiCode projects on the ics branch. Only the shared PatchROM inputs are needed.
+android a2c8dc4a54291ec5712e56d2fd1b3d5909c8d281
+miui d3bc54b9a5f07beaa240008d45bbc2e623cbec96
+build 66375ff0b6ff69dab73ff80b78a3cf3d977449ef
+tools 8476f190b27c13d5ea7cc19c9de0cd493d9929d0

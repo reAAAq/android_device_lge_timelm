@@ -1,0 +1,22 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# A prefilled local mirror works on isolated builders.
+set -euo pipefail
+dir=${WORK:?}/patchrom
+mkdir -p "$dir"
+while read -r name revision; do
+    [[ "$name" =~ ^[a-z]+$ ]] || continue
+    target=$dir/$name
+    if [ ! -d "$target/.git" ]; then
+        url=https://github.com/MiCode/patchrom_$name.git
+        if [ -n "${MIRROR:-}" ]; then url="file://$MIRROR/$name"; fi
+        git clone --single-branch --depth 1 -b ics "$url" "$target"
+    fi
+    test "$(git -C "$target" rev-parse HEAD)" = "$revision"
+    test -z "$(git -C "$target" status --porcelain)"
+    echo "$name $revision"
+done <"$(dirname "$0")/sources.lock"
+test -f "$dir/miui/system/app/MiuiHome.apk"
+test -f "$dir/android/google-framework/framework.jar.out/smali/android/app/Activity.smali"
+test -f "$dir/build/porting.mk"
+test -f "$dir/tools/smali.jar"
