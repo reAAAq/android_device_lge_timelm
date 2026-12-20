@@ -57,6 +57,13 @@ bool describe(const hwc_layer_t &l, Slice *s) {
 // All higher translucent layers still require per-pixel blending.
 bool planStack(Slice *s, int n) {
     if (n<1 || n>MAX_LAYERS) return false;
+    // Large rotated RGB565 games sustain 60 Hz on the D3 path, while
+    // staging a separate portrait copy can miss every other refresh.
+    // Small RGB565 system bars do not warrant demoting the whole stack.
+    for (int i=0;i<n;++i) {
+        if (s[i].bytes==2 && (s[i].rotation & HWC_TRANSFORM_ROT_90) &&
+            s[i].width()*s[i].height()>=WIDTH*HEIGHT/2) return false;
+    }
     if (s[0].blend==HWC_BLENDING_PREMULT) s[0].blend=HWC_BLENDING_NONE;
     return covered(s,n);
 }
