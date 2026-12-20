@@ -146,7 +146,10 @@ EGLSurface eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWindowType
     if (attrs && *attrs!=EGL_NONE) { error=EGL_BAD_ATTRIBUTE; return EGL_NO_SURFACE; }
     int w, h, format;
     if (!window_geometry(win,&w,&h,&format)) { error=EGL_BAD_NATIVE_WINDOW; return EGL_NO_SURFACE; }
-    if (w<1 || h<1 || (uint64_t)w*h*4>REGION) { error=EGL_BAD_ALLOC; return EGL_NO_SURFACE; }
+    if (w<1 || h<1 || w>4096 || h>4096 || (uint64_t)w*h*4>MAX_IMPORT) {
+        error=EGL_BAD_ALLOC;
+        return EGL_NO_SURFACE;
+    }
     const EGLint size[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
     EGLSurface p=eglCreatePbufferSurface(d,c,size);
     if (p && !attach_window(ID(p),win,w,h,format)) {

@@ -72,6 +72,7 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
     if (t->direct && !access("/data/local/tmp/timelm-e105/triple",F_OK) &&
         native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
 #endif
+    if (!t->direct && (uint64_t)w*h*4>REGION) return 0;
     android_native_rect_t crop={0,0,w,h};
     if (native_window_set_crop(win,&crop)) return 0;
     if (t->direct) {
@@ -84,7 +85,7 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
         int mask=64/bpp-1;
         t->alloc_width=(w+mask)&~mask;
         t->alloc_height=(h+3)&~3;
-        if ((uint64_t)t->alloc_width*t->alloc_height*bpp>REGION) return 0;
+        if ((uint64_t)t->alloc_width*t->alloc_height*bpp>MAX_IMPORT) return 0;
         t->padded=t->alloc_width!=w || t->alloc_height!=h;
         if (t->padded && (!latch_size(win,w,h,format,bpp) ||
             native_window_set_buffers_geometry(win,t->alloc_width,t->alloc_height,format))) return 0;

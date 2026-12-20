@@ -66,7 +66,7 @@ int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
     int bpp=(red==5 && green==6 && blue==5) ? 2 :
             (red==8 && green==8 && blue==8) ? 4 : 0;
     if (!bpp || f->surface || fd<0 || w<1 || h<1 || h>4096 || stride<w || stride>4096 ||
-        (stride*bpp)%64 || (uint64_t)stride*((h+3)&~3)*bpp>REGION) return 0;
+        (stride*bpp)%64 || (uint64_t)stride*((h+3)&~3)*bpp>MAX_IMPORT) return 0;
     int bytes=ioctl(fd,ASHMEM_GET_SIZE);
     if (bytes!=((stride*((h+3)&~3)*bpp+4095)&~4095)) return 0;
     void *ptr=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
