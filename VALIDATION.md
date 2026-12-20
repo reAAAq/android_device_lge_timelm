@@ -91,7 +91,7 @@ There are no charge current or voltage writes.
 A physical boot with pc_port online showed USB power in BatteryService.
 The second branch was tested with a Linux replay using the native CM7
 discovery and boolean reader, a file link in place of the mount and a
-JNI field recorder. Run `python3 tests/power-supply.py /path/to/cm7`.
+JNI field recorder. Run `python3 tests/power/power-supply.py /path/to/cm7`.
 Before mapping, usb online alone appeared disconnected. After mapping,
 CM7 classified it as AC. Confirm on a physical PD supply as a separate test.
 
