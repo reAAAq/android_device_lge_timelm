@@ -37,6 +37,13 @@ int main(void)
         if (q.count_props>96) return 1;
         ++active;
         printf("plane=%u crtc=%u fb=%u",p.plane_id,p.crtc_id,p.fb_id);
+        struct drm_mode_fb_cmd fb={.fb_id=p.fb_id};
+        GET(MODE_GETFB,fb);
+        printf(" bpp=%u pitch=%u",fb.bpp,fb.pitch);
+        if (fb.handle) {
+            struct drm_gem_close release={.handle=fb.handle};
+            GET(GEM_CLOSE,release);
+        }
         for (unsigned j=0;j<q.count_props;++j) {
             struct drm_mode_get_property prop={.prop_id=props[j]};
             GET(MODE_GETPROPERTY,prop);
