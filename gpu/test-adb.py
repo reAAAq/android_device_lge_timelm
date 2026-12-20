@@ -18,7 +18,13 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--strace", type=Path, help="Optional arm64 strace for KGSL ioctls")
+    parser.add_argument("--bridge", action="store_true", help="Run the CM7 ARM32 bridge tests")
+    parser.add_argument("--power", type=Path, help="Save power telemetry to a new directory after --bridge")
     args = parser.parse_args()
+    if args.power and (not args.bridge or args.power.exists()):
+        parser.error("--power requires --bridge and a new output directory")
+    if args.strace and args.bridge:
+        parser.error("--strace traces the standalone ARM64 probes only")
     if not 1 <= args.rounds <= 100:
         parser.error("choose 1 to 100 rounds")
     if shell("getprop ro.product.device") != "timelm" or shell("getprop ro.build.version.release") != "2.3.7":
@@ -32,11 +38,23 @@ def main():
         if shell(f"cd {tmp} && /bin/sha256sum test.tgz") != digest + "  test.tgz":
             sys.exit("Archive checksum mismatch")
         print("Archive SHA256", digest, flush=True)
-        log = shell(f"cd {tmp} && /bin/tar xzf test.tgz && /bin/sh ./check {args.rounds}")
+        runner = "check-bridge" if args.bridge else "check"
+        log = shell(f"cd {tmp} && /bin/tar xzf test.tgz && /bin/sh ./{runner} {args.rounds}")
         print(log, flush=True)
         # Gingerbread adb shell may return success even when the child failed.
-        if not log.endswith(f"PASS E10.1-E10.3 rounds={args.rounds}"):
+        stage = "E10.4 ARM32 through KGSL" if args.bridge else "E10.1-E10.3"
+        if not log.endswith(f"PASS {stage} rounds={args.rounds}"):
             sys.exit("Missing completion marker")
+        if args.power:
+            args.power.mkdir(parents=True)
+            print("Keep the display off for the power sequence", flush=True)
+            marker = shell(f"cd {tmp} && /bin/sh ./measure >measure.log 2>&1 && tail -1 measure.log")
+            for name in ("power.csv", "measure.log", "power-daemon.log"):
+                subprocess.run(["adb", "pull", tmp + "/" + name, args.power], check=True)
+            if marker != "PASS power sequence":
+                sys.exit("Incomplete sampling, check measure.log")
+            subprocess.run([sys.executable, Path(__file__).parent / "bridge/power.py",
+                            args.power / "power.csv"], check=True)
         if args.strace:
             subprocess.run(["adb", "push", args.strace, tmp + "/strace"], check=True)
             for test in ("triangle", "es1", "es2"):

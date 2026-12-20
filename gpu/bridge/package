@@ -1,0 +1,17 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+cd "$(dirname "$0")"
+export OUT=${OUT:-$(cd ../.out && pwd)}
+: "${SYSROOT:?set the absolute path to the arm64 sysroot}"
+# Rebuild both sets of probes against the same Mesa installation.
+../pack
+./build
+tmp=$(mktemp -d "$OUT/test.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+tar xzf "$OUT/timelm-e10.tar.gz" -C "$tmp"
+cp "$OUT"/bridge/{timelm-gpud,libGLES_timelm.so,cm7-es1,cm7-es2,cm7-lifecycle,cm7-load} "$tmp"
+cp serve measure "$tmp"
+cp check "$tmp/check-bridge"
+tar --owner=0 --group=0 -C "$tmp" -czf "$OUT/timelm-e104.tar.gz" .
+sha256sum "$OUT/timelm-e104.tar.gz"
