@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run before the 32-bit linker or init can be used.
+set -eu
+block() {
+    pair=$(cat "$1/dev")
+    mknod -m 0600 "$2" b "${pair%:*}" "${pair#*:}"
+}
+mapper=/dev/block/mapper/system_a
+mkdir -p /dev/block/mapper
+if [ "${1:-}" != nodes ]; then
+    if grep -Eq 'timelm\.(vmtest|e7vm)=1' /proc/cmdline; then
+        disk=/sys/class/block/vda
+        sectors=2332112
+    else
+        disk=/sys/class/block/sda25
+        sectors=41943040
+    fi
+    mkdir -p /dev/block/by-name
+    for i in $(seq 1 100); do [ -r "$disk/dev" ] && break; sleep 0.1; done
+    [ "$(cat "$disk/size")" = "$sectors" ]
+    if [ "$sectors" = 41943040 ]; then grep -qx PARTNAME=super "$disk/uevent"; fi
+    block "$disk" /dev/block/by-name/super
+    if [ "$sectors" = 41943040 ]; then
+        sum=$(dd if=/dev/block/by-name/super bs=4096 count=256 2>/dev/null | sha256sum)
+        [ "${sum%% *}" = 77c497188a78a09a52522ba2fa373fe4336ec67f8bf61c0359086b6b37acf3a5 ]
+    fi
+    pair=$(cat /sys/class/misc/device-mapper/dev)
+    mknod -m 0600 /dev/device-mapper c "${pair%:*}" "${pair#*:}"
+    /bin/system-map r
+fi
+for disk in /sys/class/block/dm-*; do
+    [ "$(cat "$disk/dm/name")" = system_a ] || continue
+    [ "$(cat "$disk/size")" = 2330064 ] && [ "$(cat "$disk/ro")" = 1 ] || exit 1
+    block "$disk" "$mapper"
+    [ "${1:-}" != nodes ] || exit 0
+    mount -t ext4 -o ro,noload,nodev,noatime "$mapper" /system
+    [ -x /system/bin/linker ] && [ -s /system/framework/framework.jar ] || exit 1
+    grep -q ' /system ext4 ro,' /proc/mounts
+    echo 'PASS system_a dm-linear ext4 ro' >/dev/console
+    exit 0
+done
+exit 1
