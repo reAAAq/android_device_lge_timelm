@@ -36,7 +36,7 @@ WIFI_FIRMWARE_LOADER := timelm_wifi
 
 # Use the BlueZ JNI and libbluedroid service interface.
 BOARD_HAVE_BLUETOOTH := true
-TARGET_CUSTOM_BLUEDROID := ../../../device/lge/timelm/bluetooth/bluedroid.c
+TARGET_CUSTOM_BLUEDROID := ../../../device/lge/timelm/hardware/bluetooth/bluedroid.c
 
 # Use libagl until the hardware EGL driver passes window lifecycle tests.
 USE_OPENGL_RENDERER := false
