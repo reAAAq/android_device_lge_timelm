@@ -19,3 +19,19 @@ for file in media/venus media/vidc-stream display/display-{palette,planes,cadenc
         -lz -lc "$("$cc" "${platform[@]}" -print-libgcc-file-name)" "$obj/crtend_android.o" \
         -o "$dest/${file##*/}"
 done
+
+cxx=arm-linux-androideabi-g++
+for name in layers vblank; do
+    extra=()
+    if [ "$name" = layers ]; then extra+=("$top/hardware/display/layers.cpp"); fi
+    "$cxx" "${platform[@]}" -std=gnu++98 -O2 -Wall -fno-short-enums -nostdinc -nostdinc++ \
+        -isystem "$("$cxx" -print-file-name=include)" -I bionic/libc/include -I bionic/libstdc++/include \
+        -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
+        -include build/core/combo/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -UNDEBUG \
+        -I system/core/include -I frameworks/native/include -I frameworks/native/opengl/include \
+        -I hardware/libhardware/include -I "$top/hardware/display/drm" \
+        -nostdlib -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,noexecstack -Wl,--fix-cortex-a8 \
+        -L"$obj" -Wl,-rpath-link="$obj" "$obj/crtbegin_dynamic.o" "$top/tests/display/display-$name.cpp" \
+        "${extra[@]}" -lstdc++ -lc "$("$cxx" "${platform[@]}" -print-libgcc-file-name)" \
+        "$obj/crtend_android.o" -o "$dest/display-$name"
+done

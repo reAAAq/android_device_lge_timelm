@@ -20,7 +20,9 @@ static int64_t now_us(void)
 
 int main(int argc, char **argv)
 {
-    int seconds=argc==2 ? atoi(argv[1]) : 10;
+    int seconds=argc>=2 ? atoi(argv[1]) : 10;
+    struct drm_mode_get_plane plane={0};
+    if (argc==3) plane.plane_id=strtoul(argv[2],NULL,0);
     if (seconds<1 || seconds>120) return 1;
     int fd=open("/dev/card0",O_RDONLY|O_CLOEXEC);
     if (fd<0) fd=open("/dev/dri/card0",O_RDONLY|O_CLOEXEC);
@@ -37,12 +39,20 @@ int main(int argc, char **argv)
     }
     if (!c.crtc_id) return 1;
     printf("MODE %u %u %u\n",c.mode.hdisplay,c.mode.vdisplay,c.mode.vrefresh);
+    if (plane.plane_id) {
+        struct drm_set_client_cap cap={.capability=DRM_CLIENT_CAP_ATOMIC,.value=1};
+        if (ioctl(fd,DRM_IOCTL_SET_CLIENT_CAP,&cap)) return 2;
+        printf("PLANE %u\n",plane.plane_id);
+    }
     uint32_t last=0;
     long long start=now_us(), previous=0, flip=0, worst=0;
     unsigned polls=0, observations=0;
     while (now_us()-start<seconds*1000000LL) {
         long long before=now_us();
-        if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&c)<0 || !c.mode_valid || !c.fb_id) return 2;
+        if (plane.plane_id) {
+            if (ioctl(fd,DRM_IOCTL_MODE_GETPLANE,&plane)) return 2;
+            c.fb_id=plane.crtc_id==c.crtc_id ? plane.fb_id : 0;
+        } else if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&c)<0 || !c.mode_valid || !c.fb_id) return 2;
         long long t=now_us();
         ++polls;
         if (previous && t-previous>worst) worst=t-previous;
