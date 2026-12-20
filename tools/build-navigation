@@ -50,6 +50,12 @@ compiler.write_text(s)
 edit('e5/stage', "add('system/lib/hw/gralloc.timelm.so',g/'out/gralloc.timelm.so')",
      "add('system/lib/hw/gralloc.timelm.so')")
 edit('e5/stage', "add('bin/cm7-touch',g/'out/cm7-touch')", "add('system/bin/timelm-touch')")
+# The split fixture copies the whole system tree into ext4. Keep the private
+# ARM64 loader and Mesa libraries out of the ARM32 ramdisk dependency walk.
+gpu = (board/'gpu/.out/apps/SHA256SUMS').is_file()
+if gpu:
+    service = "services += (board/'wifi/init.rc').read_text()"
+    edit('e5/stage', service, service + "\n                services += '\\n' + (board/'gpu/bridge/apps.rc').read_text()")
 edit('e87/touch-service', '/bin/cm7-touch', '/system/bin/timelm-touch', 2)
 # All three captures and the independent host replay must use the same height.
 edit('e84/verify','720x1640','720x1544')
@@ -74,6 +80,10 @@ print('PASS top status bar and three independent navigation keys')
 # extracted ext4 copies with the unmodified make outputs before signing.
 sp.run([harness/'make-trial','--split'],check=True)
 release = (lab/'out/timelm/split-e9/latest').resolve()
+if gpu:
+    if (board/'gpu/bridge/apps.rc').read_text() not in (release/'tests/init.rc').read_text():
+        raise ValueError('Missing GPU service')
+    print('PASS split init includes the per-app GPU listener')
 for f in modules:
     if (release/'tests/system'/f).read_bytes() != (product/f).read_bytes():
         raise ValueError('Packaged module differs from make output: '+f)
