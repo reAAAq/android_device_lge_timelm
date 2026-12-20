@@ -50,6 +50,7 @@ def main():
             "rebuild libaudioflinger after disabling generic audio")
     require(b"ro.kernel.qemu\0" in hardware and b"createAudioHardware\0" in hardware
             and b"PRI_MI2S_RX Audio Mixer MultiMedia1\0" in hardware
+            and b"/dev/snd/afe/msm_audio_cal\0" in hardware
             and b"createAudioPolicyManager\0" in policy,
             "rebuild libaudiointerface, libaudio and libaudiopolicy")
     print("PASS AudioFlinger uses the timelm output and CM7 policy factories")
@@ -80,7 +81,8 @@ def main():
         with (product / name).open("rb") as f:
             header = f.read(20)
         require(header[:6] == b"\x7fELF\x01\x01" and header[18:20] == b"\x28\0", name)
-    for name in ("framework/framework.jar", "framework/services.jar", "app/CMParts.apk"):
+    for name in ("framework/framework.jar", "framework/services.jar", "framework/pm.jar",
+                 "framework/timelm-pm.jar", "app/CMParts.apk"):
         require((product / "system" / name).stat().st_size > 0, name)
     print("PASS ARM32 and CM7 framework files")
     entries = read_ramdisk(product / "ramdisk.img")
@@ -91,6 +93,8 @@ def main():
             require(payload == (source / "root" / name).read_bytes(), name)
         else:
             require(mode & 0o111, "executable " + name)
+    require(b"/sys/class/power_supply/usb/type\0" in entries["sbin/timelm_nodes"][1],
+            "rebuild timelm_nodes for SMB5 power supply mapping")
     print("PASS CM7 ramdisk and timelm init files")
     for name in ("system.img", "userdata.img"):
         with (product / name).open("rb") as f:
