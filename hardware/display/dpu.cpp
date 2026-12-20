@@ -72,7 +72,10 @@ struct State {
     int active, bank, pending;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
-    int lastError;
+    unsigned skip, region, geometry, coverage;
+    int lastError, layer, count;
+    hwc_rect_t crop, frame;
+    unsigned flags, rects;
 };
 static State state;
 
@@ -97,10 +100,19 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
     Slice layers[MAX_LAYERS];
     bool rotated=false;
     for (int i=0;i<n;++i) {
-        if (!describe(list->hwLayers[i],layers+i)) { ++d.rejected; return false; }
+        const hwc_layer_t &l = list->hwLayers[i];
+        if (!describe(l,layers+i)) {
+            ++d.rejected;
+            if (!l.handle || l.flags) ++d.skip;
+            else if (l.visibleRegionScreen.numRects!=1) ++d.region;
+            else ++d.geometry;
+            d.layer=i; d.count=n; d.crop=l.sourceCrop; d.frame=l.displayFrame;
+            d.flags=l.flags; d.rects=l.visibleRegionScreen.numRects;
+            return false;
+        }
         if (layers[i].rotation) rotated=true;
     }
-    if (!planStack(layers,n)) { ++d.rejected; return false; }
+    if (!planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
     Slot *back=d.slots[1-d.bank];
     // A smaller stack no longer needs the old higher-z surfaces. Only
     // release slots in the idle bank, after a completed blocking flip.
@@ -167,9 +179,14 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u\n",
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u\n"
+        "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
+        "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024);
+        d.restores,d.errors,d.lastError,bytes/1024,
+        d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
+        d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
+        d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
 }
 
 void shutdownDpu() {
