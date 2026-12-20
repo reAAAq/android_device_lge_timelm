@@ -1,0 +1,68 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Root BusyBox on the CM7 timelm trial. Each run starts from an unlocked display.
+set -eu
+cd /data/local/tmp/timelm-e105
+[ -S ipc/timelm-gpu.sock ]
+light_node=brightness
+. ./samples
+main=/run/e83-main.bin
+pkg=org.cyanogenmod.timelm.gpu
+[ -f direct ] && original=direct || original=copy
+select_path() {
+    if [ "$1" = direct ]; then touch direct; else rm -f direct; fi
+}
+trap 'select_path "$original"' EXIT
+trap 'exit 1' INT TERM HUP
+focus() {
+    dumpsys window | grep mCurrentFocus | grep -Fq "$pkg/"
+    dumpsys power | grep 'mPowerState=.*SCREEN_BRIGHT_BIT' | grep -q SCREEN_ON_BIT
+    dumpsys window | grep -q 'mRotation=0,'
+}
+launch() {
+    am start -n "$pkg/.Vista" --ei es "$1" --ei wide 0 --ei fast "$2" --ei still "$3" >am.log 2>&1 &
+    a=$!
+    /bin/sleep 1
+    kill -9 "$a" 2>/dev/null || :
+    wait "$a" 2>/dev/null || :
+}
+run() {
+    es=$1 path=$2 fast=$3 phase=$4 duration=$5
+    select_path "$path"
+    from=$(wc -c <"$main")
+    server=$(wc -c <server.log)
+    launch "$es" "$fast" 0
+    /bin/sleep 3
+    focus
+    tail -c +$((from+1)) "$main" | tr '\000' '\n' | grep -q "^ES$es 720x1544 renderer=.*Turnip.*650"
+    worker=$(/system/bin/ps | awk -v p="$(cat pid)" '$3==p && /ld-linux/{print $2;exit}')
+    [ -n "$worker" ]
+    before=$(ls "/proc/$worker/fd" | wc -l)
+    sample "$phase" "$duration"
+    focus
+    after=$(ls "/proc/$worker/fd" | wc -l)
+    [ "$before" -eq "$after" ]
+    # Stop the measured scene to flush its timing and worker counters.
+    startlog=$(wc -c <"$main")
+    launch "$es" 0 1
+    bench=$(tail -c +$((startlog+1)) "$main" | tr '\000' '\n' | grep "^bench es=$es fast=$fast " | tail -1)
+    [ -n "$bench" ]
+    stats=$(tail -c +$((server+1)) server.log |grep '^frames imported='|tail -1)
+    if [ "$path" = direct ]; then
+        echo "$stats" | grep -Eq '^frames imported=[23] direct=[1-9][0-9]+ readback=0$'
+    else
+        echo "$stats" | grep -Eq '^frames imported=0 direct=0 readback=[1-9][0-9]+$'
+    fi
+    echo "$phase $bench $stats fds=$after"
+}
+for es in 2 1; do
+    run "$es" copy   0 "es${es}_copy_a"   20
+    run "$es" direct 0 "es${es}_direct_a" 20
+    run "$es" direct 0 "es${es}_direct_b" 20
+    run "$es" copy   0 "es${es}_copy_b"   20
+done
+run 2 copy   1 es2_copy_fast   12
+run 2 direct 1 es2_direct_fast 12
+run 1 direct 1 es1_direct_fast 12
+run 1 copy   1 es1_copy_fast   12
+echo 'PASS window comparison'
