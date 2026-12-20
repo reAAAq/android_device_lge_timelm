@@ -40,3 +40,4 @@ probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
+python3 "$base/symbols.py" "$CM7/frameworks/base/opengl/include" "$bin"
