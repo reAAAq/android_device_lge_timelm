@@ -135,16 +135,32 @@ int begin_window(unsigned id)
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
         const native_handle_t *handle=b->handle;
-        if (slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height ||
-            b->stride!=t->stride || b->format!=t->format ||
+        const int reset=slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height;
+        if (reset) slot=0;
+        const int bytes=t->format==HAL_PIXEL_FORMAT_RGB_565 ? 2 : 4;
+        if (b->width<1 || b->width>4096 || b->height<1 || b->height>4096 ||
+            b->stride!=linear_stride(b->width,bytes) || b->format!=t->format ||
+            (uint64_t)b->stride*linear_rows(b->height)*bytes>MAX_IMPORT ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
-            (!t->buffers[slot] && !import_buffer(handle->data[0],ARGS(id,slot,b->stride)))) {
+            ((reset || !t->buffers[slot]) && !import_buffer(handle->data[0],
+                ARGS(id,slot,b->stride,b->width,b->height,reset)))) {
             __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow",
                 "native import rejected %dx%d stride=%d format=%d slot=%d",
                 b->width,b->height,b->stride,b->format,slot);
             w->cancelBuffer(w,b,-1);
             return 0;
+        }
+        if (reset) {
+            for (int j=0;j<FRAME_SLOTS;++j) {
+                android_native_buffer_t *old=t->buffers[j];
+                if (old) old->common.decRef(&old->common);
+                t->buffers[j]=NULL;
+            }
+            t->width=b->width;
+            t->height=b->height;
+            t->stride=b->stride;
+            __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","rebind %dx%d",t->width,t->height);
         }
         if (!t->buffers[slot]) {
             b->common.incRef(&b->common);
