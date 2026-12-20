@@ -80,7 +80,7 @@ def main():
         "topologies": global_table(chunks(directory / "Global_cal.acdb", b"GCDB")),
         "speaker": speaker_params(chunks(directory / "Speaker_cal.acdb", b"AVDB")),
     }
-    source = Path(__file__).resolve().parents[1] / "bringup/audio-dsp"
+    source = Path(__file__).resolve().parents[1] / "services/audio-dsp"
     script = source.read_text()
     start = script.index("    sha256sum -c -")
     end = script.index("    for node in ion", start)
