@@ -32,6 +32,7 @@ PRODUCT_PACKAGES += timelm-wifi-watch
 PRODUCT_PACKAGES += sensors.timelm
 
 PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
+PRODUCT_COPY_FILES += device/lge/timelm/permissions/android.hardware.bluetooth.xml:system/etc/permissions/android.hardware.bluetooth.xml
 
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default audio.a2dp.default
 
