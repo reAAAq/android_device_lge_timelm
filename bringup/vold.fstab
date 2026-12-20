@@ -1,0 +1,2 @@
+# Internal shared media. Only the dedicated loop device is exposed at boot.
+dev_mount sdcard /mnt/sdcard auto /devices/virtual/block/loop15

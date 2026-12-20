@@ -32,6 +32,12 @@ fi
 [ -d "$root" ] && [ ! -L "$root/format" ] && [ "$(cat "$root/format")" = timelm-cm7-v1 ] || exit 1
 [ ! -L "$root/data" ]
 [ -d "$root/data" ] || mkdir -m 0771 "$root/data"
+[ ! -L "$root/cache" ]
+[ -d "$root/cache" ] || mkdir -m 0770 "$root/cache"
+mkdir -p /cache
+mount -o bind "$root/cache" /cache
+chown 1000:2001 /cache
+chmod 0770 /cache
 mount -o bind "$root/data" /data
 umount "$host" || { umount /data; exit 1; }
 touch /run/timelm-data
