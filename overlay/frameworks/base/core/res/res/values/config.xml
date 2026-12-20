@@ -9,4 +9,6 @@
     <bool name="cm_default_show_soft_back">true</bool>
     <bool name="cm_default_show_soft_search">false</bool>
     <bool name="cm_default_show_soft_quick_na">false</bool>
+    <!-- Primary media belongs to internal flash. Use the stable external.db. -->
+    <bool name="config_externalStorageRemovable" product="default">false</bool>
 </resources>
