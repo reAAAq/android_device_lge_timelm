@@ -32,12 +32,14 @@ static void configure(struct queue *q, unsigned format)
     struct v4l2_format f = { .type = q->type };
     struct v4l2_pix_format_mplane *p = (void *)f.fmt.raw_data;
     p->width = WIDTH;
-    p->height = HEIGHT;
+    /* An H.264 coded picture spans whole macroblock rows. */
+    const unsigned coded_rows = (HEIGHT + 15u) & ~15u;
+    p->height = coded_rows;
     p->pixelformat = format;
     p->field = V4L2_FIELD_NONE;
     CHECK(ioctl(video, VIDIOC_S_FMT, &f));
     CHECK(ioctl(video, VIDIOC_G_FMT, &f));
-    if (p->pixelformat != format || p->width != WIDTH || p->height != HEIGHT ||
+    if (p->pixelformat != format || p->width != WIDTH || p->height != coded_rows ||
         p->num_planes > 2 || !p->num_planes) exit(1);
     q->planes = p->num_planes;
     q->stride = p->plane_fmt[0].bytesperline;
