@@ -79,18 +79,17 @@ This is a same-UID, trusted native test transport, with one rendering
 thread per client process. Keep the working directory private. The
 service is not a general boundary for untrusted apps. A fresh connection
 is required after worker loss. Client array data and shader/texture
-payloads must fit the bounded transport. The prototype supports up to 63
+payloads must fit the bounded transport. The prototype supports up to 255
 handles per EGL object kind, eight texture coordinate sets and 16 vertex
 attributes. Element-buffer indices require vertex data in VBOs. General
 extension forwarding, variable-length GL state queries and the full
 range of pixel formats need further work. The renderer and version strings
 identify the backend.
 
-There is no Android window, Binder path, gralloc buffer import, display
-scanout or native fence hand-off in this test. A future window driver
-must handle those and the app permission boundary before enabling the
-bridge for APKs. No production client should assume current timing
-numbers apply to an on-screen game.
+The [separate window test](../window/README.md) exercises CM7's system
+loader, a real SurfaceView, gralloc copies and KMS scanout in one test
+APK. Its display costs are outside the scope of this offscreen suite.
+Direct buffer import and native fence hand-off remain open.
 
 See the [on-device validation and power measurements](RESULTS.md) for
 the tested workload, timing, transfer costs and limits of the results.
