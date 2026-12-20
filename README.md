@@ -98,13 +98,49 @@ directory. There is no physical cache partition, so .timelm-cache backs
 /cache. Public storage still uses the FAT32 image managed by vold.
 
 Use tools/split-ota.py with a verified split release and a private source
-directory containing boot.img, system.img and partitions.sha256. The
+directory containing boot.img, system.img, partitions.sha256 and layout.
+Record the installed layout in the layout file as v1 (nested data) or v2
+(direct userdata). The
 manifest holds hashes for boot_a, system_a, recovery_a, dtbo_a and vbmeta_a.
 Sign both ZIPs with signapk -w and verify the certificate and payloads on
 the host. Each installer supports TIMELM_CHECK_ONLY=1 under recovery.
-The reverse ZIP restores both source images and the v1 layout. It preserves
+The reverse ZIP restores both source images and the recorded layout. It preserves
 the current Android files and does not revert app data to a snapshot.
 Keep backups and signed packages private. These engineering packages are
 bound to the measured partition layout and source images.
 
 See [the test notes](tests/README.md) for the CM7 hardware probes.
+
+## Phone status bar and device navigation
+
+The CM7 resource overlay leaves the phone status bar in its stock position.
+The device build supplies gralloc.timelm, timelm-touch and the key layout.
+It uses CM7's original gralloc allocation and mapping code. The KMS ABI
+headers under display/drm are taken from the LG SM8250 kernel's exported
+UAPI and retain their original notices.
+
+The Android framebuffer is 720 by 1544 at 320 dpi. The display HAL scales
+each pair of rows to three panel rows. Android occupies the first 2316
+physical rows. The remaining 144 belong to Back, Home and Menu in that
+order, even when a fullscreen app hides the status bar. The strip stays
+on the physical chin in landscape, like hardware buttons. A screenshot
+taken from Android captures only its own framebuffer.
+
+The touch bridge routes a contact once at the first complete Type B report.
+A drag from Android into the strip stays a display touch. A navigation
+contact produces key down and up through uinput. CM7's key policy handles
+long presses. A local socket requests visual feedback without requiring
+an app or a framework window. Simulated gestures run in the VM only.
+
+After the default make and verify-build, run the device-owned adapter from
+the split engineering lab to stage the built modules and validate the new
+geometry. It creates an isolated copy of the QEMU fixtures.
+
+```sh
+cm7/device/lge/timelm/tools/build-navigation >nav.log 2>&1
+```
+
+Use the lab's sign-split with a matching source manifest. For split-to-split
+updates, verify both whole-file signatures first and then check the pair
+using tests/check-navigation-ota.py with the installed partition manifest,
+upgrade ZIP and rollback ZIP, in that order.
