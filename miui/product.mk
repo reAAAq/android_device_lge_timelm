@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# A missing stage must not silently produce a CyanogenMod image.
+ifeq ($(wildcard vendor/timelm-miui/timelm-miui.jar),)
+$(error Run device/lge/timelm/miui/prepare before building this branch)
+endif
+
+PRODUCT_PACKAGES += framework-miui-res
+PRODUCT_PROPERTY_OVERRIDES += ro.miui.ui.version.name=V4
+PRODUCT_COPY_FILES := $(filter-out %:system/media/bootanimation.zip,$(PRODUCT_COPY_FILES))
+PRODUCT_COPY_FILES += \
+    vendor/timelm-miui/timelm-miui.jar:system/framework/timelm-miui.jar \
+    vendor/timelm-miui/framework/miui-framework.jar:system/framework/miui-framework.jar \
+    vendor/timelm-miui/etc/permissions/miui-framework.xml:system/etc/permissions/miui-framework.xml \
+    vendor/timelm-miui/lib/libjni_resource_drm.so:system/lib/libjni_resource_drm.so \
+    vendor/timelm-miui/lib/libshell.so:system/lib/libshell.so \
+    vendor/timelm-miui/lib/libshell_jni.so:system/lib/libshell_jni.so \
+    vendor/timelm-miui/media/bootanimation.zip:system/media/bootanimation.zip
+PRODUCT_COPY_FILES += $(foreach dir,etc/license media/theme media/lockscreen media/wallpaper,\
+    $(call find-copy-subdir-files,*,vendor/timelm-miui/$(dir),system/$(dir)))

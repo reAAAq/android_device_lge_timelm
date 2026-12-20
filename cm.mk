@@ -29,3 +29,5 @@ PRODUCT_BRAND := lge
 PRODUCT_MANUFACTURER := LGE
 PRODUCT_MODEL := LG V60 ThinQ
 PRODUCT_RELEASE_NAME := timelm
+
+include device/lge/timelm/miui/product.mk
