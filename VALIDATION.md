@@ -65,7 +65,7 @@ Only the VM generates test touches.
 | --- | --- | --- |
 | Display and input | CM7 boot animation, software SurfaceFlinger, aligned touchscreen and three navigation keys. InputReader sees qpnp_pon and gpio-keys | Verify each physical switch with an operator |
 | Power | BatteryService reports USB, temperature and charge. Brightness changes and restores. VibratorService enables and disables the DW7800 amplifier | Physical feedback, calibration and sustained load |
-| Data | Installed SpareParts through PackageManager. APK digest and app UID survived multiple boots on the scoped ext4 mount | Other filesystem layouts and encrypted storage |
+| Data | Installed and replaced SpareParts through PackageManager. The replacement APK digest and UID survived a reboot. The engineering pm client returned after the original CM7 command finished | Other filesystem layouts and encrypted storage |
 | Wireless | CM7 WifiService enables the QCA6390, returns scan results and shuts down the supplicant | Association, IP configuration and data transfer |
 | Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
 | Bluetooth | H4 controller version read, hci0 registration, two Binder enable/disable cycles. Adapter reached connectable mode and the UART was released | HCI command 0x0c24 still times out. Firmware setup, pairing, transfers and audio remain unverified |
