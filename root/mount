@@ -48,7 +48,13 @@ if [ ! -e /run/e7-vm ]; then
     # credentials. Initialize once without exposing the private vendor mount
     # to app UIDs. The subshell closes its GPU context immediately.
     if [ -e /run/timelm-fw ] && [ -c /dev/kgsl-3d0 ]; then
-        (exec 8<>/dev/kgsl-3d0) || echo 'KGSL firmware initialization failed'
+        if (exec 8<>/dev/kgsl-3d0); then
+            if [ -x /system/bin/timelm-gpu ] && [ -x /system/bin/timelm-ld64 ]; then
+                /system/bin/setprop timelm.gpu.ready 1 || echo 'GPU listener unavailable'
+            fi
+        else
+            echo 'KGSL firmware initialization failed'
+        fi
     fi
     /bin/sh /system/bin/timelm-audio-modules || echo 'audio modules unavailable'
     /bin/sh /system/bin/timelm-bluetooth || echo 'UART unavailable'

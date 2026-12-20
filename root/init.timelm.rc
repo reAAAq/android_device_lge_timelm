@@ -104,3 +104,13 @@ on property:init.svc.wpa_supplicant=stopped
 
 service sdcard /system/bin/timelm-sdcard /data/media 1023 1023
     class main
+
+# The listener accepts only app UIDs. Android owns the endpoint and restarts.
+service timelm_gpu /system/bin/timelm-gpu
+    class main
+    user root
+    socket timelm_gpu seqpacket 0666 root root
+    disabled
+
+on property:timelm.gpu.ready=1
+    start timelm_gpu
