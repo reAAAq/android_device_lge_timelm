@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <sync/sync.h>
 #include <cutils/atomic.h>
+#include <cutils/properties.h>
 #include "dpu.h"
 #include "layers.h"
 #include "rotation.h"
@@ -176,6 +177,9 @@ static int prepare(Device *dev,size_t displays,List **lists) {
         l->hwLayers[i].compositionType=HWC_FRAMEBUFFER;
         l->hwLayers[i].hints=0;
     }
+    char mode[PROPERTY_VALUE_MAX];
+    property_get("debug.timelm.compose",mode,"");
+    if (!strcmp(mode,"client")) return 0;
     if (n>0 && n<=MAX_LAYERS && plan(c,l,n,n)) return 0;
     for (int k=n<MAX_LAYERS ? n-1 : MAX_LAYERS-1;k>0;--k)
         if (plan(c,l,n,k)) break;

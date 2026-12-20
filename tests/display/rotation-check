@@ -21,7 +21,8 @@ grep -q 'libGLES_timelm.so' "/proc/$app/maps" || exit 2
 auto=$(settings get system accelerometer_rotation)
 user=$(settings get system user_rotation)
 case "$auto$user" in [01][0123]) ;; *) exit 2 ;; esac
-set -- $(/bin/busybox sed -n 's/^HW_FB slot=. fb=\([0-9]*\) .*/\1/p' /data/e84/kms.log)
+set -- $(/bin/busybox awk '/^HW_FB slot=[012] fb=[0-9]+ / { id[substr($2,6)]=substr($3,4) }
+    END {print id[0],id[1],id[2]}' /data/e84/kms.log)
 [ "$#" = 3 ] || exit 2
 export CLASSPATH="$PWD/timelm-api17.jar"
 ./display-rotation "$@" 15 >rotation.log &
