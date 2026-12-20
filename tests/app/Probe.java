@@ -10,6 +10,7 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.IBinder;
+import android.provider.MediaStore;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -28,7 +29,7 @@ public final class Probe extends Service {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
 
-    private void checkMedia() throws Exception {
+    private void checkMedia(boolean cleanup) throws Exception {
         String state = Environment.getExternalStorageState();
         result("Storage " + state);
         if (!Environment.MEDIA_MOUNTED.equals(state)) throw new Exception("unmounted");
@@ -40,7 +41,8 @@ public final class Probe extends Service {
         buf.putInt(16).putShort((short)1).putShort((short)1).putInt(8000);
         buf.putInt(16000).putShort((short)2).putShort((short)16);
         buf.putInt(0x61746164).putInt(16000);
-        boolean fresh = wav.createNewFile();
+        if (cleanup && !wav.isFile()) throw new Exception("fixture missing");
+        boolean fresh = !cleanup && wav.createNewFile();
         if (fresh) {
             FileOutputStream file = new FileOutputStream(wav);
             try { file.write(buf.array()); file.getFD().sync(); } finally { file.close(); }
@@ -51,6 +53,15 @@ public final class Probe extends Service {
             new java.io.DataInputStream(in).readFully(copy);
             if (in.read() != -1 || !Arrays.equals(copy, buf.array())) throw new Exception("contents");
         } finally { in.close(); }
+        if (cleanup) {
+            // Only remove the byte-for-byte verified silent test file and its row.
+            int count = getContentResolver().delete(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    "_data=?", new String[]{wav.getAbsolutePath()});
+            if (wav.exists() && !wav.delete()) throw new Exception("cleanup");
+            result("Removed silent test fixture rows=" + count);
+            stopSelf();
+            return;
+        }
         result("PASS app " + (fresh ? "write and read" : "read retained file"));
         MediaScannerConnection.scanFile(this, new String[]{wav.getAbsolutePath()},
                 new String[]{"audio/x-wav"}, new MediaScannerConnection.OnScanCompletedListener() {
@@ -83,7 +94,9 @@ public final class Probe extends Service {
                 for (String key : new String[]{"touchscreen", "sensor.accelerometer", "sensor.gyroscope",
                         "sensor.compass", "sensor.light", "sensor.proximity", "wifi", "microphone"})
                     result(key + "=" + getPackageManager().hasSystemFeature("android.hardware." + key));
-                checkMedia();
+                checkMedia(false);
+            } else if ("cleanup".equals(action)) {
+                checkMedia(true);
             } else stopSelf();
         } catch (Exception e) { result("FAIL " + e.getClass().getName()); stopSelf(); }
         return START_NOT_STICKY;
