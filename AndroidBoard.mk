@@ -9,6 +9,9 @@ $(INSTALLED_RAMDISK_TARGET): \
 TIMELM_RAMDISK_TOOLS := prepare fs check usb gpu-ready mount-system data
 $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM_RAMDISK_TOOLS))
 
+# The platform does not track changes to WANTS_EMMC_BOOT in LOCAL_CFLAGS.
+$(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/init_intermediates/init.o: $(TARGET_DEVICE_DIR)/BoardConfig.mk
+
 # Product property overrides do not trigger regeneration on this build system.
 $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
 

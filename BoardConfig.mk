@@ -15,6 +15,9 @@ TARGET_NO_RADIOIMAGE := true
 TARGET_NO_KERNEL := true
 TARGET_NO_RECOVERY := true
 
+# The split system mount must run instead of the generic MTD fs action.
+BOARD_WANTS_EMMC_BOOT := true
+
 # Exact size of the verified system_a linear extent (2330064 sectors).
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_SPARSE_EXT_DISABLED := true

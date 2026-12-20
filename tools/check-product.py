@@ -65,6 +65,7 @@ def main():
     for path in ("init", "init.rc", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
                  "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
+    require(b"androidboot.emmc\0" in ramdisk["init"][1], "init built with WANTS_EMMC_BOOT")
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
     require(b"service sdcard /system/bin/sdcard /data/media /mnt/shell/emulated 1023 1023\n    class main"
             in ramdisk["init.timelm.rc"][1], "emulated storage startup")
