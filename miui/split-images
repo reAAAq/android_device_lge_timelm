@@ -1,0 +1,35 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Convert signed PatchROM target files to raw V60 images for the split installer.
+set -euo pipefail
+umask 077
+out=$(realpath "${1:?pass a completed PatchROM out directory}")
+base=$(realpath "${2:?pass a packed timelm boot release}")
+images=$(realpath -m "${3:?pass a new output directory}")
+test -s "$out/fullota.zip"
+test -s "$out/target_files.zip"
+unzip -p "$out/fullota.zip" META-INF/com/google/android/updater-script | grep -Fq 'Use the timelm split package'
+mkdir "$images"
+cd "$images"
+unzip -q "$out/target_files.zip" 'SYSTEM/*' 'BOOTABLE_IMAGES/boot.img' 'META/apkcerts.txt'
+mv SYSTEM system
+mkdir rev102-empty-dtbo
+mv BOOTABLE_IMAGES/boot.img rev102-empty-dtbo/
+cmp rev102-empty-dtbo/boot.img "$base/rev102-empty-dtbo/boot.img"
+cp "$base/"{system-map,ramdisk.cpio.gz,ramdisk.img} .
+cp -a "$base/root" .
+for f in framework.jar android.policy.jar services.jar timelm-miui.jar framework-res.apk; do
+    cmp "system/framework/$f" "${WORK:?}/out/target/product/timelm/system/framework/$f"
+done
+test "$(find system/app -name '*.apk' | wc -l)" -eq 69
+test "$(find system -type l | wc -l)" = "$(find "$WORK/out/target/product/timelm/system" -type l | wc -l)"
+bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
+    --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$WORK/out" /mnt \
+    --bind "$images" /tmp/build --clearenv --chdir /tmp/build \
+    --setenv PATH /mnt/host/linux-x86/bin:/usr/bin:/bin \
+    --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib \
+    make_ext4fs -l 1192992768 -a system system.img system
+e2fsck -pf system.img >normalize.log 2>&1 || test $? = 1
+e2fsck -fn system.img >e2fsck.log 2>&1
+sha256sum rev102-empty-dtbo/boot.img system.img ramdisk.img | tee SHA256SUMS
+dd if=system.img of=vm-super.raw bs=1M seek=1 conv=sparse status=none
