@@ -1,0 +1,43 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run on an unlocked engineering image with Settings in the foreground.
+set -eu
+focus() { dumpsys window | grep 'mCurrentFocus=.*com.android.settings/' ; }
+pid() { ps | /bin/busybox awk -v p="$1" '$NF==p { print $2 }' ; }
+stats() {
+    dumpsys SurfaceFlinger | grep '  timelm ' | /bin/busybox awk '
+        /HWC 1.1 .*failures=0 / { hw=1 }
+        /SDE ready=1 .*errors=0 / { sde=1 }
+        { print }
+        END { exit !(hw && sde) }'
+}
+focus
+stats
+app=$(pid com.android.settings)
+ui=$(pid com.android.systemui)
+sf=$(pid /system/bin/surfaceflinger)
+[ -n "$app" ] && [ -n "$ui" ] && [ -n "$sf" ] || exit 2
+grep -q 'libGLES_timelm.so' "/proc/$app/maps" || exit 2
+auto=$(settings get system accelerometer_rotation)
+user=$(settings get system user_rotation)
+case "$auto$user" in [01][0123]) ;; *) exit 2 ;; esac
+set -- $(/bin/busybox sed -n 's/^HW_FB slot=. fb=\([0-9]*\) .*/\1/p' /data/e84/kms.log)
+[ "$#" = 3 ] || exit 2
+export CLASSPATH="$PWD/timelm-api17.jar"
+./display-rotation "$@" 15 >rotation.log &
+reader=$!
+status=0
+app_process /system/bin TimelmRotation "$auto" "$user" >rotation-ack.log || status=1
+wait "$reader" || status=1
+cat rotation-ack.log
+tail -1 rotation.log
+[ "$status" = 0 ]
+[ "$(grep -c '^rotation=[01] ack_ms=' rotation-ack.log)" = 12 ]
+focus
+[ "$(pid com.android.settings)" = "$app" ]
+[ "$(pid com.android.systemui)" = "$ui" ]
+[ "$(pid /system/bin/surfaceflinger)" = "$sf" ]
+[ "$(settings get system accelerometer_rotation)" = "$auto" ]
+[ "$(settings get system user_rotation)" = "$user" ]
+stats
+echo 'PASS 12 rotations with HWUI and stable processes'
