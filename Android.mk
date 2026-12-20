@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 LOCAL_PATH := $(call my-dir)
 ifeq ($(TARGET_DEVICE),timelm)
+# CM7 does not track product makefiles when regenerating build.prop.
+$(TARGET_OUT)/build.prop: $(LOCAL_PATH)/device.mk $(wildcard $(LOCAL_PATH)/gpu/.out/apps/SHA256SUMS)
+
 include $(CLEAR_VARS)
 LOCAL_MODULE := timelm_nodes
 LOCAL_MODULE_TAGS := optional
