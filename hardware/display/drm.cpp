@@ -19,6 +19,7 @@
 #include "scanout.h"
 #include "expand.h"
 #include "dpu.h"
+#include "../../compat/graphics/queue.h"
 #include <stdarg.h>
 #include "ion.h"
 #include <cutils/ashmem.h>
@@ -330,7 +331,16 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
 }
 
 int timelm::control(const gralloc_module_t *, int op, ...) {
-    if (op!=PLAN && op!=PRESENT && op!=REPORT) return -EINVAL;
+    if (op==TIMELM_GET_RELEASE) {
+        va_list args;
+        va_start(args,op);
+        buffer_handle_t h=va_arg(args,buffer_handle_t);
+        int *fence=va_arg(args,int *);
+        va_end(args);
+        Locker::Autolock guard(screenLock);
+        return getRelease(h,fence);
+    }
+    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX) return -EINVAL;
     va_list args;
     va_start(args,op);
     Request *r=va_arg(args,Request *);
@@ -347,6 +357,7 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     }
     // Keep the D3 bootstrap and VM independent of physical KMS plane support.
     if (!started || failed || screen.simulated || screen.current<0) return -ENODEV;
-    if (op==PLAN) return prepareDpu(screen.fd,screen.crtc,r->list) ? 0 : -EINVAL;
+    if (op==PLAN || op==MIX)
+        return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0) ? 0 : -EINVAL;
     return commitDpu();
 }
