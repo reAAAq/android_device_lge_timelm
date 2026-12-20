@@ -1,8 +1,8 @@
 # E10.6 · Shared CM7 window buffers
 
 This describes the historical CM7 experiment. See the [CM9 display
-path](../../README.md#runtime-design) for the current allocation strategy
-and [validation](../../VALIDATION.md) for the native-resolution tests.
+path](../../docs/BUILD.md#runtime-design) for the current allocation strategy
+and [validation](../../docs/VALIDATION.md) for the native-resolution tests.
 
 ## Scope
 

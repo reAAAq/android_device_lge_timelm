@@ -43,7 +43,7 @@ periodic full-screen readback. Three evdev power-key and unlock cycles
 returned to Trebuchet. The Home touch target worked from Settings.
 
 We polled the active CRTC via GETCRTC every 1.7 ms plus overhead and
-timed framebuffer ID changes. The [cadence probe](tests/README.md#display-cadence)
+timed framebuffer ID changes. The [cadence probe](../tests/README.md#display-cadence)
 reproduces the measurement. The initial snapshot and delay to the first
 flip are excluded. Rates are approximate, with polling and clock error.
 The Settings trial replayed six pairs of opposing vertical swipes at
@@ -116,7 +116,7 @@ D4 ramdisk passed. The VM reached Trebuchet using software composition.
 The V60 passed the Recovery preflight from CM7 and booted the signed
 CM9 package. Both the mounted system image and the display HAL matched
 the build host. The phone mounted its separate CM9 data and cache paths.
-The [palette test](tests/README.md#hardware-color-checks) produced the
+The [palette test](../tests/README.md#hardware-color-checks) produced the
 following portrait results on a 1080 × 2316 primary.
 
 | Requested window | Active bits per pixel | Pitch in bytes | Swatches | Gray steps |
@@ -150,7 +150,7 @@ this measurement. The request timestamp has 10 ms granularity.
 | Original effect | 12/12 | 689 ms | 646–750 ms | 255 | 163 |
 | Direct switch | 12/12 | 175 ms | 158–200 ms | 0 | 0 |
 
-The [probe](tests/README.md#hardware-composition-and-rotation) only
+The [probe](../tests/README.md#hardware-composition-and-rotation) only
 samples colors on full-screen software buffers. The fixed run stayed
 on the DPU, with three planes active after every switch and no increase
 in the primary restore count. The previous complete frame stays visible
@@ -216,4 +216,4 @@ to 8 MiB. Keep usage to trusted applications.
 Cellular telephony, the camera, GPU-accelerated framework UI drawing and
 hardware video decoding remain outside this build's validated capabilities. Deep
 sleep, charging behavior, removable storage and headset paths need
-separate hardware tests. See [probe instructions](tests/README.md).
+separate hardware tests. See [probe instructions](../tests/README.md).

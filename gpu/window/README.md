@@ -7,7 +7,7 @@ has two presentation paths. E10.5 reads RGBA8 from a pbuffer and copies
 rows into a gralloc window with a vertical flip. [E10.6](DIRECT.md)
 lets the GPU render straight into the window's shared backing store.
 [E10.7](APPS.md) defaults to three direct buffers and extends the trial
-to six pinned, unmodified APKs. The [older measurements](APPS-RESULTS.md) are for CM7. See [CM9 validation](../../VALIDATION.md) for results on this branch.
+to six pinned, unmodified APKs. The [older measurements](APPS-RESULTS.md) are for CM7. See [CM9 validation](../../docs/VALIDATION.md) for results on this branch.
 
 The trial leaves the normal boot configuration intact. While mounted,
 the EGL directory is visible system-wide. The software library stays
