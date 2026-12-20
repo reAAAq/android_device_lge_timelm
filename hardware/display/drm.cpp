@@ -44,6 +44,7 @@ struct Screen {
     Buffer b[SLOTS];
 };
 static Screen screen;
+static unsigned screenUsers;
 static Locker screenLock;
 static bool started,failed;
 static FILE *logfile;
@@ -183,7 +184,7 @@ static Buffer *findBuffer(buffer_handle_t h) {
 
 int openScreen() {
     Locker::Autolock guard(screenLock);
-    if (started) return -EBUSY;
+    if (started) { ++screenUsers; return 0; }
     memset(&screen,0,sizeof(screen));
     screen.fd=screen.current=-1;
     for (int i=0;i<SLOTS;++i) screen.b[i].fd=-1;
@@ -192,6 +193,7 @@ int openScreen() {
         resetScreen();
         return -ENODEV;
     }
+    screenUsers=1;
     started=true;
     failed=false;
     return 0;
@@ -199,7 +201,9 @@ int openScreen() {
 
 int closeScreen(hw_device_t *dev) {
     Locker::Autolock guard(screenLock);
+    if (screenUsers>1) { --screenUsers; free(dev); return 0; }
     for (int i=0;i<SLOTS;++i) if (screen.b[i].owner) return -EBUSY;
+    screenUsers=0;
     resetScreen();
     free(dev);
     return 0;

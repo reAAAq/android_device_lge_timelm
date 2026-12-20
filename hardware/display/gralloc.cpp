@@ -24,7 +24,8 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
                     buffer_handle_t *out, int *stride) {
     if (!out || !stride || w <= 0 || h <= 0) return -EINVAL;
     if (usage & GRALLOC_USAGE_HW_FB) {
-        if (w != WIDTH || h != HEIGHT || format != HAL_PIXEL_FORMAT_RGBX_8888)
+        if (w != WIDTH || h != HEIGHT || (format != HAL_PIXEL_FORMAT_RGBX_8888 &&
+            format != HAL_PIXEL_FORMAT_RGBA_8888))
             return -EINVAL;
         return acquireScanout(out, stride);
     }
