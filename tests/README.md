@@ -81,7 +81,16 @@ z positions and blend modes of the active planes. The HWC counter
 `held` counts presentations skipped while a rotation mask was visible.
 `rejected` counts unsupported layer stacks. Inspect `errors` separately.
 
-Open Settings with the normal light text visible. Run
+For an automated HWUI regression run, put `tests/display/rotation-check`,
+`out/timelm-tests/display-rotation` and `out/timelm-api17.jar` in the same
+directory on the phone. Make display-rotation executable. Open Settings
+in portrait with the device flat and run `sh rotation-check` there. It
+uses the three framebuffer IDs from the current boot, makes twelve changes
+and checks that the original rotation settings and process IDs survive.
+It writes rotation.log and rotation-ack.log. Check the compositor log for
+buffer lock errors after the run.
+
+For a manual test, open Settings with the normal light text visible. Run
 `adb shell '/run/rotation FIRST SECOND THIRD 10'`, replacing FIRST, SECOND and THIRD
 with the three numeric HW_FB framebuffer IDs above. Turn the phone from
 portrait to each landscape orientation and back during the ten seconds.

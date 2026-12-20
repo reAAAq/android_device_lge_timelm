@@ -42,6 +42,20 @@ when the buffer generation and source geometry match. Changed content
 still incurs a CPU copy. FramebufferSurface reserves three buffers so
 EGL can dequeue before HWC presents the next target.
 
+## Incremental build checks
+
+The runtime must rebuild all seven renderer-dependent JNI units when
+enabling HWUI. The three View objects provide the renderer. Bitmap, Path,
+Shader and ColorFilter use the corresponding HWUI resource finalizers.
+With stale software-only objects, destroying a Java bitmap can free pixels
+still referenced by a display list. The product checker verifies the
+finalizers and bitmap recycling imports in libandroid_runtime.
+
+An all-overlay flip releases the previous framebuffer. When a rotation
+holds a mixed scene, gralloc copies the current client target to the
+replacement slot and rebinds it below the same overlays. Keep the rotation
+and buffer-lock checks in the [hardware probe procedure](../tests/README.md#hardware-composition-and-rotation).
+
 ## Original software baseline
 
 The remaining measurements in this section describe the J-series build.
