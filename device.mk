@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 PRODUCT_PACKAGES += timelm_nodes
 
+# CM7 draws a green FreezeSurface when software SurfaceFlinger cannot
+# capture the rotation screenshot. Keep sensor rotation and use display freeze.
+PRODUCT_PROPERTY_OVERRIDES += persist.sys.rotationanimation=false
+
 PRODUCT_COPY_FILES += \
     device/lge/timelm/root/init.rc:root/init.rc \
     device/lge/timelm/root/init.timelm.rc:root/init.timelm.rc \
