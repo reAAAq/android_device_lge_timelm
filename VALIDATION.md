@@ -75,6 +75,33 @@ times across three verified changes of orientation. It saw 84 flips
 and no green flash. The standalone import test also checked nine sizes
 in RGB565 and RGBA8888 with eight patterns each.
 
+## Qualcomm DPU and application pacing
+
+The installed D4 build loaded HWC 0.1. Trebuchet used four planes for
+the wallpaper, launcher, status bar and navigation bar. The primary
+and premultiplied launcher covered rows 75 through 2315. The status bar
+occupied 75 rows and the navigation bar 144. A software override on
+`27aa34d` brought back a single full-screen primary. Removing it restored
+all four planes. The final image completed three more off, wake and
+unlock cycles. Trebuchet kept its process across repeated widget previews.
+
+| Scene | Active DPU layers | Intervals | Updates/s | P99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Settings scroll | 3 | 711 | 60.07 | 16.81 |
+| Gears ES2 portrait | 2 | 300 | 60.17 | 16.65 |
+| GLTron landscape | Software primary | 300 | 60.15 | 17.91 |
+| Vista ES2 portrait | 3 | 300 | 60.15 | 16.67 |
+| Vista ES2 landscape | 3 | 300 | 60.13 | 16.65 |
+
+We used the earlier CRTC probe. Settings had three seconds to settle
+before twelve swipes. The app trials ran for five seconds each. No gap
+exceeded 45 ms. Atomic commits can block the observer for a refresh.
+These short rates describe buffer changes and exclude app launch time.
+GLTron reached about 30 updates/s when staged as a rotated RGB565 plane.
+Falling back to the software primary kept GPU rendering in the app.
+HWC uses per-plane staging and ARMv7 rotation. Power savings and
+zero-copy display have not been established.
+
 ## Rotation regression
 
 On `27aa34d`, Settings and Trebuchet separately stalled in the TextView
