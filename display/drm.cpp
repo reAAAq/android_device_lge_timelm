@@ -17,6 +17,11 @@
 #include <drm.h>
 #include <drm_fourcc.h>
 #include "scanout.h"
+#include "../navigation/bar.h"
+#include <pthread.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/stat.h>
 
 extern "C" void *__mmap2(void *, size_t, int, int, int, size_t);
 namespace {
@@ -29,6 +34,12 @@ struct Screen {
     Buffer b[2];
 };
 static Screen screen;
+static nav::Bar bar;
+static int painted[2]={-1,-1};
+static int pressed=nav::Hidden;
+static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+static bool started,failed;
+static const uint16_t *latest;
 static FILE *logfile;
 #define NOTE(...) do { if (logfile) { fprintf(logfile, __VA_ARGS__); fputc('\n', logfile); fflush(logfile); } } while(0)
 static int call(int fd, unsigned op, void *p, const char *name) {
@@ -131,6 +142,7 @@ static bool present(Buffer &b) {
 static bool initScreen() {
     logfile=fopen("/data/e84/kms.log","w");
     initializeColors();
+    bar.init();
     screen.simulated=access("/data/e84/virtual",F_OK)==0;
     if (!screen.simulated) {
         screen.fd=open("/dev/dri/card0",O_RDWR|O_CLOEXEC);
@@ -153,14 +165,20 @@ static bool initScreen() {
     }
     return true;
 }
-}
-void timelmPost(const void *pixels) {
-    static bool started=false, failed=false;
-    if (failed) return;
-    if (!started && !initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; return; }
-    started=true;
+static void draw(const uint16_t *pixels) {
+    if (failed || !pixels) return;
     Buffer &b=screen.b[screen.current];
-    scale((const uint16_t *)pixels,b);
+    scale(pixels,b);
+    if (painted[screen.current]!=pressed) {
+        bar.draw(b.base,b.pitch,pressed);
+        painted[screen.current]=pressed;
+        __asm__ __volatile__("dmb ishst" ::: "memory");
+        if (!bar.valid(b.base,b.pitch,pressed)) {
+            NOTE("FAIL navigation pixels"); failed=true; return;
+        }
+        if (pressed!=nav::Hidden && screen.frames<500)
+            NOTE("navigation state=%d y=%d height=%d verified",pressed,nav::Content,nav::BarHeight);
+    }
     if (screen.simulated) {
         if (screen.frames<3 && !checkScale((const uint16_t *)pixels,b)) {
             NOTE("FAIL E8.6 virtual scale"); failed=true; return;
@@ -187,4 +205,68 @@ void timelmPost(const void *pixels) {
     }
     ++screen.frames;
     screen.current^=1;
+}
+
+// Touch can change while Android has no dirty layers. Repaint on transitions
+// using the last committed front, serialized with normal SurfaceFlinger posts.
+static void feedback(int state) {
+    pthread_mutex_lock(&lock);
+    if (pressed!=state) {
+        pressed=state;
+        draw(latest);
+    }
+    pthread_mutex_unlock(&lock);
+}
+static void *listenForTouch(void *arg) {
+    int server=(intptr_t)arg;
+    for (;;) {
+        int client=accept(server,NULL,NULL);
+        if (client<0) {
+            if (errno==EINTR) continue;
+            break;
+        }
+        uint8_t code;
+        for (;;) {
+            int n=read(client,&code,1);
+            if (n<0 && errno==EINTR) continue;
+            if (n!=1) break;
+            if (code<=nav::None) feedback(code);
+        }
+        close(client);
+        feedback(nav::None);
+    }
+    close(server);
+    return NULL;
+}
+static void startFeedback() {
+    int server=socket(AF_UNIX,SOCK_STREAM,0);
+    if (server<0) { NOTE("navigation socket errno=%d",errno); return; }
+    sockaddr_un addr={};
+    addr.sun_family=AF_UNIX;
+    strcpy(addr.sun_path,nav::Channel);
+    unlink(addr.sun_path);
+    pthread_t thread;
+    if (bind(server,(sockaddr *)&addr,sizeof(addr)) ||
+        chmod(addr.sun_path,0600) || listen(server,1) ||
+        pthread_create(&thread,NULL,listenForTouch,(void *)(intptr_t)server)) {
+        NOTE("navigation feedback unavailable");
+        close(server);
+        return;
+    }
+    pthread_detach(thread);
+}
+}
+void timelmPost(const void *pixels, void *front) {
+    pthread_mutex_lock(&lock);
+    if (!started) {
+        started=true;
+        if (!initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; }
+        else startFeedback();
+    }
+    memcpy(front,pixels,FRAME_BYTES);
+    latest=(const uint16_t *)front;
+    if (pressed==nav::Hidden && access("/data/e84/nav.ready",F_OK)==0)
+        pressed=nav::None;
+    draw(latest);
+    pthread_mutex_unlock(&lock);
 }

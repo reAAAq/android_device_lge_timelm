@@ -99,3 +99,19 @@ LOCAL_SRC_FILES := commands/TimelmPm.java
 LOCAL_JAVA_LIBRARIES := pm
 include $(BUILD_JAVA_LIBRARY)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := gralloc.timelm
+LOCAL_PRELINK_MODULE := false
+LOCAL_MODULE_TAGS := optional
+LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
+LOCAL_C_INCLUDES := hardware/libhardware/modules/gralloc $(LOCAL_PATH)/display/drm
+LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp \
+    ../../../hardware/libhardware/modules/gralloc/gralloc.cpp \
+    ../../../hardware/libhardware/modules/gralloc/mapper.cpp
+LOCAL_CFLAGS := -DTIMELM_DRM -DLOG_TAG=\"TimelmFB\" -Wall
+LOCAL_ARM_MODE := arm
+LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++
+include $(BUILD_SHARED_LIBRARY)
+endif

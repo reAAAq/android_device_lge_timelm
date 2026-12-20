@@ -44,7 +44,7 @@ int mapFrameBufferLocked(private_module_t *m) {
 }
 
 #ifdef TIMELM_DRM
-void timelmPost(const void *);
+void timelmPost(const void *, void *);
 #endif
 static int post(framebuffer_device_t *dev, buffer_handle_t handle) {
     private_module_t *m = reinterpret_cast<private_module_t *>(dev->common.module);
@@ -55,9 +55,11 @@ static int post(framebuffer_device_t *dev, buffer_handle_t handle) {
     int err = m->base.lock(&m->base, handle, GRALLOC_USAGE_SW_READ_OFTEN,
                            0, 0, WIDTH, HEIGHT, &src);
     if (err) return err;
-    if (src) memcpy(reinterpret_cast<void *>(m->framebuffer->base), src, FRAME_BYTES);
+    void *front = reinterpret_cast<void *>(m->framebuffer->base);
 #ifdef TIMELM_DRM
-    if (src) timelmPost(src);
+    if (src) timelmPost(src, front);
+#else
+    if (src) memcpy(front, src, FRAME_BYTES);
 #endif
     int unlock = m->base.unlock(&m->base, handle);
     return src ? unlock : -EFAULT;

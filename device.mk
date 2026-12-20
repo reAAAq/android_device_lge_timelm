@@ -47,3 +47,5 @@ PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
+
+PRODUCT_PACKAGES += gralloc.timelm
