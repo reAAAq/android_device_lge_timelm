@@ -23,12 +23,18 @@ on the existing userdata volume.
   checks run against the existing CM9 reference files.
 - **M2** adds the resource package, Android framework and SettingsProvider
   overlays, shared Java library, stock theme assets, MIUI Home, System UI,
-  Settings and Theme Manager. Other apps and the native graphics stack
-  remain from CM9. Xiaomi's package binaries and generated files stay
-  outside Git. Upstream licenses apply to these inputs.
+  Settings and Theme Manager. This is the source-built base for PatchROM.
+- **M3** starts the MIUI shell service as the system user. MIUI Home
+  copies private clock assets with the launcher's own UID. The framework
+  overlay retains local Binder references across JNI service lookups.
+- **M4** runs the original [MiCode ics build](https://github.com/MiCode/patchrom_build/tree/ics)
+  with the [timelm product](miui/patchrom/Makefile). It installs all 56
+  official system APKs including the Google components and retains 13
+  device packages. The five optional data APKs are excluded. The platform
+  uses the same Dalvik cache directory as the MIUI package installer.
 
-The first boot, keyguard, navigation, themes and device hardware need
-separate runtime testing. The [CM9 hardware results](VALIDATION.md) and
+Xiaomi's binaries, keys and generated files stay outside Git. Upstream
+licenses apply. The [CM9 hardware results](VALIDATION.md) and
 [engineering notes](CM9.md) document the parent branch.
 
 ## Build on Linux
@@ -62,6 +68,53 @@ build wrapper runs the default make goal with 18 jobs. Set `JOBS` to
 change concurrency. The [optional GPU runtime](CM9.md#optional-app-gpu-runtime)
 uses the parent branch's local `gpu/.out/apps` layout.
 
+## Display profiles
+
+Set `TIMELM_WIDTH` on the `miui/make` command. The default is 720.
+Each profile keeps the viewport at 360 × 820 dp and the panel at 1080 × 2460.
+
+| Render size | Density | Panel scale |
+| --- | --- | --- |
+| 540 × 1230 | 240 dpi | 2× |
+| 720 × 1640 | 320 dpi | 1.5× |
+| 1080 × 2460 | 480 dpi | 1× |
+
+The first modeset uses a native buffer. The DPU then scales the composed
+frame or individual planes. Check `dumpsys SurfaceFlinger` for
+`scaleFailed=0` and a stable `nativeCopies` count. The fallback uses
+CPU expansion. The input reader derives its scale from the logical display.
+
+## PatchROM fullota
+
+Use the verified boot template and the matching external kernel and module
+bundle for this phone. Start from a new release directory. The legacy build
+root also needs zip, unzip, Python 2 and OpenSSL.
+
+```sh
+Y="$WORK/out/target/product/timelm"
+mkdir -p "$BASE"
+python3 "$T/tools/pack-timelm" "$TEMPLATE" "$Y/root" "$BOOT_TOOLS" "$BASE"
+cp -a "$Y/root" "$Y/ramdisk.img" "$BASE/"
+"$T/miui/fullota" "$BASE/rev102-empty-dtbo/boot.img"
+# Set PORT_OUT to the directory printed after PASS PatchROM fullota.
+"$T/miui/split-images" "$PORT_OUT" "$BASE" "$RELEASE"
+python3 -B "$T/miui/check_port.py" "$RELEASE" "$PORT_OUT/target_files.zip"
+```
+
+The wrapper sources `build/envsetup.sh -p timelm` and runs `make fullota`
+under MiCode's `build/porting.mk`. The source build already merged the three
+framework JARs and both resource APKs. Make reuses these five inputs to
+avoid duplicating the MIUI hooks. PatchROM handles package selection,
+prebuilts, properties, target files, APK signing and legacy OTA generation.
+
+**Do not flash the legacy fullota.zip.** Its device hook aborts before
+formatting. The V60 uses dynamic partitions. Build the device package from
+the signed target files, verify the same release in the VM, then use
+`tools/split-ota.py` with the installed source hashes and the matching
+Recovery signer. This engineering port uses public test keys even where
+the legacy tooling labels a build `release-keys`. Keep real accounts off
+the test phone.
+
 ## Host checks
 
 The output directory is `$WORK/out/target/product/timelm`.
@@ -71,7 +124,7 @@ resolves DEX member references, inspects APK manifests and resources,
 and reads selected files back from the raw ext4 `system.img`.
 
 [smoke](miui/smoke) uses the host Dalvik built by CM9. It loads platform
-extensions in one VM and gives each MIUI app its own VM. It checks the
+extensions in one VM and gives each of the four base apps its own VM. It checks the
 theme override and calls `Configuration.needNewResources` with Android,
 CM and MIUI flags. Class loading does not initialize app components or
 exercise ARM JNI. The host VM can report a 44-byte LinearAlloc warning
