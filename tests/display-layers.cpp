@@ -81,8 +81,8 @@ int main() {
     for (int i=0;i<4;++i) { check<uint16_t>(angles[i]); check<uint32_t>(angles[i]); }
     timelm::Slice s[3]={};
     for (int i=0;i<3;++i) { s[i].blend=HWC_BLENDING_NONE; s[i].frame.right=WIDTH; }
-    s[0].frame.bottom=s[1].frame.top=75;
-    s[1].frame.bottom=s[2].frame.top=2316;
+    s[0].frame.bottom=s[1].frame.top=25*DENSITY/160;
+    s[1].frame.bottom=s[2].frame.top=HEIGHT-48*DENSITY/160;
     s[2].frame.bottom=HEIGHT;
     assert(covered(s,3));
     s[1].blend=HWC_BLENDING_PREMULT; assert(!covered(s,3));

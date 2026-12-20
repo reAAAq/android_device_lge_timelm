@@ -39,8 +39,10 @@ def main():
     props = (system/"build.prop").read_text().splitlines()
     for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
                "ro.build.version.release=4.0.4", "ro.build.version.sdk=15",
-               "ro.config.disable_hw_accel=true", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
+               "ro.config.disable_hw_accel=true", "ro.radio.noril=true"):
         require(kv in props, kv)
+    densities = [p.split('=')[1] for p in props if p.startswith('ro.sf.lcd_density=')]
+    require(len(densities) == 1 and densities[0] in ('240', '320', '480'), 'display density')
     require(any(line.startswith("ro.cm.version=9.") for line in props), "CM version")
     require("ro.miui.ui.version.name=V4" in props, "MIUI V4 product")
     for path in ("framework/framework.jar", "framework/services.jar", "app/MiuiSystemUI.apk",

@@ -19,9 +19,14 @@ done
 cat /data/e84/kms.log |tail -8
 /system/bin/dumpsys SurfaceFlinger >/run/check-display
 grep -E 'h/w composer|timelm (HWC|SDE)' /run/check-display
+case "$(getprop ro.sf.lcd_density)" in
+    240) geometry='540x1230 stride=544' ;;
+    320) geometry='720x1640 stride=736' ;;
+    480) geometry='1080x2460 stride=1088' ;;
+    *) geometry=invalid ;;
+esac
 if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger &&
-   [ "$(getprop ro.sf.lcd_density)" = 480 ] &&
-   grep -qx 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' /data/e84/kms.log &&
+   grep -Fxq "PASS virtual RGBX8888 $geometry alternating" /data/e84/kms.log &&
    grep -q 'h/w composer present and enabled' /run/check-display &&
    grep -Eq 'timelm HWC 0.1 software=[1-9]' /run/check-display &&
    grep -q 'timelm SDE ready=0 planes=0 active=0 commits=0' /run/check-display &&
