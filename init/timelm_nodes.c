@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Early CM7 userspace on timelm. Only character devices and binderfs.
+// Early CM7 userspace on timelm. Character devices, binderfs and charger classification.
 #include <dirent.h>
 #include <errno.h>
 #include <string.h>
@@ -60,6 +60,34 @@ static void publish_keys(void)
     closedir(d);
 }
 
+/* SMB5 reports a PC source through pc_port/online and negotiated power
+ * through usb/online. CM7 ignores the modern USB_PD class. Let it track
+ * the second path as a charger without replacing either live online bit.
+ * usb/real_type continues to report the negotiated protocol.
+ */
+static void publish_charger(void)
+{
+    const char *target = "/sys/class/power_supply/usb/type";
+    const char *label = "/dev/.timelm-mains";
+    char type[24];
+    int fd, ok;
+    FILE *f;
+    if (access("/sys/class/power_supply/pc_port/online", R_OK) ||
+        access("/sys/class/power_supply/usb/online", R_OK))
+        return;
+    f = fopen(target, "r");
+    if (!f) return;
+    ok = fscanf(f, "%23s", type);
+    fclose(f);
+    if (ok != 1 || strcmp(type, "USB_PD")) return;
+
+    fd = open(label, O_WRONLY | O_CREAT | O_EXCL, 0444);
+    if (fd < 0) return;
+    ok = write(fd, "Mains\n", 6) == 6;
+    if (close(fd) || !ok || mount(label, target, NULL, MS_BIND, NULL))
+        unlink(label);
+}
+
 static int binder_node(void)
 {
     if (mkdir("/dev/binderfs", 0755) != 0)
@@ -84,6 +112,7 @@ int main(void)
         binder_node())
         return 1;
     publish_keys();
+    publish_charger();
     if (!misc_node("/dev/tspdrv", "/sys/class/misc/tspdrv/dev", 0600))
         chown("/dev/tspdrv", 1000, 1000);
     const char *bl = "/sys/class/backlight/panel0-backlight/brightness";
