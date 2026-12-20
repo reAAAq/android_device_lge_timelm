@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Bind APR before pd-mapper publishes the audio service location.
+set -eu
+[ ! -e /run/e7-vm ] && [ -e /run/timelm-fw ] || exit 0
+umask 077
+exec >/run/timelm-audio-modules.log 2>&1
+while read -r name; do
+    case "$name" in *_dlkm.ko) ;; *) exit 1;; esac
+    case "$name" in */*) exit 1;; esac
+    [ ! -d "/sys/module/${name%.ko}" ] || continue
+    echo "$name"
+    insmod "/lib/timelm/$name"
+done </system/etc/timelm-audio.load
+touch /run/timelm-audio-modules
