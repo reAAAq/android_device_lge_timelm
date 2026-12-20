@@ -17,6 +17,8 @@
 #include "ops.h"
 #include "worker.h"
 
+int serve_apps(int server, int (*run)(int));
+
 static int session(int fd)
 {
     int mem = memfd_create("timelm-gpu", MFD_CLOEXEC|MFD_ALLOW_SEALING);
@@ -112,6 +114,10 @@ int main(int argc, char **argv)
 {
     setbuf(stdout, NULL);
     umask(0077);
+    if (argc == 2 && !strcmp(argv[1], "--apps")) {
+        const char *socket = getenv("ANDROID_SOCKET_timelm_gpu");
+        return socket ? serve_apps(atoi(socket), session) : 1;
+    }
     if (argc>2 || (argc==2 && app_identity(argv[1]))) {
         fprintf(stderr, "unable to enter test app identity\n");
         return 1;
