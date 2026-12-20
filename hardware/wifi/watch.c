@@ -4,13 +4,13 @@
  * supplicant runs, including the initial "no configured networks" case. */
 #include <cutils/properties.h>
 #include <errno.h>
+#include <sys/socket.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <net/if.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/socket.h>
 #include <unistd.h>
 #include "wpa_ctrl.h"
 
