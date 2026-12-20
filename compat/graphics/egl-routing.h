@@ -3,12 +3,22 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <cutils/properties.h>
 
 /* API 17's Loader chooses just one driver. Expose the optional config
  * to selected application processes only. No config selects libagl.
  * This overload is visible only inside android:: in EGL/Loader.cpp. */
 namespace android {
+static inline bool timelmProcess(const char *name)
+{
+    char cmd[128]={0};
+    int fd=open("/proc/self/cmdline",O_RDONLY|O_CLOEXEC);
+    if (fd<0) return false;
+    int n=read(fd,cmd,sizeof(cmd)-1);
+    close(fd);
+    return n>0 && !strcmp(name,cmd);
+}
 static inline FILE *fopen(const char *path, const char *mode)
 {
     if (!strcmp(path, "/system/lib/egl/egl.cfg")) {
@@ -20,7 +30,9 @@ static inline FILE *fopen(const char *path, const char *mode)
         snprintf(app, sizeof(app), "%u", (unsigned)uid);
         if (strcmp(choice, "apps") && strcmp(choice, app)) {
             property_get("debug.timelm.hwui", choice, "off");
-            if (strcmp(choice, app)) return NULL;
+            if (strcmp(choice, app) &&
+                (strcmp(choice, "home") || !timelmProcess("com.cyanogenmod.trebuchet")))
+                return NULL;
         }
     }
     return ::fopen(path, mode);

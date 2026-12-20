@@ -19,8 +19,11 @@ for i in "${!args[@]}"; do
         int uid = android.os.Process.myUid();
         if (uid < 10000 || uid >= 20000) return false;
         String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
-        boolean enabled = mode.equals(Integer.toString(uid))
-                && new java.io.File("/dev/socket/timelm_gpu").canWrite();
+        String app = android.app.ActivityThread.currentPackageName();
+        if (app == null) return false;
+        boolean home = app.equals("com.cyanogenmod.trebuchet");
+        boolean selected = mode.equals(Integer.toString(uid)) || (home && mode.equals("home"));
+        boolean enabled = selected && new java.io.File("/dev/socket/timelm_gpu").canWrite();
         sTimelmEnabled = enabled;
         return enabled;
     }
