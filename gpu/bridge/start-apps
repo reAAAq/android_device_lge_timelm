@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Started by Android init with an inherited SOCK_SEQPACKET descriptor.
+set -eu
+umask 077
+ulimit -c 0
+cd /system/lib64/timelm
+export HOME=/ TMPDIR=/ XDG_RUNTIME_DIR=/
+export VK_DRIVER_FILES="$PWD/turnip.json" MESA_SHADER_CACHE_DISABLE=true
+export EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=zink
+exec /system/bin/timelm-ld64 --inhibit-cache --library-path "$PWD" "$PWD/timelm-gpud" --apps
