@@ -35,7 +35,7 @@ cc32() { arm-linux-androideabi-gcc "${plat[@]}" "${flags[@]}" "${link[@]}" "$@";
 cc32 -shared -Wl,-soname,libGLES_timelm.so /mnt/bridge/{transport,egl-client,gl-client}.c \
     -lc -lm "$libgcc" -o /tmp/out/libGLES_timelm.so
 for mode in window apps; do
-    extra=()
+    extra=(-UTIMELM_APPS)
     if [ "$mode" = apps ]; then extra=(-DTIMELM_APPS); fi
     cc32 -DTIMELM_WINDOW "${extra[@]}" -shared -Wl,-Bsymbolic -Wl,-soname,libGLES_timelm.so \
         /mnt/bridge/{transport,egl-client,gl-client}.c /mnt/window/window.c \
