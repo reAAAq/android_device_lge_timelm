@@ -13,6 +13,8 @@ public final class TimelmSensors implements SensorEventListener {
     private final long[] previous = new long[32];
     private final SensorManager manager = new SensorManager(Looper.myLooper());
     private boolean failed;
+    private int gyroOutliers, firstOutlier;
+    private float gyroPeak;
     private final double[][] mean = new double[32][3];
     private final double[] scatter = new double[32];
 
@@ -34,6 +36,15 @@ public final class TimelmSensors implements SensorEventListener {
         previous[t] = event.timestamp;
         for (float v : event.values) {
             if (Float.isNaN(v) || Float.isInfinite(v)) failed = true;
+        }
+        if (t == Sensor.TYPE_GYROSCOPE) {
+            for (float v : event.values) gyroPeak = Math.max(gyroPeak, Math.abs(v));
+            for (float v : event.values) {
+                if (Math.abs(v) > event.sensor.getMaximumRange()) {
+                    if (gyroOutliers++ == 0) firstOutlier = counts[t] + 1;
+                    break;
+                }
+            }
         }
         ++counts[t];
         int axes = t == 5 || t == 8 ? 1 : 3;
@@ -63,6 +74,9 @@ public final class TimelmSensors implements SensorEventListener {
                     else System.out.println("Summary type=" + type + " magnitude=" +
                             magnitude(type) + " rmsDeviation=" + noise(type));
                 }
+                System.out.println("Gyro peak=" + gyroPeak + " outsideRange=" + gyroOutliers
+                        + " firstOutside=" + firstOutlier);
+                if (gyroOutliers != 0) failed = true;
                 if (!failed) {
                     // Screening thresholds only, never persist a bias from one pose.
                     boolean quiet = noise(1) < 0.15 && noise(4) < 0.02;
