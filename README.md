@@ -96,13 +96,20 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
   Trebuchet own their normal platform functions. The 1080 × 2460 panel
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
-- PixelFlinger composites directly into two cached RGBX8888 ION buffers.
-  Gralloc exposes 1080 visible pixels and a stride of 1088. DRM imports
-  each dma-buf once as a GEM object with XBGR8888 byte ordering. Posting
-  selects the matching framebuffer ID and waits for flip completion.
-  The CPU and display exchange ownership with DMA_BUF_IOCTL_SYNC.
-  Only the virtual boot checks row padding. The physical presentation
-  path has no periodic pixel checks, scaling or intermediate copy.
+- SurfaceFlinger loads the board's [HWC 0.1 HAL](display/hwcomposer.cpp).
+  It submits up to four rectangular, unscaled layers through gralloc's
+  existing DRM master. The Qualcomm DPU mixes opaque and premultiplied
+  layers in a single atomic commit after a test-only pass. Plane IDs,
+  properties and availability come from the kernel at runtime.
+- HWC 0.1 has no release fences. Each plane uses a pair of private ION
+  buffers so the producer can reuse its input after presentation.
+  The CPU copies visible pixels and rotates RGB tiles with ARMv7 NEON
+  for quarter turns. This path still incurs memory traffic.
+- If the complete stack cannot use the DPU, PixelFlinger draws into
+  two cached RGBX8888 ION buffers with a stride of 1088. Gralloc restores
+  the full-screen primary and disables unused planes in one transaction.
+  Large quarter-turned RGB565 layers take this path for performance.
+  The virtual display also uses the software path and checks row padding.
 - Ordinary app layers still use ashmem and the CM9 mapper. The EGL bridge
   flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
   each row to 64 bytes and the storage height to four rows, while the
@@ -113,9 +120,12 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   `.timelm-cm9/cache`. Keep the CM7 directories separate. CM9 exports
   `/data/media` as `/mnt/sdcard` via FUSE. The generated sdcard source
   uses its full request buffer to satisfy the kernel's max_write check.
-- The desktop and SurfaceFlinger keep software rendering. With the optional
-  runtime, ordinary GLES apps use Turnip on demand. The [single-app trial](gpu/window/README.md)
-  is a separate diagnostic for a software-only image.
+- Framework UI drawing remains software based. Composition can use the
+  DPU independently of app rendering. With the optional runtime, ordinary
+  GLES apps use Turnip on demand. The [single-app trial](gpu/window/README.md)
+  is a separate diagnostic for a software-only image. The platform's
+  high-density phone heap profile and a Trebuchet resource overlay give
+  the launcher room for full-resolution widget previews.
 - [USB debugging](tools/usb-adb.py) uses one ADB connection over SSH on
   the USB NCM link. Supply the matching private key and verified host-key
   file. The listener binds to localhost. Recovery has its own USB ADB.
