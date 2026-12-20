@@ -5,9 +5,9 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/init.timelm.rc:root/init.timelm.rc \
     device/lge/timelm/rootdir/ueventd.timelm.rc:root/ueventd.timelm.rc
 
-# Use the CM9 phone profile. At 480 dpi, widget previews exceed the old
+# Use the API 17 phone profile. At 480 dpi, widget previews exceed the old
 # 48 MiB cap even before the launcher has finished loading every page.
-$(call inherit-product, frameworks/base/build/phone-xhdpi-1024-dalvik-heap.mk)
+$(call inherit-product, frameworks/native/build/phone-xhdpi-1024-dalvik-heap.mk)
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=480 \

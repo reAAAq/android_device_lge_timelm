@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 $(call inherit-product, device/lge/timelm/full_timelm.mk)
-TARGET_BOOTANIMATION_NAME := vertical-720x1280
+TARGET_SCREEN_WIDTH := 1080
+TARGET_SCREEN_HEIGHT := 2460
 
-# The retired get-prebuilts endpoints supplied two optional apps and one JNI library.
+# The retired get-prebuilts endpoints supplied an optional app and its JNI library.
 # Include the common configuration directly so unavailable binaries can be omitted
 # on a clean checkout without modifying vendor/cm or shipping placeholder APKs.
 include vendor/cm/config/common.mk
-ifeq ($(wildcard vendor/cm/proprietary/RomManager.apk),)
-PRODUCT_COPY_FILES := $(filter-out vendor/cm/proprietary/RomManager.apk:%,$(PRODUCT_COPY_FILES))
-endif
 ifneq ($(words $(wildcard vendor/cm/proprietary/Term.apk vendor/cm/proprietary/lib/armeabi/libjackpal-androidterm4.so)),2)
 PRODUCT_COPY_FILES := $(filter-out vendor/cm/proprietary/Term.apk:% vendor/cm/proprietary/lib/armeabi/libjackpal-androidterm4.so:%,$(PRODUCT_COPY_FILES))
 endif
