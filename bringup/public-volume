@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Provide CM7 vold a single private FAT32 volume, never the host disk.
+set -eu
+umask 077
+[ -e /run/timelm-data ] && [ ! -e /run/e7-vm ] || exit 1
+grep -q ' /data ext4 rw,' /proc/mounts || exit 1
+dir=/data/.timelm-public
+[ ! -L "$dir" ] || exit 1
+mkdir -p "$dir"
+[ "$(stat -c %u "$dir")" = 0 ] || exit 1
+chmod 0700 "$dir"
+img=$dir/sdcard.img
+loop=/dev/timelm-public
+sys=/sys/class/block/loop15
+[ "$(cat "$sys/size")" = 0 ] && [ ! -e "$sys/loop/backing_file" ] || exit 1
+[ "$(readlink -f "$sys")" = /sys/devices/virtual/block/loop15 ] || exit 1
+pair=$(cat "$sys/dev")
+[ "${pair%:*}" = 7 ] || exit 1
+mknod -m 0600 "$loop" b "${pair%:*}" "${pair#*:}"
+trap 'rm -f "$loop"' EXIT
+[ ! -L "$img" ] || exit 1
+if [ ! -e "$img" ]; then
+    # Format only a newly created image. Never reformat an existing volume.
+    tmp=$(mktemp "$dir/new.XXXXXX")
+    truncate -s 4294967296 "$tmp"
+    losetup "$loop" "$tmp"
+    trap 'losetup -d "$loop"; rm -f "$loop" "$tmp"' EXIT
+    [ "$(cat "$sys/size")" = 8388608 ]
+    /system/bin/toolbox newfs_msdos -F 32 -O android -c 8 -L TIMELM "$loop"
+    sync
+    losetup -d "$loop"
+    trap 'rm -f "$loop"' EXIT
+    mv "$tmp" "$img"
+fi
+[ -f "$img" ] && [ "$(stat -c %s "$img")" = 4294967296 ] || exit 1
+losetup "$loop" "$img"
+touch /run/timelm-public
+echo 'CM7 public FAT32 attached to loop15'
