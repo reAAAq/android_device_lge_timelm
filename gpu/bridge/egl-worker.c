@@ -38,7 +38,30 @@ int register_buffer(const uint32_t *a, int fd)
     if (id>=SLOTS || slot>=FRAME_SLOTS || !formats[id] ||
         !eglQuerySurface(display,surfaces[id],EGL_WIDTH,&w) ||
         !eglQuerySurface(display,surfaces[id],EGL_HEIGHT,&h)) return 0;
-    if (!import_frame(&frames[id][slot],display,formats[id],fd,w,h,(int)a[2])) return 0;
+    if (!a[3] || !a[4] || a[3]>4096 || a[4]>4096 || a[5]>1) return 0;
+    if (a[5]) {
+        // Keep Android's EGLSurface token stable across a queue resize.
+        // Switch off the old render target before releasing any mappings.
+        EGLContext ctx=eglGetCurrentContext();
+        EGLConfig config=formats[id];
+        if (!ctx || slot || (uint64_t)a[3]*a[4]*2>MAX_IMPORT) return 0;
+        struct native_frame fresh={0};
+        if (!import_frame(&fresh,display,config,fd,a[3],a[4],a[2])) return 0;
+        EGLint size[]={EGL_WIDTH,a[3],EGL_HEIGHT,a[4],EGL_NONE};
+        EGLSurface base=eglCreatePbufferSurface(display,config,size);
+        glFinish();
+        if (!base || !eglMakeCurrent(display,base,base,ctx)) {
+            if (base) eglDestroySurface(display,base);
+            free_frame(&fresh,display);
+            return 0;
+        }
+        release_frames(id);
+        eglDestroySurface(display,surfaces[id]);
+        surfaces[id]=base;
+        formats[id]=config;
+        frames[id][0]=fresh;
+    } else if (a[3]!=(unsigned)w || a[4]!=(unsigned)h ||
+               !import_frame(&frames[id][slot],display,formats[id],fd,w,h,(int)a[2])) return 0;
     imports++;
     return 1;
 }

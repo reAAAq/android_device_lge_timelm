@@ -5,7 +5,7 @@
 #include <stddef.h>
 struct native_frame {
     EGLSurface surface;
-    int fd, w, h, pitch, gpu;
+    int fd, w, h, pitch, gpu, dma;
     uint32_t id;
     size_t bytes;
     void *map;

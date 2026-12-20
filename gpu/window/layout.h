@@ -5,6 +5,7 @@
 /* Mark only linear app buffers destined for A6xx imports. This bit also
  * makes SurfaceTexture reallocate any previously packed software slots. */
 #define TIMELM_LINEAR_USAGE GRALLOC_USAGE_PRIVATE_0
+#define TIMELM_DMA 2
 
 /* Callers bound both dimensions to 4096 and pass two or four bytes/pixel. */
 static inline int linear_stride(int width, int bpp)
