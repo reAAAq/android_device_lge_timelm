@@ -28,3 +28,5 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/wifi/load:system/bin/timelm-wifi \
     device/lge/timelm/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
     frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
+
+PRODUCT_PACKAGES += timelm-wifi-watch

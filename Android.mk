@@ -37,3 +37,14 @@ LOCAL_FORCE_STATIC_EXECUTABLE := true
 LOCAL_STATIC_LIBRARIES := libcutils libc
 include $(BUILD_EXECUTABLE)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := timelm-wifi-watch
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := wifi/watch.c
+LOCAL_C_INCLUDES := external/wpa_supplicant
+LOCAL_SHARED_LIBRARIES := libcutils libwpa_client
+LOCAL_CFLAGS := -std=gnu99 -Wall
+include $(BUILD_EXECUTABLE)
+endif
