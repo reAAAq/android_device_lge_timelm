@@ -36,7 +36,7 @@ EGLint eglGetError(void) { EGLint e = error; error = EGL_SUCCESS; return e; }
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 {
 #ifdef TIMELM_APPS
-    // SurfaceFlinger, the boot animation and other system UIDs use libagl.
+    // The EGL loader selects Settings and SurfaceFlinger individually.
     uid_t uid = getuid();
     if ((uid != 1000 && (uid < 10000 || uid > 19999)) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
 #endif

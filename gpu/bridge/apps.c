@@ -96,7 +96,7 @@ int serve_apps(int server, int (*run)(int))
         if (!getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &len) &&
             len == sizeof(peer) && (peer.uid == 1000 ||
                                     (peer.uid >= 10000 && peer.uid <= 19999))) {
-            // Settings shares UID 1000. Never inherit system privileges.
+            // Settings and SF have separate sessions. Never inherit system privileges.
             uid_t render_uid = peer.uid == 1000 ? 9999 : peer.uid;
             int i = alloc_slot(render_uid);
             if (i >= 0) {

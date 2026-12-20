@@ -23,6 +23,16 @@ static inline FILE *fopen(const char *path, const char *mode)
 {
     if (!strcmp(path, "/system/lib/egl/egl.cfg")) {
         const uid_t uid = getuid();
+        char sf[PROPERTY_VALUE_MAX];
+        if (uid==1000 && timelmProcess("/system/bin/surfaceflinger")) {
+            property_get("debug.timelm.sf",sf,"off");
+            if (strcmp(sf,"gpu") || access("/dev/kgsl-3d0",R_OK|W_OK)) return NULL;
+            // Init starts the GPU listener concurrently with class main.
+            for (int i=0;i<200 && access("/dev/socket/timelm_gpu", W_OK);++i)
+                usleep(10000);
+            if (access("/dev/socket/timelm_gpu", W_OK)) return NULL;
+            return ::fopen(path, mode);
+        }
         if ((uid != 1000 && (uid < 10000 || uid >= 20000)) || access("/dev/socket/timelm_gpu", W_OK))
             return NULL;
         char choice[PROPERTY_VALUE_MAX], app[16];
