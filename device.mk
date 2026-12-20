@@ -23,7 +23,7 @@ PRODUCT_PACKAGES += lights.timelm
 PRODUCT_PACKAGES += timelm-adbd
 
 PRODUCT_PROPERTY_OVERRIDES += wifi.interface=wlan0
-PRODUCT_PACKAGES += dhcpcd
+PRODUCT_PACKAGES += dhcpcd wpa_supplicant wpa_cli
 PRODUCT_COPY_FILES += \
     device/lge/timelm/hardware/wifi/load:system/bin/timelm-wifi \
     device/lge/timelm/configs/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \

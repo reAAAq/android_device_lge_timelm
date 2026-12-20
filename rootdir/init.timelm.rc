@@ -77,7 +77,7 @@ service timelm_wifi /bin/sh /system/bin/timelm-wifi
     disabled
     oneshot
 
-service wpa_supplicant /lib/timelm/wpa_supplicant -O /data/system/wpa_supplicant -Dnl80211 -iwlan0 -c/data/misc/wifi/wpa_supplicant.conf
+service wpa_supplicant /system/bin/wpa_supplicant -O /data/system/wpa_supplicant -Dnl80211 -iwlan0 -c/data/misc/wifi/wpa_supplicant.conf
     user root
     group wifi inet net_admin
     disabled

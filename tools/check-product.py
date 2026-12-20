@@ -46,7 +46,7 @@ def main():
                  "app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
                  "etc/media_codecs.xml", "etc/vold.fstab", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
-    for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
+    for path in ("bin/wpa_supplicant", "bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
@@ -67,6 +67,8 @@ def main():
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
     require(b"androidboot.emmc\0" in ramdisk["init"][1], "init built with WANTS_EMMC_BOOT")
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
+    require(b"service wpa_supplicant /system/bin/wpa_supplicant " in ramdisk["init.timelm.rc"][1],
+            "CM10.1 BSS delimiter support")
     require(b"service sdcard /system/bin/sdcard /data/media /mnt/shell/emulated 1023 1023\n    class main"
             in ramdisk["init.timelm.rc"][1], "emulated storage startup")
     init = ramdisk["init.rc"][1]
