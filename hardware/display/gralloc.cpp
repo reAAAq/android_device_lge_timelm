@@ -10,7 +10,7 @@
 #include "scanout.h"
 #include "layers.h"
 #include "dpu.h"
-#include "../gpu/window/layout.h"
+#include "../../gpu/window/layout.h"
 
 // Use the platform mapper and the same single-fd private_handle_t ABI
 // for all ordinary layer allocations, including KGSL imports.
