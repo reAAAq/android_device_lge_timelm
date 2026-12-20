@@ -27,7 +27,7 @@ static int check_format(EGLDisplay d, int bpp)
     EGLContext ctx=eglCreateContext(d,cfg,EGL_NO_CONTEXT,api);
     CHECK(ctx);
     int sizes[][2]={{720,1544},{1544,720},{720,1435},
-                    {1080,2460},{2460,1080},{1080,2316},{2316,1080},{1080,2241}};
+                    {1080,2460},{2460,1080},{1080,2316},{2316,1080},{2334,1080},{1080,2241}};
     int mask=64/bpp-1;
     for (size_t n=0;n<sizeof(sizes)/sizeof(sizes[0]);n++) {
         int w=sizes[n][0], h=sizes[n][1], stride=(w+mask)&~mask;
