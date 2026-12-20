@@ -28,6 +28,8 @@ on post-fs
 on boot
     # Match CM7 InetAddress.getLocalHost() to /system/etc/hosts.
     hostname localhost
+    # Let background HandlerThreads return to nice 0, without negative nice.
+    setrlimit 13 20 20
     start servicemanager
 
 service servicemanager /system/bin/servicemanager
