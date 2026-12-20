@@ -38,3 +38,15 @@ if [ "$size" != 1080x2460 ]; then
     grep -Eq 'scaledPrimary=[1-9][0-9]* ' "$tmp/sf"
 fi
 echo 'PASS launcher, system services and display profile'
+if [ "$(phone 'getprop debug.timelm.sf')" = gpu ]; then
+    sf=$(phone 'pidof surfaceflinger')
+    [[ "$sf" =~ ^[0-9]+$ ]]
+    phone "grep -F /system/lib/egl/libGLES_timelm.so /proc/$sf/maps" >"$tmp/driver"
+    test -s "$tmp/driver"
+    grep -Eq 'timelm HWC 0[.]1 .*failures=0($| )' "$tmp/sf"
+    grep -Eq 'timelm SDE ready=1 .*commits=[1-9][0-9]* .*fences=1 ' "$tmp/sf"
+    phone 'grep "^HW_FB slot=" /data/e84/kms.log' >"$tmp/buffers"
+    awk '/^HW_FB slot=[012] fb=[1-9][0-9]* / { slots[$2]=1; ids[$3]=1 }
+        END { for (s in slots) ns++; for (i in ids) ni++; exit !(ns==3 && ni==3) }' "$tmp/buffers"
+    echo 'PASS active SurfaceFlinger GPU driver, KGSL fences and three scanout buffers'
+fi
