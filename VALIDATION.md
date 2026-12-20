@@ -1,96 +1,60 @@
-# Bring-up validation
+# Android 4.0.4 on LG V60
 
-## E8.1 • independent platform build
+The tested product is `cm_timelm-eng`, CM 9.1.0, API 15. The hardware
+is Timelm LAO rev 1.02 on slot A. The system payload comes from device
+tree revision `1ae596d`. Later commits update host tools, probes and docs.
 
-The reference environment uses CyanogenMod `gb-release-7.2`, Java 6,
-Make 3.81, Python 2.7 and ARM GCC 4.4.3. The selected product is
-`cyanogen_timelm-eng`. Run the commands in [README.md](README.md)
-from the source root with a fresh output directory.
+## Build and installation
 
-The host checker compares the newc ramdisk against the built init binary,
-device helper and source rc files. It checks the ARM32 ELF headers, product
-properties, framework files and Android sparse image headers. It does not
-boot a phone or validate a hardware abstraction layer.
+- Built the complete default make target with 18 jobs in an isolated
+  Linux environment. The platform projects remained unmodified. Reference
+  revisions include build `4b62551`, system/core `67ffcea` and
+  frameworks/base `3e8e93a2`.
+- Verified ARM32 binaries and HALs, system geometry, the native ramdisk,
+  kernel, DTB and boot footer. The VM reached Trebuchet with the navigation
+  bar present. The physical device runs the ARM64 4.19.325 kernel.
+- Installed through Recovery after a check-only pass. The revision with
+  the input clock fix reused the previous boot image. The installer read
+  back the expected partition digests. Recovery, DTBO and vbmeta hashes
+  remained unchanged. Existing CM7 userdata was isolated from CM9.
 
-### Filesystem checks
-
-Gingerbread's default make_ext4fs leaves zero padding in partial inode
-bitmaps. Current e2fsck reports this as a filesystem error. The timelm
-image recipe uses stock make_ext4fs with a full 32,768-inode bitmap per
-128 MiB block group, including the partial ninth group of system_a.
-The default build keeps the Android sparse format. Check both images on a host with simg2img and e2fsprogs.
-
-```sh
-dir=out/target/product/timelm
-work=$(mktemp -d)
-for name in system userdata; do
-    simg2img "$dir/$name.img" "$work/$name.raw" || exit 1
-    e2fsck -fn "$work/$name.raw" || exit 1
-done
-```
-
-### Virtual boot scope
-
-A QEMU virt test uses an ARM64 kernel with Binder 7, ashmem and 32-bit
-compatibility. A separate test-only init fragment mounts the raw system
-image read-only on /system and provides RAM logs. The product's own init,
-servicemanager and Zygote are the processes under test. Neither a device
-kernel nor private phone data is included in this repository.
-
-This target stops at Zygote. The engineering image starts system_server,
-storage, display and input in a separate boot harness.
-
-### Reference results
-
-| Check | Observed result |
+| Target | SHA-256 |
 | --- | --- |
-| Product | `cyanogen_timelm-eng`, `kona`, Android 2.3.7, SDK 10, ARMv7-A NEON |
-| Output | `system.img`, `userdata.img`, `ramdisk.img` |
-| Ext4 | Both expanded filesystems passed all five read-only e2fsck passes |
-| Virtual boot | CM7 init ran as PID 1. Servicemanager and Zygote stayed up. Zygote preloaded 1,829 classes and accepted command socket connections |
+| boot_a | `01168842d74255020e30e14e70d8f1b11eaa1c72dc24b1b052f2c98191036e85` |
+| system_a | `d56cce4def771b26cfe7aa4b50e1cbd06b227a033582e4f0caa2475af952f4ce` |
 
-The test guest still logs two legacy setreuid errno warnings during
-preloading. The RAM profile omits /acct. Resource preloading is disabled
-in the CM7 framework. This test does not validate app UID changes, GPU,
-or a boot on the V60.
+## Hardware observations
 
-## Engineering boots on timelm rev 1.02
-
-The tests below use a separate arm64 4.19 kernel with 32-bit Binder,
-a premerged board DTB and the installed device firmware. Earlier tests
-returned to recovery automatically after 120 seconds. Current E9 builds
-leave CM7 running. A physical boot may resume the launcher behind
-Keyguard. Only the VM generates test touches.
-
-| Subsystem | Tested | Outstanding |
+| Area | Test | Result |
 | --- | --- | --- |
-| Display and input | CM7 boot animation, software SurfaceFlinger, aligned touch and navigation keys. Repeated power cycles restored brightness, canDraw and live KMS scanout. Physical power-key wake confirmed | Other physical switches |
-| Power | BatteryService reports USB, temperature and charge. Brightness changes and restores. VibratorService enables and disables the DW7800 amplifier | Physical feedback, calibration and sustained load |
-| Data | Package replacement and retention, isolated data and cache mounts, private FAT32 public volume. An API 10 app retained a WAV across boots, verified its MediaStore row and read it back after a vold remount | Physical microSD, full partition installation and encrypted storage |
-| Wireless | Real association, DHCP, DNS and TCP connect on a user-selected WLAN. Disconnect, reconnect, and automatic startup association passed. WoWLAN avoids cfg80211 disconnect on suspend | Long idle sessions and roaming |
-| Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
-| Bluetooth | Adapter enable, inquiry, cancel and shutdown with zero HCI timeouts or kernel warnings. The native launcher holds the GENI clock until CM7 hciattach closes the UART. The A2DP service responds | Bluetooth-on suspend, paired transfer and A2DP playback. H4 currently uses 115200 baud |
-| Audio | 48 kHz full-duplex acoustic loopback. AudioRecord detected both tones. A single output open recovered four underruns. Separate 48 and 44.1 kHz silence streams completed without further underruns | Concurrent capture quality, ASM calibration, wired headphones, Quad DAC and gain verification |
-| Sensors | All six API 10 callbacks. Removed above-range gyro startup samples and checked stationary gravity and angular rate. The sensor daemon waits for the SDSP FastRPC endpoint | Multi-pose calibration, magnetometer accuracy and proximity transitions |
-| Suspend | USB unplugged and Bluetooth off. With non-wakeup continuous sensor delivery, one RTC test measured 10558 ms asleep. The kernel identified pm8xxx_rtc_alarm. Callback arrived 1725 ms late | Wake latency, repeated long sleeps and temperature under load |
-| Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
-| Video | ARM32 Bionic drove Venus directly. The luma fixture passed all 98,304 samples. 120 H.264 frames each at 720p and 1080p matched all 480 software Y and UV plane checksums | Stagefright integration, presentation, seeking, B pictures and additional codecs |
+| Display and input | Inject evdev power events and a touch swipe on the stock lock screen | Three consecutive off, wake and unlock cycles returned to Trebuchet. No further input timeout was logged during the test. |
+| Navigation | Launch Settings and tap the native Home target using evdev coordinates | Trebuchet regained focus. |
+| Data | Install and update a test APK, reboot with a data marker | Package and marker survived the system update. |
+| Emulated storage | Copy 4 MiB of random bytes to /sdcard and verify after reboot | SHA-256 matched, with FUSE serving /data/media. MediaScanner indexed a 1,000 ms WAV file. |
+| Audio | Stream silence through AudioTrack for two seconds per rate | 96,000 frames at 48 kHz and 88,200 at 44.1 kHz. |
+| Speaker and microphone | Play sequential left and right tones and measure in memory | 16 and 17 matching windows. The second signal followed the first by 380 ms. No recording saved. |
+| Sensors | Register six SensorManager listeners | Accelerometer, gyroscope, magnetic field, gravity, ambient light and proximity delivered events. Calibration accuracy remains unverified. |
+| Wi-Fi | Start the framework radio and scan with wlan0 | Ten scan results on the last test. Association and end-to-end connectivity require a selected network. |
+| Bluetooth | Inspect controller and Android services | hci0, bluetooth and bluetooth_a2dp were present. No external accessory was paired. |
+| USB | Connect ADB through the authenticated USB NCM transport | Shell, transfer and package operations worked. |
 
-Build the product with a fresh output directory when board options change.
-The checker detects stale vibration, generic audio, Bluetooth JNI and netd PAN objects.
-See [hardware probes](tests/README.md) for the sample and coverage.
+## Graphics scope
 
-### Power source classification
+The full-screen Vista probe used three 720 × 1544 buffers with the
+separately staged Zink and Turnip backend on Adreno 650. The remaining
+96 logical pixels belong to SystemUI navigation.
 
-The SMB5 driver uses pc_port/online for a computer port and usb/online
-for its other wired supply. CM7 discovers only the USB and Mains classes.
-The device helper binds a read-only Mains label over the USB_PD type.
-Both online files and usb/real_type retain their original kernel values.
-There are no charge current or voltage writes.
+| Vista path | Direct frames | GPU bridge readbacks |
+| --- | ---: | ---: |
+| GLES 1.1 | 336 | 0 |
+| GLES 2.0 | 272 | 0 |
 
-A physical boot with pc_port online showed USB power in BatteryService.
-The second branch was tested with a Linux replay using the native CM7
-discovery and boolean reader, a file link in place of the mount and a
-JNI field recorder. Run `python3 tests/power-supply.py /path/to/cm7`.
-Before mapping, usb online alone appeared disconnected. After mapping,
-CM7 classified it as AC. Confirm on a physical PD supply as a separate test.
+These are counts from short runs at different durations. The demo paces
+its own frames. Zero readbacks applies to the app bridge, with software
+composition still active. The trial was stopped and the stock software
+EGL directory was verified after testing.
+
+Cellular telephony, the camera, system-wide GPU rendering and hardware
+video decoding remain outside this build's validated capabilities. Deep
+sleep, charging behavior, removable storage and headset paths need
+separate hardware tests. See [probe instructions](tests/README.md).

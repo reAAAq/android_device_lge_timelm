@@ -57,7 +57,7 @@ landscape and `--ei still 1` to retain a single frame. A tap rotates the
 scene. Use `--ei fast 1` to remove Vista’s 33 ms delay. Press Home and
 reopen the activity, then try screen off and
 unlock. Each pause should release EGL and the render worker. The idle
-listener stays available. In this CM7 build the am shell process may
+listener stays available. The am shell process may
 linger after delivery. Verify foreground state with `dumpsys window`.
 The app rejects a renderer string without Turnip and 650.
 
@@ -66,7 +66,7 @@ The app rejects a renderer string without Turnip and 650.
 Read one frame only with the test activity visible. The scanout reader
 uses GETRESOURCES, GETCRTC, GETFB and MAP_DUMB with a read-only mapping.
 The result is the 1080 × 2460 panel in BGRX byte order, tightly packed
-after removal of pitch padding, including the separate navigation strip.
+after removal of pitch padding, including the SystemUI navigation bar.
 
 ```sh
 adb shell 'cd /data/local/tmp/timelm-e105 && dumpsys window | grep mCurrentFocus | grep -q org.cyanogenmod.timelm.gpu && ./ld-linux-aarch64.so.1 --library-path . ./scanout >preview.raw'
