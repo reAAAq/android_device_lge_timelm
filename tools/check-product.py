@@ -42,6 +42,17 @@ def main():
             b"/sys/class/timed_output/vibrator/enable\0" not in legacy,
             "stale vibrator hook, rebuild libhardware_legacy/vibrator/vibrator.o")
     print("PASS libhardware_legacy uses the DW7800 device")
+    # An incremental CM7 build may not invalidate these objects when
+    # BOARD_HAVE_BLUETOOTH changes. The stub PAN path kills system_server.
+    netd = (product / "system/bin/netd").read_bytes()
+    require(b"/system/bin/pand\0" in netd and b"bt_is_enabled\0" in netd
+            and b"Cannot start PAN services - No Bluetooth support" not in netd,
+            "stale Bluetooth support, rebuild netd_intermediates/PanController.o")
+    runtime = (product / "system/lib/libandroid_runtime.so").read_bytes()
+    require(b"bt_enable\0" in runtime and b"libbluedroid.so\0" in runtime,
+            "rebuild libandroid_runtime after enabling Bluetooth")
+    for daemon in ("hciattach", "bluetoothd", "dbus-daemon", "pand"):
+        require((product / "system/bin" / daemon).is_file(), daemon)
     lines = (product / "system/build.prop").read_text().splitlines()
     for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
                  "ro.build.version.release=2.3.7", "ro.build.version.sdk=10",
