@@ -1,0 +1,19 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Prepare the read-only overlay outside both source checkouts.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$WORK"
+cd "$WORK"
+exec 9>compile.lock
+flock -n 9
+test -x "$ROOTFS/usr/lib/jvm/java-6-openjdk-amd64/bin/java"
+base="$CM9/frameworks/base"
+test "$(git -C "$base" rev-parse HEAD)" = 3e8e93a28cf4ab2d13c22c2a6637c8b92f8cf538
+git -C "$base" diff --quiet HEAD --
+"$here/sync"
+export PYTHONDONTWRITEBYTECODE=1
+python3 "$here/merge.py"
+python3 "$here/extensions.py"
+python3 "$here/platform.py"
+python3 "$here/assets.py"
