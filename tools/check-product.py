@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Check the unpacked CM7 product, ramdisk and sparse ext4 headers."""
+"""Verify the native product before a timelm split boot."""
 import argparse
 import gzip
 import struct
@@ -34,75 +34,40 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="out/target/product/timelm")
     product = parser.parse_args().output
-    source = Path(__file__).resolve().parents[1]
-    # CM7 Make can reuse the generic vibrator.o after enabling the board
-    # hook. Both sendit implementations then link, with the local one winning.
-    legacy = (product / "system/lib/libhardware_legacy.so").read_bytes()
-    require(b"/dev/tspdrv\0" in legacy and
-            b"/sys/class/timed_output/vibrator/enable\0" not in legacy,
-            "stale vibrator hook, rebuild libhardware_legacy/vibrator/vibrator.o")
-    print("PASS libhardware_legacy uses the DW7800 device")
-    flinger = (product / "system/lib/libaudioflinger.so").read_bytes()
-    hardware = (product / "system/lib/libaudio.so").read_bytes()
-    policy = (product / "system/lib/libaudiopolicy.so").read_bytes()
-    require(b"libaudio.so\0" in flinger and b"libaudiopolicy.so\0" in flinger
-            and b"createAudioPolicyManager\0" in flinger,
-            "rebuild libaudioflinger after disabling generic audio")
-    require(b"ro.kernel.qemu\0" in hardware and b"createAudioHardware\0" in hardware
-            and b"PRI_MI2S_RX Audio Mixer MultiMedia1\0" in hardware
-            and b"/dev/snd/afe/msm_audio_cal\0" in hardware
-            and b"createAudioPolicyManager\0" in policy,
-            "rebuild libaudiointerface, libaudio and libaudiopolicy")
-    print("PASS AudioFlinger uses the timelm output and CM7 policy factories")
-    # An incremental CM7 build may not invalidate these objects when
-    # BOARD_HAVE_BLUETOOTH changes. The stub PAN path kills system_server.
-    netd = (product / "system/bin/netd").read_bytes()
-    require(b"/system/bin/pand\0" in netd and b"bt_is_enabled\0" in netd
-            and b"Cannot start PAN services - No Bluetooth support" not in netd,
-            "stale Bluetooth support, rebuild netd_intermediates/PanController.o")
-    runtime = (product / "system/lib/libandroid_runtime.so").read_bytes()
-    require(b"bt_enable\0" in runtime and b"libbluedroid.so\0" in runtime,
-            "rebuild libandroid_runtime after enabling Bluetooth")
-    for daemon in ("hciattach", "bluetoothd", "dbus-daemon", "pand"):
-        require((product / "system/bin" / daemon).is_file(), daemon)
-    lines = (product / "system/build.prop").read_text().splitlines()
-    for item in ("ro.product.device=timelm", "ro.product.name=cyanogen_timelm",
-                 "ro.build.version.release=2.3.7", "ro.build.version.sdk=10",
-                 "ro.product.cpu.abi=armeabi-v7a", "ro.product.cpu.abi2=armeabi",
-                 "ro.board.platform=kona", "system_init.startsurfaceflinger=0"):
-        require(item in lines, item)
-    require(any(s.startswith("ro.modversion=CyanogenMod-7-") and s.endswith("-timelm")
-                for s in lines), "CM version")
-    print("PASS cyanogen_timelm Android 2.3.7 SDK 10")
-    for name in ("root/init", "root/sbin/timelm_nodes", "system/bin/servicemanager",
-                 "system/bin/app_process", "system/bin/dalvikvm", "system/lib/libbinder.so",
-                 "system/lib/libaudio.so", "system/lib/libaudiopolicy.so",
-                 "system/lib/libaudioflinger.so", "system/lib/libdvm.so", "system/lib/libandroid_servers.so"):
-        with (product / name).open("rb") as f:
-            header = f.read(20)
-        require(header[:6] == b"\x7fELF\x01\x01" and header[18:20] == b"\x28\0", name)
-    for name in ("framework/framework.jar", "framework/services.jar", "framework/pm.jar",
-                 "framework/timelm-pm.jar", "app/CMParts.apk"):
-        require((product / "system" / name).stat().st_size > 0, name)
-    print("PASS ARM32 and CM7 framework files")
-    entries = read_ramdisk(product / "ramdisk.img")
-    for name in ("init", "sbin/timelm_nodes", "init.rc", "init.timelm.rc", "ueventd.timelm.rc"):
-        mode, payload = entries[name]
-        require(payload == (product / "root" / name).read_bytes(), name)
-        if name.endswith(".rc"):
-            require(payload == (source / "root" / name).read_bytes(), name)
-        else:
-            require(mode & 0o111, "executable " + name)
-    require(b"/sys/class/power_supply/usb/type\0" in entries["sbin/timelm_nodes"][1],
-            "rebuild timelm_nodes for SMB5 power supply mapping")
-    print("PASS CM7 ramdisk and timelm init files")
-    for name in ("system.img", "userdata.img"):
-        with (product / name).open("rb") as f:
-            magic, major, _, _, _, block, count = struct.unpack("<I4H2I", f.read(20))
-        require(magic == 0xed26ff3a and major == 1 and count > 0, name)
-        print("PASS sparse", name, "expanded bytes", block * count)
-    for name in ("boot.img", "recovery.img"):
-        require(not (product / name).exists(), "unexpected " + name)
+    system = product/"system"
+    props = (system/"build.prop").read_text().splitlines()
+    for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
+               "ro.build.version.release=4.0.4", "ro.build.version.sdk=15",
+               "ro.sf.lcd_density=320", "ro.radio.noril=true"):
+        require(kv in props, kv)
+    require(any(line.startswith("ro.cm.version=9.") for line in props), "CM version")
+    for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
+                 "app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
+                 "etc/vold.fstab", "etc/timelm-audio.load", "bin/timelm-adb-session"):
+        require((system/path).stat().st_size > 0, path)
+    for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
+                 "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
+                 "lib/hw/gralloc.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
+                 "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
+        elf = (system/path).read_bytes()
+        require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
+        if "/hw/" in path:
+            require(b"HMI\0" in elf, "missing HAL descriptor "+path)
+    legacy = (system/"lib/libhardware_legacy.so").read_bytes()
+    for token in (b"/dev/tspdrv\0", b"vibrator_exists\0", b"/lib/timelm/wlan.ko\0"):
+        require(token in legacy, str(token))
+    require(not (system/"bin/timelm-touch").exists(), "stale touch bridge")
+    ramdisk = read_ramdisk(product/"ramdisk.img")
+    for path in ("init", "init.rc", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
+                 "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
+        require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
+    require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
+    img = product/"system.img"
+    require(img.stat().st_size == 1192992768, "raw system_a size")
+    with img.open("rb") as f:
+        f.seek(1080)
+        require(f.read(2) == b"\x53\xef", "ext4 magic")
+    print("PASS cm_timelm API 15, ARM32 HALs, native init, raw system_a")
 
 
 if __name__ == "__main__":
