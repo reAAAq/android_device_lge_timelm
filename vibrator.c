@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// CM7 libhardware_legacy vibrator hook for the 8 kHz DW7800 streaming driver.
+// Android libhardware_legacy vibrator hook for the 8 kHz DW7800 streaming driver.
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -78,4 +78,9 @@ int sendit(int ms)
     }
     pthread_mutex_unlock(&lock);
     return ret;
+}
+
+int vibrator_exists(void)
+{
+    return access("/dev/tspdrv", W_OK) == 0;
 }
