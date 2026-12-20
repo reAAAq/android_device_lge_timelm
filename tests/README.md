@@ -38,3 +38,34 @@ Venus queues. The decode test submits the IDR several times and checks
 the first NV12 frame using the returned stride. All 98,304 luma samples
 must be within three levels of 16 on the left and 235 on the right. It
 does not test chroma, seeking, sustained playback or Stagefright.
+
+## Continuous AVC decode
+
+On the host, use FFmpeg with libx264 and a software H.264 decoder.
+
+```sh
+python3 tests/venus-clip.py clip.bin
+python3 tests/venus-clip.py --full-hd hd.bin
+```
+
+Cross-compile vidc-stream.c with the same static ARM32 Bionic toolchain,
+adding the CM7 zlib headers and libz.a. Transfer the clips and binary into
+a temporary directory on the phone. Run each probe separately.
+
+```sh
+timeout 24 ./cm7-vidc-stream clip.bin
+timeout 24 ./cm7-vidc-stream hd.bin
+```
+
+The input begins with a V60Y header and three little-endian 32-bit words
+for width, height and frame count. Each access unit has three 32-bit
+words describing the encoded length and the software decoder's CRC32
+values for the visible Y and interleaved UV planes. The H.264 payload
+follows immediately. The decoder recycles both queues. A repeated IDR
+starts the drain after 120 frames. No B pictures are present.
+
+Use the macroblock-aligned coded dimensions in VIDIOC_S_FMT. On this
+kernel, passing 1080 for a 1088-line picture stalled the first buffer.
+Take stride and scanline counts from the negotiated format. Check only
+visible rows and columns. The probe compares 240 plane checksums per
+clip and excludes display, scaling, presentation timing and audio.

@@ -73,7 +73,7 @@ Only the VM generates test touches.
 | Sensors | Real SensorManager events for acceleration, angular velocity, magnetic field, gravity, ambient light and proximity | Accuracy, axis orientation and power characterization |
 | Suspend | Screen and backlight turn off and recover under PowerManager. RTC alarm expires | USB controller rejects deep suspend on the tethered test bench |
 | Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
-| Video | ARM32 Bionic submits a synthetic H.264 access unit to Venus. All 98,304 NV12 luma samples passed | Stagefright integration, playback and additional codecs |
+| Video | ARM32 Bionic drove Venus directly. The luma fixture passed all 98,304 samples. 120 H.264 frames each at 720p and 1080p matched all 480 software Y and UV plane checksums | Stagefright integration, presentation, seeking, B pictures and additional codecs |
 
 Build the product with a fresh output directory when board options change.
 The checker detects stale vibration, Bluetooth JNI and netd PAN objects.
