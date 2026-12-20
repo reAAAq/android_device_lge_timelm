@@ -35,11 +35,15 @@ with ZipFile(sys.argv[2]) as targets:
     for app in APPS:
         rel = f'app/{app}.apk'
         with ZipFile(check.source / rel) as before, ZipFile(system / rel) as after:
-            for name in ('classes.dex', 'AndroidManifest.xml', 'resources.arsc'):
+            def payload(archive):
+                return {n for n in archive.namelist()
+                        if not n.endswith('/') and not n.startswith('META-INF/')}
+            require(payload(before) == payload(after), rel + ' payload inventory')
+            for name in payload(before):
                 require(before.read(name) == after.read(name), rel + ' ' + name)
             require(any(re.match(r'META-INF/.*\.(RSA|DSA|EC)$', p) for p in after.namelist()),
                     'missing APK certificate ' + app)
-    print('PASS 56 donor manifests, DEX files, resource tables and certificate presence')
+    print('PASS 56 APK payloads and certificate presence')
     paths = required + [str(p.relative_to(system)) for p in (system / 'app').glob('*.apk')]
     paths += ['build.prop', 'lib/hw/gralloc.timelm.so', 'lib/hw/hwcomposer.timelm.so',
               'etc/permissions/miui-framework.xml', 'etc/weather_city.db',
