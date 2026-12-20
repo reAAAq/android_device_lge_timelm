@@ -29,11 +29,11 @@ public final class TimelmPower {
         int target = (previous >= 90) ? 70 : 110;
         int during;
         try {
-            power.setBacklightBrightness(target);
+            power.setTemporaryScreenBrightnessSettingOverride(target);
             Thread.sleep(350);
             during = readPanel();
         } finally {
-            power.setBacklightBrightness(previous);
+            power.setTemporaryScreenBrightnessSettingOverride(-1);
         }
         Thread.sleep(350);
         int after = readPanel();

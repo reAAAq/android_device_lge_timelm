@@ -6,12 +6,12 @@ import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
 
-/** Verify live API-10 callbacks without writing individual measurements. */
+/** Verify live API-17 callbacks without writing individual measurements. */
 public final class TimelmSensors implements SensorEventListener {
     private static final int[] TYPES = {1, 4, 2, 9, 5, 8};
     private final int[] counts = new int[32];
     private final long[] previous = new long[32];
-    private final SensorManager manager = new SensorManager(Looper.myLooper());
+    private final SensorManager manager = new android.hardware.SystemSensorManager(Looper.myLooper());
     private boolean failed;
     private int gyroOutliers, firstOutlier;
     private float gyroPeak;

@@ -1,13 +1,13 @@
 # Hardware probes on Android 4.0.4
 
-Run `device/lge/timelm/tests/build-api15 out` from the platform source root
-in the Java 6 build environment. Transfer `out/board9.jar` to the connected
+Run `device/lge/timelm/tests/build-api17 out` from the platform source root
+in the Java 6 build environment. Transfer `out/timelm-api17.jar` to the connected
 engineering image. These probes use the private API 15 framework.
 
 ```sh
-adb push out/board9.jar /data/local/tmp/board9.jar
-adb shell 'CLASSPATH=/data/local/tmp/board9.jar app_process /system/bin TimelmSensors'
-adb shell 'CLASSPATH=/data/local/tmp/board9.jar app_process /system/bin TimelmAudio'
+adb push out/timelm-api17.jar /data/local/tmp/timelm-api17.jar
+adb shell 'CLASSPATH=/data/local/tmp/timelm-api17.jar app_process /system/bin TimelmSensors'
+adb shell 'CLASSPATH=/data/local/tmp/timelm-api17.jar app_process /system/bin TimelmAudio'
 ```
 
 `TimelmAudio` streams silence at two sample rates. `TimelmLoopback acoustic`

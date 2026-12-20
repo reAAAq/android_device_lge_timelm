@@ -1,9 +1,9 @@
 #!/bin/bash
-# Run at the CM7 root inside the legacy build container.
+# Run at the CM10.1 root inside the legacy build container.
 set -eu
 path=device/lge/timelm/tests/app
 tools=out/host/linux-x86
-sdk=prebuilt/sdk/10/android.jar
+sdk=prebuilts/sdk/17/android.jar
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes"

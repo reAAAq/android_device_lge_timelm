@@ -8,16 +8,16 @@ public final class TimelmScreen {
     public static void main(String[] args) throws Exception {
         IPowerManager pm = IPowerManager.Stub.asInterface(ServiceManager.getService("power"));
         if (args.length == 1 && "standby".equals(args[0])) {
-            pm.userActivityWithForce(SystemClock.uptimeMillis(), false, true);
+            pm.wakeUp(SystemClock.uptimeMillis());
             SystemClock.sleep(500);
             long wall = SystemClock.elapsedRealtime();
             long awake = SystemClock.uptimeMillis();
             try {
-                pm.goToSleep(awake);
+                pm.goToSleep(awake, 0);
                 while (SystemClock.elapsedRealtime() - wall < 14000) SystemClock.sleep(300);
                 System.out.println("Screen off=" + !pm.isScreenOn());
             } finally {
-                pm.userActivityWithForce(SystemClock.uptimeMillis(), false, true);
+                pm.wakeUp(SystemClock.uptimeMillis());
             }
             long slept = SystemClock.elapsedRealtime() - wall - (SystemClock.uptimeMillis() - awake);
             SystemClock.sleep(1500);
@@ -27,12 +27,12 @@ public final class TimelmScreen {
         if (!pm.isScreenOn()) throw new IllegalStateException("Already off");
         boolean off;
         try {
-            pm.goToSleep(SystemClock.uptimeMillis());
+            pm.goToSleep(SystemClock.uptimeMillis(), 0);
             SystemClock.sleep(1600);
             off = !pm.isScreenOn();
             System.out.println("Screen off=" + off);
         } finally {
-            pm.userActivityWithForce(SystemClock.uptimeMillis(), false, true);
+            pm.wakeUp(SystemClock.uptimeMillis());
         }
         SystemClock.sleep(1200);
         boolean awake = pm.isScreenOn();

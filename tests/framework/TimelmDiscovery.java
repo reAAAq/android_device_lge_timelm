@@ -1,47 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
+import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothProfile;
-import android.bluetooth.IBluetooth;
-import android.bluetooth.IBluetoothA2dp;
-import android.os.ServiceManager;
 import android.os.SystemClock;
 
-/** Short inquiry only. Don't pair, log identities, or interrupt a connected sink. */
+/** No pairing, identity logging or interruption of an existing discovery. */
 public final class TimelmDiscovery {
-    private static boolean await(IBluetooth bt, boolean target) throws Exception {
-        long end = SystemClock.elapsedRealtime() + 5500;
+    private static void await(BluetoothAdapter bt, boolean target) {
+        long end = SystemClock.elapsedRealtime() + 6500;
         do {
-            if (bt.isDiscovering() == target) return true;
+            if (bt.isEnabled() && bt.isDiscovering() == target) return;
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < end);
-        return false;
+        throw new IllegalStateException("Discovery timeout");
     }
-    static void run() throws Exception {
-        IBluetooth bt = IBluetooth.Stub.asInterface(ServiceManager.getService("bluetooth"));
-        IBluetoothA2dp audio = IBluetoothA2dp.Stub.asInterface(
-                ServiceManager.getService("bluetooth_a2dp"));
-        if (bt == null || !bt.isEnabled() || bt.isDiscovering() || audio == null)
-            throw new IllegalStateException("Expected enabled idle adapter and A2DP service");
-        int[] busy = { BluetoothProfile.STATE_CONNECTING, BluetoothProfile.STATE_CONNECTED,
-                       BluetoothProfile.STATE_DISCONNECTING };
-        int count = audio.getDevicesMatchingConnectionStates(busy).size();
-        System.out.println("A2DP active sinks=" + count);
-        if (count != 0 || !bt.startDiscovery())
-            throw new IllegalStateException("Inquiry unavailable");
-        boolean started;
+    static void run(BluetoothAdapter bt) {
+        if (bt == null || !bt.isEnabled() || bt.isDiscovering() ||
+            bt.getProfileConnectionState(BluetoothProfile.A2DP) != BluetoothProfile.STATE_DISCONNECTED)
+            throw new IllegalStateException("Adapter unavailable or busy");
+        if (!bt.startDiscovery()) throw new IllegalStateException("Inquiry rejected");
         try {
-            started = await(bt, true);
-            if (started) SystemClock.sleep(2000);
+            await(bt, true);
+            SystemClock.sleep(2500);
         } finally {
             bt.cancelDiscovery();
+            await(bt, false);
         }
-        boolean stopped = await(bt, false);
-        System.out.println("Discovery started=" + started + " stopped=" + stopped);
-        if (!started || !stopped || !bt.isEnabled())
-            throw new IllegalStateException("Inquiry state mismatch");
+        System.out.println("PASS inquiry start and cancel");
     }
-
-    public static void main(String[] args) throws Exception {
-        run();
+    public static void main(String[] args) {
+        run(BluetoothAdapter.getDefaultAdapter());
         System.exit(0);
     }
 }
