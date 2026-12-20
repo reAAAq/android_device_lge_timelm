@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <errno.h>
+#include <stdio.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <GLES2/gl2.h>
+#define __user
+#include "msm_kgsl.h"
+#include "native.h"
+#include "../bridge/wire.h"
+
+#define ASHMEM_GET_SIZE _IO(0x77, 4)
+
+/* Mesa calls both hooks synchronously during creation in the render worker.
+ * Never reinterpret a general dma-buf as an ashmem allocation. */
+static _Thread_local struct native_frame *pending;
+
+int timelm_native_target(int width, int height, int *pitch)
+{
+    if (!pending || width!=pending->w || height!=pending->h) return -1;
+    *pitch=pending->pitch;
+    return pending->fd;
+}
+
+int timelm_kgsl_import(int gpu, int fd, uint64_t size, uint32_t *id)
+{
+    struct native_frame *f=pending;
+    if (!f) return 0;
+    int bytes=ioctl(fd,ASHMEM_GET_SIZE);
+    if (f->id || bytes<=0 || (size_t)bytes!=f->bytes || size>f->bytes) {
+        fprintf(stderr,"native allocation=%llu ashmem=%d expected=%zu\n",
+                (unsigned long long)size,bytes,f->bytes);
+        errno=EINVAL;
+        return -1;
+    }
+    struct kgsl_gpuobj_import_useraddr addr={.virtaddr=(uintptr_t)f->map};
+    /* On the timelm 4.19 UAPI priv_len is the page-aligned span for ADDR. */
+    struct kgsl_gpuobj_import req={
+        .priv=(uintptr_t)&addr, .priv_len=f->bytes, .type=KGSL_USER_MEM_TYPE_ADDR,
+        .flags=(uint64_t)KGSL_CACHEMODE_WRITEBACK << KGSL_CACHEMODE_SHIFT,
+    };
+    if (ioctl(gpu,IOCTL_KGSL_GPUOBJ_IMPORT,&req)) {
+        perror("KGSL ashmem import");
+        return -1;
+    }
+    f->gpu=gpu;
+    *id=f->id=req.id; /* Turnip owns and frees this handle. */
+    return 1;
+}
+
+void free_frame(struct native_frame *f, EGLDisplay display)
+{
+    if (f->surface) eglDestroySurface(display,f->surface);
+    if (f->map) munmap(f->map,f->bytes);
+    memset(f,0,sizeof(*f));
+}
+
+int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
+                 int fd, int w, int h, int stride)
+{
+    if (f->surface || fd<0 || w<1 || h<1 || stride<w || stride>4096 ||
+        (stride%16) || (h%4) || (uint64_t)stride*h*4>REGION) return 0;
+    int bytes=ioctl(fd,ASHMEM_GET_SIZE);
+    if (bytes!=((stride*h*4+4095)&~4095)) return 0;
+    void *ptr=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
+    if (ptr==MAP_FAILED) return 0;
+    *f=(struct native_frame){.fd=fd,.w=w,.h=h,.pitch=stride*4,.bytes=bytes,.map=ptr};
+    const EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
+    pending=f;
+    f->surface=eglCreatePbufferSurface(display,config,attrs);
+    pending=NULL;
+    f->fd=-1;
+    if (!f->surface || !f->id) {
+        fprintf(stderr,"no native image id=%u egl=%04x\n",f->id,eglGetError());
+        free_frame(f,display);
+        return 0;
+    }
+    printf("imported %dx%d pitch=%d bytes=%d KGSL id=%u\n",w,h,stride*4,bytes,f->id);
+    return 1;
+}
+
+int finish_frame(struct native_frame *f)
+{
+    if (!f->id || eglGetCurrentSurface(EGL_DRAW)!=f->surface) return 0;
+    glFinish();
+    struct kgsl_gpumem_sync_cache sync={.id=f->id,.op=KGSL_GPUMEM_CACHE_FROM_GPU};
+    if (ioctl(f->gpu,IOCTL_KGSL_GPUMEM_SYNC_CACHE,&sync)) {
+        perror("KGSL invalidate");
+        return 0;
+    }
+    return 1;
+}

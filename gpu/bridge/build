@@ -8,9 +8,15 @@ bin="$out/bridge"
 mkdir -p "$bin"
 python3 "$base/generate.py" "$CM7/frameworks/base/opengl/include" "$bin"
 cd "$base"
-aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
-    -I "$bin" -I "$mesa/include" daemon.c egl-worker.c gl-worker.c \
-    -L "$mesa/lib" -Wl,-rpath-link,"$mesa/lib" -lEGL -lGLESv1_CM -lGLESv2 -o "$bin/timelm-gpud"
+worker() {
+    aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
+        -I "$bin" -I "$mesa/include" -I "$out/mesa-25.0.7/src/freedreno/vulkan" \
+        ../window/native.c "$@" -Wl,--export-dynamic-symbol=timelm_native_target \
+        -Wl,--export-dynamic-symbol=timelm_kgsl_import -L "$mesa/lib" \
+        -Wl,-rpath-link,"$mesa/lib" -lEGL -lGLESv1_CM -lGLESv2
+}
+worker daemon.c egl-worker.c gl-worker.c -o "$bin/timelm-gpud"
+worker ../window/check-native.c -o "$bin/check-native"
 bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
     --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
