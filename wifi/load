@@ -33,6 +33,14 @@ node wlan/wlan wlan
 echo ON >/dev/wlan
 [ -e /sys/class/net/wlan0 ]
 ip link set dev wlan0 up
+# Without WoWLAN, cfg80211_leave_all() tears down the association in
+# dpm_suspend. QCACLD then wakes the system for its own disconnect.
+# Derive the phy index each time the driver is reloaded.
+phy=$(readlink -f /sys/class/net/wlan0/phy80211 || :)
+if [ -n "$phy" ]; then
+    /lib/timelm/iw phy "${phy##*/}" wowlan enable disconnect ||
+        echo "WoWLAN unavailable; suspend may drop the link"
+fi
 status ok
 trap - EXIT
 echo "wlan0 ready"
