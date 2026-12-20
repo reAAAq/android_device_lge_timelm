@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <grp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -69,10 +70,27 @@ static int session(int fd)
 static volatile sig_atomic_t stop;
 static void stopping(int signo) { (void)signo; stop = 1; }
 
-int main(void)
+/* The APK test uses a root-owned executable and a dedicated same-UID
+ * socket directory. Drop root before accepting any commands or opening Mesa. */
+static int app_identity(const char *arg)
+{
+    char *end;
+    long uid = strtol(arg, &end, 10);
+    gid_t graphics = 1003;
+    if (*end || uid < 10000 || uid > 19999 || geteuid() != 0) return -1;
+    if (setgroups(1,&graphics) || setgid(uid) || setuid(uid) ||
+        prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0) || chdir("ipc")) return -1;
+    return 0;
+}
+
+int main(int argc, char **argv)
 {
     setbuf(stdout, NULL);
     umask(0077);
+    if (argc>2 || (argc==2 && app_identity(argv[1]))) {
+        fprintf(stderr, "unable to enter test app identity\n");
+        return 1;
+    }
     struct stat dir;
     if (stat(".", &dir) || dir.st_uid != geteuid() || (dir.st_mode & 0077)) {
         fprintf(stderr, "run in a private directory\n");
