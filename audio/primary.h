@@ -22,6 +22,7 @@ struct timelm_output {
 };
 
 /* Exclusive, single-writer interface. All errors return negative errno. */
+int timelm_pcm_configure(int pcm, unsigned int channels);
 int timelm_open(struct timelm_output *out);
 ssize_t timelm_write(struct timelm_output *out, const void *data, size_t bytes);
 int timelm_close(struct timelm_output *out, int drain);

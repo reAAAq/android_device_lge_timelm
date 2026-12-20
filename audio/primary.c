@@ -63,7 +63,7 @@ static void exact(struct sndrv_pcm_hw_params *hw, int param, unsigned int value)
     i->integer = 1;
 }
 
-static int configure(int pcm)
+int timelm_pcm_configure(int pcm, unsigned int channels)
 {
     struct sndrv_pcm_hw_params hw = {};
     struct sndrv_pcm_sw_params sw = {};
@@ -74,7 +74,7 @@ static int configure(int pcm)
     hw.masks[SNDRV_PCM_HW_PARAM_ACCESS].bits[0] = 1U << SNDRV_PCM_ACCESS_RW_INTERLEAVED;
     hw.masks[SNDRV_PCM_HW_PARAM_FORMAT].bits[0] = 1U << SNDRV_PCM_FORMAT_S16_LE;
     hw.masks[SNDRV_PCM_HW_PARAM_SUBFORMAT].bits[0] = 1U << SNDRV_PCM_SUBFORMAT_STD;
-    exact(&hw, SNDRV_PCM_HW_PARAM_CHANNELS, 2);
+    exact(&hw, SNDRV_PCM_HW_PARAM_CHANNELS, channels);
     exact(&hw, SNDRV_PCM_HW_PARAM_RATE, TIMELM_RATE);
     exact(&hw, SNDRV_PCM_HW_PARAM_PERIOD_SIZE, TIMELM_PERIOD);
     exact(&hw, SNDRV_PCM_HW_PARAM_PERIODS, TIMELM_PERIODS);
@@ -84,7 +84,7 @@ static int configure(int pcm)
     sw.period_step = 1;
     sw.avail_min = TIMELM_PERIOD;
     sw.xfer_align = 1;
-    sw.start_threshold = size;
+    sw.start_threshold = channels == 1 ? 1 : size;
     sw.stop_threshold = size;
     sw.boundary = size;
     while (sw.boundary <= (LONG_MAX - size) / 2)
@@ -139,7 +139,7 @@ int timelm_open(struct timelm_output *out)
         if (out->pcm < 0 || fcntl(out->pcm, F_SETFL, 0) < 0)
             rc = -errno;
         else
-            rc = configure(out->pcm);
+            rc = timelm_pcm_configure(out->pcm, 2);
     }
     if (rc < 0)
         timelm_close(out, 0);
