@@ -4,7 +4,9 @@
 #include "capture.h"
 #include <string.h>
 
-namespace android {
+namespace android_audio_legacy {
+using android::Mutex;
+using android::AudioRecord;
 class HandsetInput : public AudioStreamIn {
     Mutex guard;
     timelm_input *capture;
@@ -15,6 +17,8 @@ class HandsetInput : public AudioStreamIn {
         capture = NULL;
     }
 public:
+    status_t addAudioEffect(effect_handle_t) { return INVALID_OPERATION; }
+    status_t removeAudioEffect(effect_handle_t) { return INVALID_OPERATION; }
     HandsetInput(unsigned hz, bool silent)
         : capture(NULL), muted(silent), routed(true), rate(hz) {}
     ~HandsetInput() { standby(); }

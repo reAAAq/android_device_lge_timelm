@@ -63,29 +63,14 @@ endif
 
 ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
-LOCAL_MODULE := libaudiopolicy
+LOCAL_MODULE := audio.primary.timelm
+LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_MODULE_TAGS := optional
-LOCAL_PRELINK_MODULE := false
-LOCAL_SRC_FILES := audio/Policy.cpp
-LOCAL_SHARED_LIBRARIES := libcutils libutils libmedia
-LOCAL_STATIC_LIBRARIES := libaudiopolicybase
-ifeq ($(BOARD_HAVE_BLUETOOTH),true)
-LOCAL_CFLAGS += -DWITH_A2DP
-endif
-include $(BUILD_SHARED_LIBRARY)
-endif
-
-ifeq ($(TARGET_DEVICE),timelm)
-include $(CLEAR_VARS)
-LOCAL_MODULE := libaudio
-LOCAL_MODULE_TAGS := optional
-LOCAL_PRELINK_MODULE := false
 LOCAL_SRC_FILES := audio/Hardware.cpp audio/primary.c audio/afe.c audio/capture.c
-LOCAL_C_INCLUDES := external/alsa-lib/include
-LOCAL_SHARED_LIBRARIES := libcutils libutils libbinder libmedia libhardware_legacy libdl
-LOCAL_WHOLE_STATIC_LIBRARIES := libaudiointerface
+LOCAL_SHARED_LIBRARIES := libcutils libutils libbinder libmedia libhardware_legacy libdl liblog
+LOCAL_WHOLE_STATIC_LIBRARIES := libaudiohw_legacy
+LOCAL_STATIC_LIBRARIES := libmedia_helper
 ifeq ($(BOARD_HAVE_BLUETOOTH),true)
-LOCAL_SHARED_LIBRARIES += liba2dp
 LOCAL_CFLAGS += -DWITH_A2DP
 endif
 include $(BUILD_SHARED_LIBRARY)

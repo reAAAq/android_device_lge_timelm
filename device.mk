@@ -32,7 +32,7 @@ PRODUCT_PACKAGES += sensors.timelm
 
 PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
 
-PRODUCT_PACKAGES += libaudio libaudiopolicy
+PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default audio.a2dp.default
 
 PRODUCT_PACKAGES += timelm-pm
 

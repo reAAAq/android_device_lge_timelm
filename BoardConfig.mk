@@ -39,3 +39,4 @@ TARGET_CUSTOM_BLUEDROID := ../../../device/lge/timelm/bluetooth/bluedroid.c
 
 # Use libagl until the hardware EGL driver passes window lifecycle tests.
 USE_OPENGL_RENDERER := false
+BOARD_USES_AUDIO_LEGACY := true

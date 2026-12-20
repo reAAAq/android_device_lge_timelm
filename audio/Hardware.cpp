@@ -10,7 +10,9 @@
 #include "primary.h"
 #include "HandsetInput.h"
 
-namespace android {
+namespace android_audio_legacy {
+using android::Mutex;
+using android::AudioRecord;
 
 class PrimaryStream : public AudioStreamOut {
     Mutex lock;
