@@ -30,6 +30,27 @@ int window_geometry(ANativeWindow *w, int *width, int *height)
 }
 
 int has_window(unsigned id) { return id<SLOTS && targets[id].win!=NULL; }
+/* Layer::lockPageFlip latches a resize only when the buffer dimensions
+ * exactly equal the requested layer size. Latch once before padding pitch. */
+static int latch_size(ANativeWindow *w, int width, int height)
+{
+    android_native_buffer_t *b=NULL;
+    if (w->dequeueBuffer(w,&b) || !b) return 0;
+    void *pixels=NULL;
+    if (b->width!=width || b->height!=height || b->stride<width ||
+        b->format!=HAL_PIXEL_FORMAT_RGBA_8888 || w->lockBuffer(w,b) ||
+        mapper->lock(mapper,b->handle,usage,0,0,width,height,&pixels)) {
+        w->cancelBuffer(w,b);
+        return 0;
+    }
+    memset(pixels,0,(size_t)b->stride*height*4);
+    if (mapper->unlock(mapper,b->handle)) {
+        w->cancelBuffer(w,b);
+        return 0;
+    }
+    return !w->queueBuffer(w,b);
+}
+
 int attach_window(unsigned id, ANativeWindow *win, int w, int h)
 {
     if (!id || id>=SLOTS || targets[id].win || !win ||
@@ -42,19 +63,16 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h)
     struct target *t=&targets[id];
     *t=(struct target){.width=w,.height=h,.acquired=-1};
     t->direct=!access("/data/local/tmp/timelm-e105/direct",F_OK);
+    android_native_rect_t crop={0,0,w,h};
+    if (native_window_set_crop(win,&crop)) return 0;
     if (t->direct) {
         /* A6xx linear RGBA needs 64-byte pitch. CM7 gralloc allocates
          * tightly packed rows. Crop the extra columns in the consumer. */
         int stride=(w+15)&~15;
         if (h%4 || (uint64_t)stride*h*4>REGION) return 0;
         t->padded=stride!=w;
-        if (t->padded && native_window_set_buffers_geometry(win,stride,h,HAL_PIXEL_FORMAT_RGBA_8888))
-            return 0;
-        android_native_rect_t crop={0,0,w,h};
-        if (native_window_set_crop(win,&crop)) {
-            if (t->padded) native_window_set_buffers_geometry(win,0,0,0);
-            return 0;
-        }
+        if (t->padded && (!latch_size(win,w,h) ||
+            native_window_set_buffers_geometry(win,stride,h,HAL_PIXEL_FORMAT_RGBA_8888))) return 0;
     }
     win->common.incRef(&win->common);
     t->win=win;
