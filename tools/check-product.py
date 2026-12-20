@@ -46,7 +46,7 @@ def main():
                  "etc/vold.fstab", "etc/timelm-audio.load", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
-                 "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
+                 "bin/timelm-sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
@@ -62,6 +62,14 @@ def main():
                  "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
+    require(b"service sdcard /system/bin/timelm-sdcard /data/media 1023 1023\n    class main"
+            in ramdisk["init.timelm.rc"][1], "emulated storage startup")
+    inputs = product/"obj/SHARED_LIBRARIES/libinput_intermediates"
+    require("device/lge/timelm/init/event_clock.h" in (inputs/"EventHub.P").read_text(),
+            "EventHub clock selection")
+    for path in inputs.glob("*.P"):
+        if path.name != "EventHub.P":
+            require("init/event_clock.h" not in path.read_text(), path.name)
     img = product/"system.img"
     require(img.stat().st_size == 1192992768, "raw system_a size")
     with img.open("rb") as f:
