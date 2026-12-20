@@ -21,7 +21,7 @@ LG V60 ThinQ（`timelm`）的 Android 4.0.4 设备树。使用 CM9.1 的 32 位�
 | CM9 框架合并与编译 | [miui/base/](miui/base)、[miui/make](miui/make) |
 | 官方 MIUI 产品和出包钩子 | [miui/patchrom/Makefile](miui/patchrom/Makefile)、[miui/fullota](miui/fullota) |
 | V60 镜像和分区安装 | [miui/split-images](miui/split-images)、[tools/](tools)、[recovery/](recovery) |
-| 启动、显示与硬件 | [rootdir/](rootdir)、[bringup/](bringup)、[hardware/display/](hardware/display)、[gpu/](gpu) |
+| 启动、显示与硬件 | [rootdir/](rootdir)、[services/](services)、[hardware/display/](hardware/display)、[gpu/](gpu) |
 | 构建检查、真机检查 | [miui/check.py](miui/check.py)、[miui/check_port.py](miui/check_port.py)、[miui/verify/](miui/verify)、[tests/](tests) |
 | 旧版升级工具 | [miui/upgrade/](miui/upgrade) |
 
