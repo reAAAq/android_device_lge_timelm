@@ -12,7 +12,6 @@ PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PACKAGE_OVERLAYS += vendor/timelm-miui/overlay
 include vendor/timelm-miui/display-profile.mk
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.config.disable_hw_accel=true \
     ro.radio.noril=true
 
 PRODUCT_COPY_FILES += \
@@ -74,6 +73,7 @@ PRODUCT_COPY_FILES += \
 # Host-generated clients and the private AArch64 runtime stay outside git.
 TIMELM_GPU := device/lge/timelm/gpu/.out/apps
 ifneq ($(wildcard $(TIMELM_GPU)/SHA256SUMS),)
+PRODUCT_PROPERTY_OVERRIDES += debug.timelm.hwui=apps debug.timelm.sf=gpu
 PRODUCT_PROPERTY_OVERRIDES += ro.opengles.version=131072
 PRODUCT_COPY_FILES += \
     device/lge/timelm/gpu/window/egl.cfg:system/lib/egl/egl.cfg \

@@ -38,8 +38,8 @@ WIFI_FIRMWARE_LOADER := timelm_wifi
 BOARD_HAVE_BLUETOOTH := true
 TARGET_CUSTOM_BLUEDROID := ../../../device/lge/timelm/hardware/bluetooth/bluedroid.c
 
-# Use libagl until the hardware EGL driver passes window lifecycle tests.
-USE_OPENGL_RENDERER := false
+# The runtime and per-process policy decide when to use accelerated Views.
+USE_OPENGL_RENDERER := true
 # Our source implements native channel masks. The prebuilt compatibility
 # mode would shift stereo (0x3) right by two and report zero channels.
 BOARD_USES_AUDIO_LEGACY := false
