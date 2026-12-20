@@ -1,0 +1,75 @@
+--- a/src/egl/drivers/dri2/platform_surfaceless.c
++++ b/src/egl/drivers/dri2/platform_surfaceless.c
+@@ -41,7 +41,13 @@
+ #include "loader_dri_helper.h"
+ #include "dri_util.h"
+ #include "dri_screen.h"
++#include "drm-uapi/drm_fourcc.h"
+
++/* Only the private timelm worker supplies this hook. Bind the native
++ * backing store before the drawable can lazily create an internal image. */
++extern int timelm_native_target(int w, int h, int *pitch)
++   __attribute__((weak, visibility("default")));
++
+ static struct dri_image *
+ surfaceless_alloc_image(struct dri2_egl_display *dri2_dpy,
+                         struct dri2_egl_surface *dri2_surf)
+@@ -141,8 +147,27 @@
+    if (dri2_surf->visual == PIPE_FORMAT_NONE)
+       goto cleanup_surface;
+
+-   if (!dri2_create_drawable(dri2_dpy, config, dri2_surf, dri2_surf))
++   if (timelm_native_target) {
++      int w = dri2_surf->base.Width, h = dri2_surf->base.Height;
++      int pitch = 0, offset = 0;
++      int fd = timelm_native_target(w, h, &pitch);
++      if (fd >= 0) {
++         unsigned error = 0;
++         dri2_surf->front = dri2_from_dma_bufs(
++            dri2_dpy->dri_screen_render_gpu, w, h, DRM_FORMAT_ABGR8888,
++            DRM_FORMAT_MOD_LINEAR, &fd, 1, &pitch, &offset,
++            0, 0, 0, 0, 0, &error, NULL);
++         if (!dri2_surf->front) {
++            fprintf(stderr, "native front import failed: %u\n", error);
++            _eglError(EGL_BAD_ALLOC, "timelm native front");
++            goto cleanup_surface;
++         }
++      }
++   }
++   if (!dri2_create_drawable(dri2_dpy, config, dri2_surf, dri2_surf)) {
++      surfaceless_free_images(dri2_surf);
+       goto cleanup_surface;
++   }
+
+    return &dri2_surf->base;
+
+--- a/src/freedreno/vulkan/tu_knl_kgsl.cc
++++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
+@@ -277,6 +277,11 @@
+    return VK_SUCCESS;
+ }
+
++/* The timelm worker can supply a gralloc ashmem mapping in place of
++ * a dma-buf. A normal process always follows the upstream import path. */
++extern "C" int timelm_kgsl_import(int gpu, int fd, uint64_t size, uint32_t *id)
++   __attribute__((weak, visibility("default")));
++
+ static VkResult
+ kgsl_bo_init_dmabuf(struct tu_device *dev,
+                     struct tu_bo **out_bo,
+@@ -294,8 +299,13 @@
+    };
+    int ret;
+
+-   ret = safe_ioctl(dev->physical_device->local_fd,
+-                    IOCTL_KGSL_GPUOBJ_IMPORT, &req);
++   ret = timelm_kgsl_import ?
++      timelm_kgsl_import(dev->physical_device->local_fd, fd, size, &req.id) : 0;
++   if (!ret)
++      ret = safe_ioctl(dev->physical_device->local_fd,
++                       IOCTL_KGSL_GPUOBJ_IMPORT, &req);
++   else if (ret > 0)
++      ret = 0;
+    if (ret)
+       return vk_errorf(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY,
+                        "Failed to import dma-buf (%s)\n", strerror(errno));
