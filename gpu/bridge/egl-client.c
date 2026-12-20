@@ -3,6 +3,10 @@
 #include <EGL/egl.h>
 #include <stdlib.h>
 #include "transport.h"
+#ifdef TIMELM_WINDOW
+#include "../window/window.h"
+#include <hardware/hardware.h>
+#endif
 #define DISPLAY ((EGLDisplay)1)
 #define ID(x) ((uint32_t)(uintptr_t)(x))
 static EGLint error = EGL_SUCCESS;
@@ -49,6 +53,10 @@ EGLBoolean eglBindAPI(EGLenum api)
 EGLenum eglQueryAPI(void) { return EGL_OPENGL_ES_API; }
 const char *eglQueryString(EGLDisplay d, EGLint name)
 {
+#ifdef TIMELM_WINDOW
+    /* Do not advertise Mesa's surfaceless EGL extensions as Android APIs. */
+    if (name==EGL_EXTENSIONS) return "";
+#endif
     if ((name < EGL_VENDOR || name > EGL_EXTENSIONS) && name != EGL_CLIENT_APIS) { error = EGL_BAD_PARAMETER; return NULL; }
     unsigned i = name == EGL_CLIENT_APIS ? 3 : name-EGL_VENDOR;
     if (!strings[i] && request(d, QUERY_STRING, ARGS(name), NULL))
@@ -59,6 +67,26 @@ static const EGLint none[] = { EGL_NONE };
 EGLBoolean eglChooseConfig(EGLDisplay d, const EGLint *attrs, EGLConfig *cfg, EGLint n, EGLint *num)
 {
     if (n < 0 || !num) { error = EGL_BAD_PARAMETER; return EGL_FALSE; }
+    if (cfg && !n) { *num=0; return EGL_TRUE; }
+#ifdef TIMELM_WINDOW
+    /* Each advertised window is backed by an equal-size Mesa pbuffer. */
+    EGLint translated[129];
+    unsigned i=0;
+    int surface=0;
+    while (attrs && i<126 && attrs[i]!=EGL_NONE) {
+        EGLint k=attrs[i], v=attrs[i+1];
+        if (k==EGL_SURFACE_TYPE) {
+            surface=1;
+            if (v!=EGL_DONT_CARE && (v&EGL_WINDOW_BIT)) v=(v&~EGL_WINDOW_BIT)|EGL_PBUFFER_BIT;
+        }
+        translated[i++]=k;
+        translated[i++]=v;
+    }
+    if (attrs && attrs[i]!=EGL_NONE) { error=EGL_BAD_ATTRIBUTE; return EGL_FALSE; }
+    if (!surface) { translated[i++]=EGL_SURFACE_TYPE; translated[i++]=EGL_PBUFFER_BIT; }
+    translated[i]=EGL_NONE;
+    attrs=translated;
+#endif
     if (!cfg) n = 0;
     if (n >= SLOTS) n = SLOTS-1;
     unsigned result = request(d, CONFIGS, ARGS(n), attrs ? attrs : none);
@@ -76,7 +104,22 @@ EGLBoolean eglGetConfigs(EGLDisplay d, EGLConfig *cfg, EGLint n, EGLint *num)
 EGLBoolean func(EGLDisplay d, type obj, EGLint k, EGLint *v) { \
     if (!v || !request(d, op, ARGS(ID(obj), k), NULL)) return EGL_FALSE; \
     memcpy(v, output, 4); return EGL_TRUE; }
-QUERY(eglGetConfigAttrib, EGLConfig, CONFIG_ATTR)
+static QUERY(config_value, EGLConfig, CONFIG_ATTR)
+EGLBoolean eglGetConfigAttrib(EGLDisplay d, EGLConfig c, EGLint key, EGLint *value)
+{
+    if (!config_value(d,c,key,value)) return EGL_FALSE;
+#ifdef TIMELM_WINDOW
+    if (key==EGL_SURFACE_TYPE && (*value&EGL_PBUFFER_BIT)) *value|=EGL_WINDOW_BIT;
+    if (key==EGL_NATIVE_VISUAL_ID) {
+        EGLint r=0, a=0;
+        if (!config_value(d,c,EGL_RED_SIZE,&r) || !config_value(d,c,EGL_ALPHA_SIZE,&a))
+            return EGL_FALSE;
+        *value=r==5 ? HAL_PIXEL_FORMAT_RGB_565 :
+            (a ? HAL_PIXEL_FORMAT_RGBA_8888 : HAL_PIXEL_FORMAT_RGBX_8888);
+    }
+#endif
+    return EGL_TRUE;
+}
 QUERY(eglQueryContext, EGLContext, CTX_ATTR)
 QUERY(eglQuerySurface, EGLSurface, SURFACE_ATTR)
 EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share, const EGLint *attrs)
@@ -87,9 +130,44 @@ EGLSurface eglCreatePbufferSurface(EGLDisplay d, EGLConfig c, const EGLint *attr
 {
     return (EGLSurface)request(d, PBUFFER, ARGS(ID(c)), attrs ? attrs : none);
 }
+#ifdef TIMELM_WINDOW
+EGLSurface eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWindowType win, const EGLint *attrs)
+{
+    if (!win) { error=EGL_BAD_NATIVE_WINDOW; return EGL_NO_SURFACE; }
+    if (attrs && *attrs!=EGL_NONE) { error=EGL_BAD_ATTRIBUTE; return EGL_NO_SURFACE; }
+    int w=ANativeWindow_getWidth(win), h=ANativeWindow_getHeight(win);
+    if (w<1 || h<1 || (uint64_t)w*h*4>REGION) { error=EGL_BAD_ALLOC; return EGL_NO_SURFACE; }
+    const EGLint size[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
+    EGLSurface p=eglCreatePbufferSurface(d,c,size);
+    if (p && !attach_window(ID(p),win,w,h)) {
+        request(d,DESTROY_SURF,ARGS(ID(p)),NULL);
+        error=EGL_BAD_NATIVE_WINDOW;
+        return EGL_NO_SURFACE;
+    }
+    return p;
+}
+EGLBoolean eglSwapInterval(EGLDisplay d, EGLint interval)
+{
+    /* SurfaceFlinger and its finite buffer queue control presentation. */
+    if (d!=DISPLAY || !draw) { error=EGL_BAD_SURFACE; return EGL_FALSE; }
+    (void)interval;
+    return EGL_TRUE;
+}
+#endif
 EGLBoolean eglMakeCurrent(EGLDisplay d, EGLSurface w, EGLSurface r, EGLContext ctx)
 {
-    if (!request(d, CURRENT, ARGS(ID(w), ID(r), ID(ctx)), NULL)) return EGL_FALSE;
+#ifdef TIMELM_WINDOW
+    if (draw!=w && !bind_window(ID(w),1)) { error=EGL_BAD_NATIVE_WINDOW; return EGL_FALSE; }
+#endif
+    if (!request(d, CURRENT, ARGS(ID(w), ID(r), ID(ctx)), NULL)) {
+#ifdef TIMELM_WINDOW
+        if (draw!=w) bind_window(ID(w),0);
+#endif
+        return EGL_FALSE;
+    }
+#ifdef TIMELM_WINDOW
+    if (draw!=w) bind_window(ID(draw),0);
+#endif
     draw = w; read_surface = r; current = ctx;
     select_state(ID(ctx));
     return EGL_TRUE;
@@ -105,10 +183,24 @@ EGLBoolean eglDestroyContext(EGLDisplay d, EGLContext c)
 }
 EGLBoolean eglDestroySurface(EGLDisplay d, EGLSurface s)
 {
-    return request(d, DESTROY_SURF, ARGS(ID(s)), NULL);
+    if (!request(d, DESTROY_SURF, ARGS(ID(s)), NULL)) return EGL_FALSE;
+#ifdef TIMELM_WINDOW
+    release_window(ID(s));
+#endif
+    return EGL_TRUE;
 }
 EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
 {
+#ifdef TIMELM_WINDOW
+    if (has_window(ID(s))) {
+        if (draw!=s || read_surface!=s) { error=EGL_BAD_CURRENT_SURFACE; return EGL_FALSE; }
+        if (!request(d,PRESENT,ARGS(ID(s)),NULL) || !post_window(ID(s),output,answer.bytes)) {
+            error=EGL_BAD_SURFACE;
+            return EGL_FALSE;
+        }
+        return EGL_TRUE;
+    }
+#endif
     return request(d, SWAP, ARGS(ID(s)), NULL);
 }
 EGLBoolean eglWaitClient(void) { return request(DISPLAY, WAIT_CLIENT, ARGS(0), NULL); }
@@ -119,7 +211,12 @@ EGLBoolean eglTerminate(EGLDisplay d)
     if (d != DISPLAY) { error = EGL_BAD_DISPLAY; return EGL_FALSE; }
     int ok = request(d, TERM, ARGS(0), NULL);
     for (unsigned i=0; i<4; ++i) { free(strings[i]); strings[i]=NULL; }
-    for (unsigned i=0; i<SLOTS; ++i) drop_state(i);
+    for (unsigned i=0; i<SLOTS; ++i) {
+#ifdef TIMELM_WINDOW
+        release_window(i);
+#endif
+        drop_state(i);
+    }
     select_state(0);
     draw = read_surface = current = NULL;
     close_channel();

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <EGL/egl.h>
+#include <GLES2/gl2.h>
 #include <stdio.h>
 #include "worker.h"
 #include "../kgsl.h"
@@ -28,12 +29,40 @@ void finish_session(void)
     }
 }
 
+static int present(uint32_t id, uint8_t *out, struct answer *r)
+{
+    EGLint w=0, h=0;
+    if (id>=SLOTS || !surfaces[id] || eglGetCurrentSurface(EGL_DRAW)!=surfaces[id] ||
+        eglGetCurrentSurface(EGL_READ)!=surfaces[id]) return 0;
+    if (!eglQuerySurface(display,surfaces[id],EGL_WIDTH,&w) ||
+        !eglQuerySurface(display,surfaces[id],EGL_HEIGHT,&h) ||
+        w<1 || h<1 || (uint64_t)w*h*4>REGION) return 0;
+
+    /* Read the window's default framebuffer even when a GLES2 app has
+     * left an FBO bound. Keep the caller's pack alignment intact. */
+    GLint pack=4, fbo=0;
+    EGLint version=1;
+    eglQueryContext(display,eglGetCurrentContext(),EGL_CONTEXT_CLIENT_VERSION,&version);
+    if (version>=2) glGetIntegerv(GL_FRAMEBUFFER_BINDING,&fbo);
+    if (fbo) glBindFramebuffer(GL_FRAMEBUFFER,0);
+    glGetIntegerv(GL_PACK_ALIGNMENT,&pack);
+    if (pack!=4) glPixelStorei(GL_PACK_ALIGNMENT,4);
+    glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,out);
+    if (pack!=4) glPixelStorei(GL_PACK_ALIGNMENT,pack);
+    if (fbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    r->bytes=w*h*4;
+    r->value=eglSwapBuffers(display,surfaces[id]);
+    if (!r->value) r->error=eglGetError();
+    return 1;
+}
+
 int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
 {
     const uint32_t *a = cmd->a;
     const EGLint *attrs = (const void *)data;
     EGLint value = 0, count = 0;
     r->value = r->bytes = r->error = 0;
+    if (cmd->op == PRESENT) return present(a[0],out,r);
     if (cmd->op >= ARRAY)
         return eglGetCurrentContext() && graphics(cmd, data, out, r);
     if (cmd->op != INIT && !display) return 0;
