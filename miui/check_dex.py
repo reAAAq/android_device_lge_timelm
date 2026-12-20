@@ -108,10 +108,14 @@ def check(product):
 
     verify('timelm-miui.jar', extra, classes)
     shared = Dex(framework / 'miui-framework.jar')
+    if classes.keys() & shared.classes.keys():
+        raise ValueError('Shared MIUI types shadowed by the boot loader')
     classes.update(shared.classes)
     verify('miui-framework.jar', shared, classes)
     for name in ('MiuiHome', 'MiuiSystemUI', 'MiuiSettings', 'MiuiThemes'):
         apk = Dex(product / 'system/app' / (name + '.apk'))
+        if classes.keys() & apk.classes.keys():
+            raise ValueError(f'{name} types shadowed by the platform')
         scope = classes.copy()
         scope.update(apk.classes)
         verify(name, apk, scope)
