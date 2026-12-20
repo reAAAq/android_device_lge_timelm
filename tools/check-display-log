@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+log=$1
+grep -aq 'PASS timelm boot completed' "$log"
+grep -aEq 'PASS virtual RGBX8888 (1080x2460 stride=1088|720x1640 stride=736|540x1230 stride=544) alternating' "$log"
+grep -aEq 'timelm HWC 0[.]1 software=[1-9][0-9]* .*failures=0' "$log"
+if grep -aEq 'failed to lock buffer|FAIL (repeated slot|display initialization|present)|eglSwapBuffers.*failed' "$log"; then
+    echo 'FAIL compositor buffer ownership' >&2
+    exit 1
+fi
+echo 'PASS HWC 0.1 virtual scanout'
