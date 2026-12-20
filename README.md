@@ -37,7 +37,7 @@ file. The base `full_timelm-eng` target is also registered for bring-up.
 
 - `BoardConfig.mk` selects ARMv7-A with NEON, SMP, the ARM TLS register and
   the armeabi-v7a / armeabi combination. The camera uses the generic build
-  option. AudioFlinger links a device playback library and the CM7 policy
+  option. AudioFlinger links a duplex handset HAL and the CM7 policy
   manager. The speaker path requires the engineering DSP setup below.
   No proprietary LG modules or calibration files are included.
 - `root/init.rc` expects an externally provided `/system`, uses tmpfs for
@@ -68,7 +68,11 @@ These files and the debug keys are excluded from the device repository.
 
 The bringup directory supplies board hooks. The harness inserts these
 into its own init sequence. On a supported ext4 volume, mount-data binds
-only .timelm-cm7/data to Android /data. On an unrecognized filesystem
+separate .timelm-cm7/data and .timelm-cm7/cache directories to /data
+and /cache. The public volume is a sparse 4 GiB FAT32 image in the
+private Android data directory. Vold manages only that loop device.
+The PMIC clock remains unchanged. The boot hook restores a recorded
+UTC offset when the hardware epoch is invalid. On an unrecognized filesystem
 the trial keeps its temporary data mount. Confirm /run/timelm-data
 before testing persistence.
 

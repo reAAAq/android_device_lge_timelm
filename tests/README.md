@@ -125,3 +125,43 @@ Use a test application installed under /data/app. Record its digest and
 UID from /data/system/packages.list. Reinstall the same APK with pm install
 -r, query the resulting path, then repeat the checks after a reboot. A
 different numeric suffix on the APK is normal after replacement.
+
+## Gingerbread I/O and sleep
+
+Run these commands through the USB engineering shell with the CM7
+property workspace, BOOTCLASSPATH and CLASSPATH set. Use a private build
+of the Java probes. The tests are separate from the shipping services.
+
+- Run `TimelmNetwork cycle` on an already selected WLAN. It disconnects
+  and reconnects through WifiService, resolves example.com and opens a
+  TCP socket. It does not print network names or transmit credentials.
+- Run `TimelmDiscovery` on an enabled, idle Bluetooth adapter. It checks
+  the A2DP service, starts an inquiry and cancels it. Confirm that HCI RX
+  increases and no new command timeout appears. A paired sink is still
+  required to check audio.
+- Run `TimelmSensors` on a stationary device, away from magnets. Compare
+  the angular velocity, acceleration and gravity magnitudes with the
+  reference values. Repeat with different orientations before considering
+  a change to the factory calibration.
+- Only with the operator's consent, run `TimelmLoopback acoustic` at a
+  comfortable media setting. AudioTrack plays two brief low-amplitude
+  tones, first left, then right. AudioRecord measures both frequencies in
+  memory. Inspect the HAL counters after standby. This checks the signal
+  path without distinguishing individual drivers in the enclosure.
+
+In the build container run `bash device/lge/timelm/tests/app/build` from
+the CM7 source root. Install out/timelm-check.apk on the test device.
+The service has no launcher entry. Start it with the explicit component
+`org.cyanogenmod.timelm.check/.Probe` and an action of `media` or `alarm`.
+Read the app-private files/report through the engineering shell. Repeat
+`media` after a reboot, then use `cleanup` to remove the verified silent
+WAV. Uninstall the test app when finished.
+
+After one app test, launch `tests/timelm-suspend` on the phone in a
+detached session. Redirect output to a private file in /run. Let the
+initial trial wake lock expire and switch off Bluetooth before testing
+deep sleep. Disconnect the cable for at least 35 seconds. The script
+measures USB state, temperature, power and kernel counters before and
+after a framework sleep request. Compare the difference between elapsed
+and uptime clocks with the alarm deadline and kernel wake source. A
+successful suspend count alone cannot establish residency or RTC wake.
