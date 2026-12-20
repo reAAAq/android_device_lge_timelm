@@ -47,7 +47,7 @@ public final class TimelmWifi {
                 waitState(wifi, WifiManager.WIFI_STATE_DISABLED);
             }
         }
-        System.out.println("PASS CM7 Wi-Fi");
+        System.out.println("PASS Wi-Fi");
         System.exit(0);
     }
 }
