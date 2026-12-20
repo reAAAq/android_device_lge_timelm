@@ -49,12 +49,25 @@ run() {
     [ -n "$bench" ]
     stats=$(tail -c +$((server+1)) server.log |grep '^frames imported='|tail -1)
     if [ "$path" = direct ]; then
-        echo "$stats" | grep -Eq '^frames imported=[23] direct=[1-9][0-9]+ readback=0$'
+        slots=2
+        if [ -f triple ]; then slots=3; fi
+        echo "$stats" | grep -Eq "^frames imported=$slots direct=[1-9][0-9]+ readback=0$"
     else
         echo "$stats" | grep -Eq '^frames imported=0 direct=0 readback=[1-9][0-9]+$'
     fi
     echo "$phase $bench $stats fds=$after"
 }
+if [ -f triple ]; then
+    # CM7 never shrinks a live queue. Keep this arm separate from the
+    # double-buffered comparison and require three native imports.
+    for es in 2 1; do
+        run "$es" direct 0 "es${es}_triple_a" 20
+        run "$es" direct 0 "es${es}_triple_b" 20
+        run "$es" direct 1 "es${es}_triple_fast" 12
+    done
+    echo 'PASS triple comparison'
+    exit 0
+fi
 for es in 2 1; do
     run "$es" copy   0 "es${es}_copy_a"   20
     run "$es" direct 0 "es${es}_direct_a" 20

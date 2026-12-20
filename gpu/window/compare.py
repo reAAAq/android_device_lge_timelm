@@ -16,7 +16,11 @@ expected = [f"es{v}_{p}_{r}" for v in (2, 1)
             for p, r in (("copy", "a"), ("direct", "a"), ("direct", "b"), ("copy", "b"))]
 expected += ["es2_copy_fast", "es2_direct_fast", "es1_direct_fast", "es1_copy_fast"]
 log = (base / "compare.log").read_text().splitlines()
-check(log and log[-1] == "PASS window comparison", "Incomplete window comparison")
+triple = bool(log and log[-1] == "PASS triple comparison")
+if triple:
+    expected = [f"es{v}_triple_{r}" for v in (2, 1) for r in ("a", "b", "fast")]
+else:
+    check(log and log[-1] == "PASS window comparison", "Incomplete window comparison")
 stats = {}
 for line in log:
     if " bench " in line:
@@ -40,10 +44,10 @@ for name in expected:
     rows = samples[name]
     b = stats[name]
     ver, path, mode = name.split("_")
-    direct = path == "direct"
+    direct = path != "copy"
     fast = mode == "fast"
     check(b["es"] == int(ver[-1]) and b["fast"] == fast, "Mode mismatch in " + name)
-    check((b["imported"] in (2, 3) and b["readback"] == 0 and b["direct"] > 0) if direct else
+    check((b["imported"] == (3 if triple else 2) and b["readback"] == 0 and b["direct"] > 0) if direct else
           (b["imported"] == b["direct"] == 0 and b["readback"] > 0), "Path mismatch in " + name)
     sec = rows[-1]["t"] - rows[0]["t"]
     check(sec >= (10 if fast else 18) and len(rows) > sec * 3, "Short sample in " + name)
@@ -59,6 +63,10 @@ for name in expected:
 for ver in ("es2", "es1"):
     def average(series, path):
         return statistics.mean(series[f"{ver}_{path}_{r}"] for r in ("a", "b"))
+    if triple:
+        w, hz = average(power, "triple"), average(fps, "triple")
+        print(f"{ver} triple paced: {w:.3f} W, {hz:.2f} fps, {1000*w/hz:.2f} mJ/swap")
+        continue
     a, b = [average(power, p) for p in ("copy", "direct")]
     x, y = [average(fps, p) for p in ("copy", "direct")]
     print(f"{ver} paced: {a:.3f} -> {b:.3f} W ({b-a:+.3f} W, {(b/a-1)*100:+.1f}%), "
