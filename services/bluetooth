@@ -13,5 +13,5 @@ tty=/sys/class/tty/ttyHS0
 pair=$(cat "$tty/dev")
 [ -c /dev/ttyHS0 ] || mknod -m 0600 /dev/ttyHS0 c "${pair%:*}" "${pair#*:}"
 chown 1002:1002 /dev/ttyHS0
-chown 1000:1002 "$rf/state"
-chmod 0660 "$rf/state"
+# The HAL reads back this validated target. Only init writes the power bit.
+ln -s "$rf" /dev/timelm-bt

@@ -2,6 +2,7 @@
 #define LOG_TAG "TimelmH4"
 #include <bt_vendor_lib.h>
 #include <cutils/log.h>
+#include <cutils/properties.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -20,13 +21,27 @@ static void close_uart(void)
 static int power(int on)
 {
     if (!on) close_uart();
-    /* The boot service checks the rfkill type and name before granting access. */
-    int fd = open("/sys/class/rfkill/rfkill0/state", O_WRONLY | O_CLOEXEC);
-    if (fd < 0) return -1;
-    int ok = write(fd, on ? "1" : "0", 1) == 1;
-    close(fd);
-    if (ok && on) usleep(200000);
-    return ok ? 0 : -1;
+    /* rfkill requires CAP_NET_ADMIN. Leave the capability in init and
+     * request one of two fixed operations through the bluetooth UID. */
+    const char *value = on ? "1" : "0";
+    const char *state = "/dev/timelm-bt/state";
+    int i;
+    if (access(state, R_OK) || property_set("bluetooth.timelm.power", value))
+        return -1;
+    for (i = 0; i < 100; ++i) {
+        char got;
+        int fd = open(state, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return -1;
+        int ok = read(fd, &got, 1) == 1 && got == value[0];
+        close(fd);
+        if (ok) {
+            if (on) usleep(200000);
+            return 0;
+        }
+        usleep(10000);
+    }
+    ALOGE("rfkill timed out switching to %s", value);
+    return -1;
 }
 
 static int vote(int fd)

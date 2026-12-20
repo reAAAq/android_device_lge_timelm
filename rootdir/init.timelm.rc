@@ -72,6 +72,12 @@ on property:init.svc.timelm_pd=running
     start timelm_sensors
     start timelm_audio
 
+on property:bluetooth.timelm.power=1
+    write /dev/timelm-bt/state 1
+
+on property:bluetooth.timelm.power=0
+    write /dev/timelm-bt/state 0
+
 service timelm_wifi /bin/sh /system/bin/timelm-wifi
     user root
     disabled
