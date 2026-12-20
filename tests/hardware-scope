@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run from the authenticated root shell. No camera open, QRTR requests or modem writes.
+set -eu
+export PATH=/bin:/system/bin
+for name in /sys/class/video4linux/*/name; do
+    [ -r "$name" ] || continue
+    cat "$name"
+done | sed '/^$/d' |sort|uniq -c
+for sub in /sys/bus/msm_subsys/devices/*; do
+    [ -r "$sub/name" ] && [ -r "$sub/state" ] || continue
+    printf '%s=%s\n' "$(cat "$sub/name")" "$(cat "$sub/state")"
+done
+for root in /system /run/timelm-stock/vendor; do
+    for arch in lib lib64; do
+        for lib in "$root/$arch"/hw/camera.*.so "$root/$arch"/libril-qc-hal-qmi.so \
+                   "$root/$arch"/libstagefrighthw.so; do
+            [ -f "$lib" ] && echo "$lib"
+        done
+    done
+done
+for d in /dev/video32 /dev/ion /dev/kgsl-3d0 /dev/ttyHS0; do
+    if [ -c "$d" ]; then ls -l "$d"; else echo "absent $d"; fi
+done
