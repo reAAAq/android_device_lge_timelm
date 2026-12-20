@@ -13,38 +13,51 @@
 
 namespace timelm {
 namespace {
-// HWC 0.1 has no release fences. Give each plane an independent pair of
-// DMA buffers so a producer can reuse its input as soon as set returns.
+// Each plane has a live and an idle FB. Only the idle bank can be
+// reconfigured. A PRIME slot owns a dup, never the producer's descriptor.
 struct Slot {
     unsigned fb, format, pitch, bytes;
     int width, height, dma;
     void *base;
+    uint64_t generation;
     void drop(int fd) {
         if (!fb) return;
         ioctl(fd,DRM_IOCTL_MODE_RMFB,&fb);
-        munmap(base,bytes);
+        if (base) munmap(base,bytes);
         close(dma);
         fb=0;
+        generation=0;
+        base=NULL;
     }
-    int configure(int fd, const Slice &s) {
+    int configure(int fd, const Slice &s, bool direct=false) {
         // Android RGB565 has blue in the low five bits. The SM8250
         // SDE format table selects that ordering with BG16.
         unsigned fmt=s.bytes==2 ? DRM_FORMAT_BGR565 :
             s.blend==HWC_BLENDING_NONE ? DRM_FORMAT_XBGR8888 : DRM_FORMAT_ABGR8888;
-        if (fb && width==s.bufferWidth() && height==s.bufferHeight() && fmt==format) return 0;
+        uint64_t wanted=direct ? s.src.generation : 0;
+        if (fb && generation==wanted && width==s.bufferWidth() && height==s.bufferHeight() && fmt==format) return 0;
         drop(fd);
         width=s.bufferWidth();
         height=s.bufferHeight();
         format=fmt;
-        pitch=(width*s.bytes+63)&~63;
-        bytes=pitch*height;
-        dma=allocateCached(bytes);
-        if (dma<0) return dma;
-        base=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,dma,0);
-        if (base==MAP_FAILED) {
-            int err=-errno;
-            close(dma);
-            return err;
+        generation=wanted;
+        if (direct) {
+            pitch=s.src.stride*s.bytes;
+            bytes=0;
+            base=NULL;
+            dma=fcntl(s.src.dma,F_DUPFD_CLOEXEC,0);
+            if (dma<0) return -errno;
+        } else {
+            pitch=(width*s.bytes+63)&~63;
+            bytes=pitch*height;
+            dma=allocateCached(bytes);
+            if (dma<0) return dma;
+            base=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,dma,0);
+            if (base==MAP_FAILED) {
+                int err=-errno;
+                close(dma);
+                return err;
+            }
         }
         drm_prime_handle p={};
         p.fd=dma;
@@ -61,7 +74,7 @@ struct Slot {
             release.handle=p.handle;
             ioctl(fd,DRM_IOCTL_GEM_CLOSE,&release);
         }
-        if (err) { munmap(base,bytes); close(dma); }
+        if (err) { if (base) munmap(base,bytes); close(dma); }
         return err;
     }
 };
