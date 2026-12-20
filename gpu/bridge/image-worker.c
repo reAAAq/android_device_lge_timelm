@@ -2,12 +2,40 @@
 /* A texture transfer is issued only when SurfaceFlinger really draws a layer.
  * The compositor can keep using its existing texture until the next latch. */
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES/gl.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include "wire.h"
+
+static int bind_dma(int fd, unsigned w, unsigned h, unsigned pitch, unsigned format)
+{
+    /* DRM AB24, XB24 and RG16. The SDE-specific BG16 quirk applies
+     * only to physical scanout, never to Mesa texture imports. */
+    EGLint fourcc=format==1 ? 0x34324241 : format==2 ? 0x34324258 :
+                  format==4 ? 0x36314752 : 0;
+    if (!fourcc || (pitch&63)) return 0;
+    PFNEGLCREATEIMAGEKHRPROC create=(void*)eglGetProcAddress("eglCreateImageKHR");
+    PFNEGLDESTROYIMAGEKHRPROC destroy=(void*)eglGetProcAddress("eglDestroyImageKHR");
+    void (*bind)(GLenum,void*)=(void*)eglGetProcAddress("glEGLImageTargetTexture2DOES");
+    if (!create || !destroy || !bind) return 0;
+    EGLDisplay d=eglGetCurrentDisplay();
+    EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_LINUX_DRM_FOURCC_EXT,fourcc,
+        EGL_DMA_BUF_PLANE0_FD_EXT,fd,EGL_DMA_BUF_PLANE0_OFFSET_EXT,0,
+        EGL_DMA_BUF_PLANE0_PITCH_EXT,pitch,EGL_NONE};
+    EGLImageKHR img=create(d,EGL_NO_CONTEXT,EGL_LINUX_DMA_BUF_EXT,NULL,attrs);
+    if (!img) { eglGetError(); return 0; }
+    bind(GL_TEXTURE_2D,img);
+    destroy(d,img);
+    return glGetError()==GL_NO_ERROR;
+}
+
+static int access_dma(int fd, uint64_t flags)
+{
+    return ioctl(fd,_IOW('b',0,uint64_t),&flags);
+}
 
 int texture_import(const uint32_t *a, int fd)
 {
@@ -18,9 +46,17 @@ int texture_import(const uint32_t *a, int fd)
     size_t len=(size_t)stride*bytes*height;
     if (len>64*1024*1024) return 0;
     int size=ioctl(fd,_IO(0x77,4));
-    if (size<0 || (size_t)size<len) return 0;
+    int dma=size<0;
+    if (dma) {
+        off_t n=lseek(fd,0,SEEK_END);
+        if (n<0 || (size_t)n<len || n>64*1024*1024 || lseek(fd,0,SEEK_SET)) return 0;
+        if (access_dma(fd,1)) return 0;
+        if (access_dma(fd,5)) return 0;
+        if (bind_dma(fd,width,height,stride*bytes,format)) return 2;
+    } else if ((size_t)size<len) return 0;
     const uint8_t *data=mmap(NULL,len,PROT_READ,MAP_SHARED,fd,0);
     if (data==MAP_FAILED) return 0;
+    if (dma && access_dma(fd,1)) { munmap((void*)data,len); return 0; }
     GLint align=4;
     glGetIntegerv(GL_UNPACK_ALIGNMENT,&align);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -29,7 +65,7 @@ int texture_import(const uint32_t *a, int fd)
     uint8_t *packed=NULL;
     if (stride!=width || format==5) {
         packed=malloc((size_t)width*height*bytes);
-        if (!packed) { glPixelStorei(GL_UNPACK_ALIGNMENT,align); munmap((void*)data,len); return 0; }
+        if (!packed) goto done;
         for (unsigned y=0;y<height;++y) {
             uint8_t *dst=packed+y*width*bytes;
             memcpy(dst,data+y*stride*bytes,width*bytes);
@@ -39,8 +75,11 @@ int texture_import(const uint32_t *a, int fd)
         }
     }
     glTexImage2D(GL_TEXTURE_2D,0,rgb,width,height,0,rgb,type,packed ? packed : data);
+done:
     glPixelStorei(GL_UNPACK_ALIGNMENT,align);
+    int ok=packed || (stride==width && format!=5);
+    if (dma && access_dma(fd,5)) ok=0;
     free(packed);
     munmap((void*)data,len);
-    return 1;
+    return ok;
 }
