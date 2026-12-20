@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Configure access only. Android chooses when to power the controller.
+set -eu
+[ ! -e /run/e7-vm ] || exit 0
+[ -d /sys/firmware/devicetree/base/vendor/bt_qca6390 ]
+rf=/sys/class/rfkill/rfkill0
+[ "$(cat "$rf/name")" = bt_power ] && [ "$(cat "$rf/type")" = bluetooth ]
+[ "$(cat "$rf/state")" = 0 ]
+grep -q '^n_hci ' /proc/tty/ldiscs
+tty=/sys/class/tty/ttyHS0
+[ "$(basename "$(readlink "$tty/device/driver")")" = msm_geni_serial ]
+pair=$(cat "$tty/dev")
+mknod -m 0600 /dev/ttyHS0 c "${pair%:*}" "${pair#*:}"
+chown 1002:1002 /dev/ttyHS0
+chown 1000:1002 "$rf/state"
+chmod 0660 "$rf/state"

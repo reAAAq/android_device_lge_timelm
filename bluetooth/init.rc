@@ -1,0 +1,26 @@
+
+# BlueZ 4.x. CM7's libbluedroid owns rfkill and the start/stop sequence.
+on boot
+    mkdir /data/misc/bluetoothd 0770 bluetooth bluetooth
+    mkdir /data/misc/bluetooth 0770 system system
+    start dbus
+
+service dbus /system/bin/dbus-daemon --system --nofork
+    socket dbus stream 0660 bluetooth bluetooth
+    user bluetooth
+    group bluetooth net_bt_admin
+    disabled
+    oneshot
+
+service hciattach /system/bin/hciattach -n /dev/ttyHS0 any 115200 flow
+    user bluetooth
+    group bluetooth net_bt_admin
+    disabled
+    oneshot
+
+service bluetoothd /system/bin/bluetoothd -n
+    socket bluetooth stream 0660 bluetooth bluetooth
+    socket dbus_bluetooth stream 0660 bluetooth bluetooth
+    group bluetooth net_bt_admin misc
+    disabled
+    oneshot
