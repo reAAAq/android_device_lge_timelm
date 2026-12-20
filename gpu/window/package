@@ -25,7 +25,7 @@ trap 'rm -rf "$tmp"' EXIT
 tar xzf "$OUT/timelm-e10.tar.gz" -C "$tmp" --wildcards './*.so*' './turnip.json'
 cp "$OUT"/bridge/{check-native,timelm-gpud,libGLES_timelm_window.so} "$tmp"
 cp "$OUT"/window/{TimelmVista.apk,scanout} "$tmp"
-cp ../bridge/{samples,serve} egl.cfg trial measure compare check-scanout "$tmp"
+cp ../bridge/{samples,serve} egl.cfg trial apps.list measure compare check-scanout "$tmp"
 chmod 755 "$tmp"
 chmod 644 "$tmp/TimelmVista.apk"
 (cd "$tmp" && sha256sum ./* >SHA256SUMS)

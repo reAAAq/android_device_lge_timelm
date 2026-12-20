@@ -1,9 +1,21 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Root shell on the CM7 timelm engineering image, with Vista installed.
+# Root shell on the timelm engineering image. The default target is Vista.
 set -eu
 cd /data/local/tmp/timelm-e105
 pkg=org.cyanogenmod.timelm.gpu
+# Only grant access to a pinned, installed test package. Never reuse the
+# previous test's private socket directory across Android identities.
+select_test() {
+    case "$1" in ''|*[!a-zA-Z0-9._]*) return 1 ;; esac
+    digest=$(awk -v p="$1" '$1==p {print $6}' apps.list)
+    [ "${#digest}" = 64 ] || return 1
+    apk=$(pm path "$1" | sed -n 's/^package://p')
+    [ -f "$apk" ] || return 1
+    echo "$digest  $apk" | sha256sum -cs - || return 1
+    pkg=$1
+    export TIMELM_METRICS=1
+}
 target=/system/lib/egl
 mounted() { grep -q " $target " /proc/self/mountinfo; }
 stop_daemon() {
@@ -28,10 +40,12 @@ case "$1" in
     stop)
         if mounted; then
             [ "$(stat -c %d:%i "$target")" = "$(stat -c %d:%i egl)" ] || exit 1
+            if [ -e trial.pkg ]; then read -r pkg <trial.pkg; fi
             stop_app
             /bin/umount "$target"
         fi
         stop_daemon
+        rm -f trial.pkg
         exit 0 ;;
     start) ;;
     *) exit 2 ;;
@@ -39,17 +53,22 @@ esac
 [ "$(getprop ro.product.device)" = timelm ]
 [ "$(getprop ro.build.version.release)" = 2.3.7 ]
 if mounted || [ -e "$target/egl.cfg" ]; then echo "unexpected EGL layout" >&2; exit 1; fi
-uid=$(stat -c %u /data/data/$pkg)
+if [ "$#" -eq 3 ]; then
+    [ "$2" = triple ] && select_test "$3" || { echo 'expected triple and a pinned APK' >&2; exit 1; }
+elif [ "$#" -gt 3 ]; then exit 2; fi
+uid=$(stat -c %u "/data/data/$pkg")
 [ "$uid" -ge 10000 ] && [ "$uid" -lt 20000 ]
 [ ! -S ipc/timelm-gpu.sock ]
 umask 077
-case "${2:-copy}" in
+case "${2:-triple}" in
     direct) rm -f triple; touch direct ;;
     triple) touch direct triple ;;
     copy) rm -f direct triple ;;
     *) echo 'expected copy, direct or triple' >&2; exit 2 ;;
 esac
+if [ -d ipc ]; then rmdir ipc; fi
 mkdir -p egl ipc
+echo "$pkg" >trial.pkg
 chmod 755 . egl
 chmod 700 ipc
 chown "$uid:$uid" ipc
@@ -70,4 +89,4 @@ until [ -S ipc/timelm-gpu.sock ]; do
     /bin/usleep 20000
 done
 /bin/mount -o bind "$PWD/egl" "$target" || { stop_daemon; exit 1; }
-echo "EGL trial ready for uid $uid (${2:-copy})"
+echo "EGL trial ready for uid $uid (${2:-triple})"
