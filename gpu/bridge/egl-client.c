@@ -61,7 +61,13 @@ const char *eglQueryString(EGLDisplay d, EGLint name)
 {
 #ifdef TIMELM_WINDOW
     /* Do not advertise Mesa's surfaceless EGL extensions as Android APIs. */
-    if (name==EGL_EXTENSIONS) return "";
+    if (name==EGL_EXTENSIONS) {
+#ifdef TIMELM_APPS
+        extern int sf_images(void);
+        if (sf_images()) return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer";
+#endif
+        return "";
+    }
 #endif
     if ((name < EGL_VENDOR || name > EGL_EXTENSIONS) && name != EGL_CLIENT_APIS) { error = EGL_BAD_PARAMETER; return NULL; }
     unsigned i = name == EGL_CLIENT_APIS ? 3 : name-EGL_VENDOR;

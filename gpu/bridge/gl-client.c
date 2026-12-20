@@ -135,6 +135,9 @@ static void upload_etc1(GLenum target, GLint level, int w, int h, GLint border,
 }
 #endif
 
+#ifdef TIMELM_APPS
+#include "image-client.h"
+#endif
 #include "encode.inc"
 
 GLenum glGetError(void)
@@ -181,6 +184,10 @@ const GLubyte *glGetString(GLenum name)
         state->strings[idx] = strdup((char *)output);
         if (name == GL_EXTENSIONS && state->strings[idx]) filter_extensions(state->strings[idx]);
     }
+#ifdef TIMELM_APPS
+    if (name==GL_EXTENSIONS && compositor()) return (const GLubyte *)
+        "GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_texture_npot";
+#endif
     return (const GLubyte *)state->strings[idx];
 }
 
@@ -258,6 +265,9 @@ static int snapshot(uint32_t vertices)
 void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     if (first < 0 || count < 0) { fail_gl(GL_INVALID_VALUE); return; }
+#ifdef TIMELM_APPS
+    if (count) prepare_external();
+#endif
     if (count && snapshot((unsigned)first+count)) enqueue(DRAW,ARGS(mode,first,count),NULL,0);
 }
 void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
@@ -442,6 +452,9 @@ void (*lookup(const char *name))(void)
     if (!name) return NULL;
 #define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
 #include "lookup.inc"
+#ifdef TIMELM_APPS
+    ENTRY(eglCreateImageKHR) ENTRY(eglDestroyImageKHR) ENTRY(glEGLImageTargetTexture2DOES)
+#endif
     ENTRY(glGetActiveAttrib) ENTRY(glGetActiveUniform) ENTRY(glGetAttachedShaders)
     ENTRY(glGetShaderPrecisionFormat) ENTRY(glGetUniformfv) ENTRY(glGetUniformiv) ENTRY(glShaderBinary)
     ENTRY(glGetPointerv) ENTRY(glPointSizePointerOES) ENTRY(glGetVertexAttribPointerv)
