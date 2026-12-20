@@ -47,8 +47,8 @@ probe() {
         "$crt/crtbegin_dynamic.o" -DBRIDGE "$@" -L/tmp/out -lGLES_timelm -lc -lm "$libgcc" \
         "$crt/crtend_android.o" -o /tmp/out/"$name"
 }
-probe cm7-es1 -DES=1 /mnt/gles.c
-probe cm7-es2 -DES=2 /mnt/gles.c
+probe cm7-es1 -DES=1 /mnt/probes/gles.c
+probe cm7-es2 -DES=2 /mnt/probes/gles.c
 probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 BUILD

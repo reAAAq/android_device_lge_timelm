@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #pragma once
 #include <vulkan/vulkan.h>
-#include "kgsl.h"
+#include "../kgsl.h"
 
 #define VK_OK(call) do { VkResult rc_ = (call); if (rc_ != VK_SUCCESS) { \
     fprintf(stderr, "%s returned %d\n", #call, rc_); exit(1); } } while (0)

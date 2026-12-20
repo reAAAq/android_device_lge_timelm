@@ -14,7 +14,7 @@
 #include <string.h>
 #include <stdlib.h>
 #else
-#include "kgsl.h"
+#include "../kgsl.h"
 #endif
 #include "pattern.h"
 

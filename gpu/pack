@@ -22,16 +22,16 @@ cp "$base/run" "$base/inventory" "$base/check" "$bundle"/
 cc() {
     aarch64-linux-gnu-gcc --sysroot="$sys" -std=gnu11 -Wall -Wextra -Werror -O2 "$@"
 }
-cc -o "$bundle"/identify "$base/identify.c" -lvulkan
+cc -o "$bundle"/identify "$base/probes/identify.c" -lvulkan
 for stage in vert frag; do
-    glslangValidator -V --vn "$stage" -o "$stage.h" "$base/triangle.$stage"
+    glslangValidator -V --vn "$stage" -o "$stage.h" "$base/probes/triangle.$stage"
 done
-cc -I. -o "$bundle"/triangle "$base/triangle.c" -lvulkan
+cc -I. -o "$bundle"/triangle "$base/probes/triangle.c" -lvulkan
 cp -L dest/usr/lib/libgallium-*.so dest/usr/lib/libEGL.so.1 \
       dest/usr/lib/libGLESv1_CM.so.1 dest/usr/lib/libGLESv2.so.2 "$bundle"/
 for es in 1 2; do
     if [ "$es" = 1 ]; then gl=GLESv1_CM; else gl=GLESv2; fi
     cc -I dest/usr/include -L dest/usr/lib -Wl,-rpath-link,dest/usr/lib \
-        -DES="$es" -o "$bundle/es$es" "$base/gles.c" -lEGL -l"$gl"
+        -DES="$es" -o "$bundle/es$es" "$base/probes/gles.c" -lEGL -l"$gl"
 done
 tar --owner=0 --group=0 -C "$bundle" -czf timelm-e10.tar.gz .
