@@ -34,3 +34,15 @@ static uint32_t image_bytes(int w, int h, unsigned format, unsigned type, unsign
     uint32_t row = w*size;
     return h ? ((row+align-1)&~(align-1))*(h-1)+row : 0;
 }
+
+/* Counts for ES1 light, material, fog, texture and point vectors. */
+static unsigned vector_count(unsigned p)
+{
+    switch (p) {
+    case 0x1200: case 0x1201: case 0x1202: case 0x1203: /* light colors, position */
+    case 0x1600: case 0x1602: case 0x0b53: case 0x0b66:
+    case 0x2201: case 0x8b9d: case 0x8626: return 4;
+    case 0x1204: case 0x8129: return 3;
+    default: return 1;
+    }
+}

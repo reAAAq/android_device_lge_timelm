@@ -5,7 +5,7 @@
 #include "ops.h"
 #include "formats.h"
 
-enum { POSITION=0, NORMAL=1, COLOR=2, TEX=3, ATTR=11, LIMIT=ATTR+16 };
+enum { POSITION=0, NORMAL=1, COLOR=2, TEX=3, ATTR=11, POINT=ATTR+16, LIMIT=POINT+1 };
 struct array {
     const void *ptr;
     unsigned size, type, normalized, stride, buffer, enabled;
@@ -53,6 +53,7 @@ static void enable_attrib(GLuint idx, int on)
 static void enable_array(GLenum which, int on)
 {
     switch (which) {
+    case GL_POINT_SIZE_ARRAY_OES: state->array[POINT].enabled = on; break;
     case GL_VERTEX_ARRAY: state->array[POSITION].enabled = on; break;
     case GL_NORMAL_ARRAY: state->array[NORMAL].enabled = on; break;
     case GL_COLOR_ARRAY: state->array[COLOR].enabled = on; break;
@@ -105,6 +106,29 @@ void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean norm, GLsizei 
 {
     if (i >= 16) { fail_gl(GL_INVALID_VALUE); return; }
     array(ATTR+i,n,t,norm,s,p);
+}
+
+void glPointSizePointerOES(GLenum type, GLsizei stride, const void *data)
+{
+    array(POINT,1,type,0,stride,data);
+}
+void glGetPointerv(GLenum pname, void **ptr)
+{
+    unsigned i;
+    switch (pname) {
+    case GL_VERTEX_ARRAY_POINTER: i=POSITION; break;
+    case GL_COLOR_ARRAY_POINTER: i=COLOR; break;
+    case GL_NORMAL_ARRAY_POINTER: i=NORMAL; break;
+    case GL_TEXTURE_COORD_ARRAY_POINTER: i=TEX+state->unit; break;
+    case GL_POINT_SIZE_ARRAY_POINTER_OES: i=POINT; break;
+    default: fail_gl(GL_INVALID_ENUM); return;
+    }
+    *ptr=(void *)state->array[i].ptr;
+}
+void glGetVertexAttribPointerv(GLuint i, GLenum pname, void **ptr)
+{
+    if (i>=16 || pname!=0x8645) { fail_gl(GL_INVALID_VALUE); return; }
+    *ptr=(void *)state->array[ATTR+i].ptr;
 }
 
 /* Client memory is sampled at draw time. A VBO pointer is a byte offset. */
@@ -227,6 +251,7 @@ void (*lookup(const char *name))(void)
     if (!name) return NULL;
 #define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
 #include "lookup.inc"
+    ENTRY(glGetPointerv) ENTRY(glPointSizePointerOES) ENTRY(glGetVertexAttribPointerv)
     ENTRY(glGetError) ENTRY(glGetString) ENTRY(glVertexPointer) ENTRY(glColorPointer)
     ENTRY(glNormalPointer) ENTRY(glTexCoordPointer) ENTRY(glVertexAttribPointer)
     ENTRY(glDrawArrays) ENTRY(glDrawElements) ENTRY(glReadPixels)

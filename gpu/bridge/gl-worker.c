@@ -11,9 +11,9 @@ static int vertex_array(const uint32_t *a, const void *data, uint32_t bytes)
 {
     /* Preserve each snapshot even when a large draw spans multiple batches.
      * The client resends every enabled descriptor on the next draw. */
-    static void *arrays[27];
+    static void *arrays[28];
     unsigned slot = a[0];
-    if (slot >= 27 || a[1] > 4 || !a[1] || a[8] >= 8) return 0;
+    if (slot >= 28 || a[1] > 4 || !a[1] || a[8] >= 8) return 0;
     const void *ptr;
     if (a[5]) {
         if (bytes) return 0;
@@ -30,6 +30,7 @@ static int vertex_array(const uint32_t *a, const void *data, uint32_t bytes)
     if (slot == 0) glVertexPointer(a[1],a[2],a[4],ptr);
     else if (slot == 1) glNormalPointer(a[2],a[4],ptr);
     else if (slot == 2) glColorPointer(a[1],a[2],a[4],ptr);
+    else if (slot == 27) glPointSizePointerOES(a[2],a[4],ptr);
     else if (slot < 11) {
         glClientActiveTexture(GL_TEXTURE0+slot-3);
         glTexCoordPointer(a[1],a[2],a[4],ptr);

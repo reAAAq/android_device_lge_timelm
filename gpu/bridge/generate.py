@@ -57,10 +57,13 @@ for name, (ret, types) in sorted(methods.items()):
             kind, size = "input", f"(uint64_t)x1*{k*k if 'Matrix' in name else k}"
         elif re.fullmatch(r"glVertexAttrib[1-4]fv", name):
             kind, size = "input", name[-3]
-        elif re.fullmatch(r"glTexParameter[fix]v", name):
-            kind, size = "input", "(x1 == 0x8b9d ? 4 : 1)"
-        elif re.fullmatch(r"glTexEnv[fix]v", name):
-            kind, size = "input", "(x1 == GL_TEXTURE_ENV_COLOR ? 4 : 1)"
+        elif re.fullmatch(r"gl(Get)?(Light|Material|TexParameter|TexEnv|VertexAttrib)[fix]v", name):
+            kind = "output" if name.startswith("glGet") else "input"
+            size = "vector_count(x1)"
+        elif re.fullmatch(r"gl(Fog|LightModel|PointParameter)[fx]v", name):
+            kind, size = "input", "vector_count(x0)"
+        elif name in ("glCompressedTexImage2D", "glCompressedTexSubImage2D"):
+            kind, size = "input", f"x{len(types)-2}"
         elif re.fullmatch(r"glGetClipPlane[fx]", name):
             kind, size = "output", "4"
         elif re.fullmatch(r"glClipPlane[fx]", name):
@@ -89,10 +92,12 @@ for name, (ret, types) in sorted(methods.items()):
     body = hooks.get(name, "")
     if size:
         idx = len(types)-1
-        body += f"uint64_t n=({size})*sizeof(*x{idx});"
+        elem = "1u" if "GLvoid" in types[-1] else f"sizeof(*x{idx})"
+        body += f"uint64_t n=({size})*{elem};"
         body += f"if(n>REGION-sizeof(struct command)||(n&&!x{idx})){{fail_gl(GL_INVALID_VALUE);return;}}"
         expr = re.sub(r"\bx(\d+)", r"a[\1]", size)
-        check = f"uint64_t n=({expr})*sizeof({types[-1].replace('const ', '').replace('*','').strip()});"
+        elem = "1u" if "GLvoid" in types[-1] else f"sizeof({types[-1].replace('const ', '').replace('*','').strip()})"
+        check = f"uint64_t n=({expr})*{elem};"
         if kind == "input":
             send = f"x{idx},n"
             check += "if(n!=cmd->bytes)return 0;"
