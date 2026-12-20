@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <cutils/ashmem.h>
+#include <cutils/log.h>
+#include "gralloc_priv.h"
+#include "gr.h"
+#include "scanout.h"
+
+// Use the platform mapper and the same single-fd private_handle_t ABI
+// for all ordinary layer allocations, including KGSL imports.
+int gralloc_register_buffer(const gralloc_module_t *, buffer_handle_t);
+int gralloc_unregister_buffer(const gralloc_module_t *, buffer_handle_t);
+int gralloc_lock(const gralloc_module_t *, buffer_handle_t, int, int, int, int, int, void **);
+int gralloc_unlock(const gralloc_module_t *, buffer_handle_t);
+int openFramebuffer(const hw_module_t *, hw_device_t **);
+
+static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
+                    buffer_handle_t *out, int *stride) {
+    if (!out || !stride || w <= 0 || h <= 0) return -EINVAL;
+    if (usage & GRALLOC_USAGE_HW_FB) {
+        if (w != WIDTH || h != HEIGHT || format != HAL_PIXEL_FORMAT_RGBX_8888)
+            return -EINVAL;
+        return acquireScanout(out, stride);
+    }
+    int bpp;
+    switch (format) {
+    case HAL_PIXEL_FORMAT_RGBA_8888:
+    case HAL_PIXEL_FORMAT_RGBX_8888:
+    case HAL_PIXEL_FORMAT_BGRA_8888: bpp = 4; break;
+    case HAL_PIXEL_FORMAT_RGB_888: bpp = 3; break;
+    case HAL_PIXEL_FORMAT_RGB_565:
+    case HAL_PIXEL_FORMAT_RGBA_5551:
+    case HAL_PIXEL_FORMAT_RGBA_4444: bpp = 2; break;
+    default: return -EINVAL;
+    }
+    uint64_t row = ((uint64_t)w * bpp + 3) & ~3ULL;
+    if (row > (INT_MAX - PAGE_SIZE) / (unsigned)h) return -EINVAL;
+    size_t bytes = roundUpToPageSize(row * h);
+    int fd = ashmem_create_region("gralloc-buffer", bytes);
+    if (fd < 0) return -errno;
+    private_handle_t *handle = new private_handle_t(fd, bytes, 0);
+    int err = mapBuffer(reinterpret_cast<gralloc_module_t *>(dev->common.module), handle);
+    if (err) {
+        close(fd);
+        delete handle;
+        return err;
+    }
+    *stride = row / bpp;
+    *out = handle;
+    return 0;
+}
+
+static bool isScanout(buffer_handle_t h) {
+    return (static_cast<const private_handle_t *>(h)->flags &
+            private_handle_t::PRIV_FLAGS_FRAMEBUFFER) != 0;
+}
+static int release(alloc_device_t *dev, buffer_handle_t h) {
+    if (private_handle_t::validate(h)) return -EINVAL;
+    if (isScanout(h)) return releaseScanout(h);
+    private_handle_t *p = static_cast<private_handle_t *>(const_cast<native_handle_t *>(h));
+    int err = terminateBuffer(reinterpret_cast<gralloc_module_t *>(dev->common.module), p);
+    close(p->fd);
+    delete p;
+    return err;
+}
+static int attach(const gralloc_module_t *m, buffer_handle_t h) {
+    if (private_handle_t::validate(h) || isScanout(h)) return -EINVAL;
+    return gralloc_register_buffer(m, h);
+}
+static int detach(const gralloc_module_t *m, buffer_handle_t h) {
+    if (private_handle_t::validate(h) || isScanout(h)) return -EINVAL;
+    return gralloc_unregister_buffer(m, h);
+}
+static int lockBuffer(const gralloc_module_t *m, buffer_handle_t h, int usage,
+                      int x, int y, int w, int height, void **addr) {
+    if (!addr || private_handle_t::validate(h)) return -EINVAL;
+    if (isScanout(h)) return lockScanout(h, usage, addr);
+    return gralloc_lock(m, h, usage, x, y, w, height, addr);
+}
+static int unlockBuffer(const gralloc_module_t *m, buffer_handle_t h) {
+    if (private_handle_t::validate(h)) return -EINVAL;
+    if (isScanout(h)) return unlockScanout(h);
+    return gralloc_unlock(m, h);
+}
+static int closeAllocator(hw_device_t *dev) { free(dev); return 0; }
+static int openDevice(const hw_module_t *m, const char *name, hw_device_t **out) {
+    if (!out || !name) return -EINVAL;
+    if (!strcmp(name, GRALLOC_HARDWARE_FB0)) return openFramebuffer(m, out);
+    if (strcmp(name, GRALLOC_HARDWARE_GPU0)) return -EINVAL;
+    alloc_device_t *dev = static_cast<alloc_device_t *>(calloc(1, sizeof(*dev)));
+    if (!dev) return -ENOMEM;
+    dev->common.tag = HARDWARE_DEVICE_TAG;
+    dev->common.module = const_cast<hw_module_t *>(m);
+    dev->common.close = closeAllocator;
+    dev->alloc = allocate;
+    dev->free = release;
+    *out = &dev->common;
+    return 0;
+}
+
+static hw_module_methods_t methods = { open: openDevice };
+gralloc_module_t HAL_MODULE_INFO_SYM = {
+    common: {
+        tag: HARDWARE_MODULE_TAG,
+        version_major: 1,
+        version_minor: 0,
+        id: GRALLOC_HARDWARE_MODULE_ID,
+        name: "Timelm graphics allocator",
+        author: "Timelm",
+        methods: &methods
+    },
+    registerBuffer: attach,
+    unregisterBuffer: detach,
+    lock: lockBuffer,
+    unlock: unlockBuffer,
+};

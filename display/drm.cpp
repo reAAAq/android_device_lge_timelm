@@ -20,16 +20,26 @@
 #include "ion.h"
 #include <cutils/ashmem.h>
 #include <pthread.h>
-#include <sys/stat.h>
+#include <cutils/log.h>
+#include "gralloc_priv.h"
+#include "gr.h"
 
 namespace {
+enum { W=WIDTH, H=HEIGHT, MAX_IDS=64, SLOTS=2 };
+struct Buffer {
+    uint32_t id, pitch;
+    uint8_t *base;
+    int fd;
+    private_handle_t *owner;
+    bool locked;
+};
 struct Screen {
     int fd, current;
     bool simulated, syncOnly;
     unsigned frames;
     uint32_t connector, crtc;
     drm_mode_modeinfo mode;
-    Buffer b[2];
+    Buffer b[SLOTS];
 };
 static Screen screen;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -88,7 +98,11 @@ static bool allocate(Buffer &b) {
     if (b.fd<0) { NOTE("allocation failed fd=%d",b.fd); return false; }
     b.base=(uint8_t *)mmap(NULL,FRAME_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,b.fd,0);
     if (b.base==MAP_FAILED) { NOTE("mmap errno=%d",errno); return false; }
-    if (screen.simulated) return true;
+    if (screen.simulated) {
+        // Padding is outside the viewport and must survive normal rendering.
+        memset(b.base,0xa5,FRAME_BYTES);
+        return true;
+    }
     drm_prime_handle prime={};
     prime.fd=b.fd;
     if (call(screen.fd,DRM_IOCTL_PRIME_FD_TO_HANDLE,&prime,"PRIME import")<0) return false;
@@ -106,11 +120,11 @@ static bool modeset(Buffer &b) {
     c.set_connectors_ptr=(uintptr_t)&screen.connector; c.count_connectors=1;
     c.crtc_id=screen.crtc; c.fb_id=b.id; c.mode_valid=1; c.mode=screen.mode;
     if (KMS(SETCRTC,c)<0) return false;
-    NOTE("SETCRTC ok fb=%u",b.id);
+    if (screen.current<0) NOTE("SETCRTC ok fb=%u",b.id);
     return true;
 }
 static bool present(Buffer &b) {
-    if (screen.frames==0 || screen.syncOnly) return modeset(b);
+    if (screen.current<0 || screen.syncOnly) return modeset(b);
     drm_mode_crtc_page_flip f={};
     f.crtc_id=screen.crtc; f.fb_id=b.id; f.flags=DRM_MODE_PAGE_FLIP_EVENT; f.user_data=b.id;
     if (KMS(PAGE_FLIP,f)<0) {
@@ -137,57 +151,145 @@ static bool initScreen() {
         if (screen.fd<0) { NOTE("open card0 errno=%d",errno); return false; }
         if (!selectPanel()) return false;
     }
-    if (!allocate(screen.b[0]) || !allocate(screen.b[1])) return false;
-    if (screen.simulated) {
-        // Early SurfaceFlinger frames may be black or consist only of vertical bars.
-        // Require a two-dimensional pattern before accepting any virtual frames.
-        uint32_t *src=(uint32_t *)malloc(FRAME_BYTES);
-        if (!src) return false;
-        for (int y=0;y<HEIGHT;y++) for (int x=0;x<WIDTH;x++)
-            src[y*WIDTH+x]=(uint32_t)(y*977+x*13);
-        blit(src,screen.b[0]);
-        bool ok=checkRows(src,screen.b[0]);
-        free(src);
-        if (!ok) return false;
-        NOTE("PASS E8.6 coordinate grid 1080x2460");
-    }
+    for (int i=0;i<SLOTS;++i) if (!allocate(screen.b[i])) return false;
     return true;
 }
-static void draw(const uint32_t *pixels) {
-    if (failed || !pixels) return;
-    Buffer &b=screen.b[screen.current];
-    if (!screen.simulated && timelm::cpuAccess(b.fd,true)) { failed=true; return; }
-    blit(pixels,b);
-    if (!screen.simulated && timelm::cpuAccess(b.fd,false)) { failed=true; return; }
-    if (screen.simulated) {
-        if (screen.frames<3 && !checkRows((const uint32_t *)pixels,b)) {
-            NOTE("FAIL E8.6 virtual pixels"); failed=true; return;
-        }
-        if (screen.frames==2) NOTE("PASS E8.6 virtual stride and pixels");
-    } else {
-        if (!present(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
-        // Check the initial modeset once. Reading back a live scanout
-        // stalls SurfaceFlinger for several refresh cycles on this panel.
-        if (!screen.frames) {
-            drm_mode_crtc c={}; c.crtc_id=screen.crtc;
-            if (KMS(GETCRTC,c)<0 || c.fb_id!=b.id || !c.mode_valid ||
-                c.mode.hdisplay!=W || c.mode.vdisplay!=H) {
-                NOTE("FAIL E8.6 crtc fb=%u",c.fb_id); failed=true; return;
-            }
-            NOTE("GETCRTC frame=%u fb=%u active=1080x2460",screen.frames+1,c.fb_id);
-        }
+
+static void resetScreen() {
+    for (int i=0;i<SLOTS;++i) {
+        Buffer &b=screen.b[i];
+        if (b.base && b.base!=MAP_FAILED) munmap(b.base,FRAME_BYTES);
+        if (b.fd>=0) close(b.fd);
     }
-    ++screen.frames;
-    screen.current^=1;
+    // Closing the DRM file releases its remaining FB IDs and GEM references.
+    if (screen.fd>=0) close(screen.fd);
+    if (logfile) fclose(logfile);
+    logfile=NULL;
+    started=false;
 }
 
+static Buffer *findBuffer(buffer_handle_t h) {
+    if (started && h)
+        for (int i=0;i<SLOTS;++i)
+            if (screen.b[i].owner==h) return &screen.b[i];
+    return NULL;
 }
-void timelmPost(const void *pixels) {
-    pthread_mutex_lock(&lock);
-    if (!started) {
-        started=true;
-        if (!initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; }
+}
+
+int openScreen() {
+    Locker::Autolock guard(&lock);
+    if (started) return -EBUSY;
+    memset(&screen,0,sizeof(screen));
+    screen.fd=screen.current=-1;
+    for (int i=0;i<SLOTS;++i) screen.b[i].fd=-1;
+    if (!initScreen()) {
+        NOTE("FAIL display initialization");
+        resetScreen();
+        return -ENODEV;
     }
-    draw((const uint32_t *)pixels);
-    pthread_mutex_unlock(&lock);
+    started=true;
+    failed=false;
+    return 0;
+}
+
+int closeScreen(hw_device_t *dev) {
+    Locker::Autolock guard(&lock);
+    for (int i=0;i<SLOTS;++i) if (screen.b[i].owner) return -EBUSY;
+    resetScreen();
+    free(dev);
+    return 0;
+}
+
+int acquireScanout(buffer_handle_t *out, int *stride) {
+    Locker::Autolock guard(&lock);
+    if (!started || failed) return -ENODEV;
+    for (int i=0;i<SLOTS;++i) {
+        Buffer &b=screen.b[i];
+        if (b.owner || i==screen.current) continue;
+        int fd=dup(b.fd);
+        if (fd<0) return -errno;
+        b.owner=new private_handle_t(fd,FRAME_BYTES,private_handle_t::PRIV_FLAGS_FRAMEBUFFER);
+        b.owner->base=intptr_t(b.base);
+        *out=b.owner;
+        *stride=b.pitch/4;
+        NOTE("HW_FB slot=%d fb=%u stride=%d",i,b.id,*stride);
+        return 0;
+    }
+    return -ENOMEM;
+}
+
+int releaseScanout(buffer_handle_t h) {
+    Locker::Autolock guard(&lock);
+    Buffer *b=findBuffer(h);
+    if (!b) return -EINVAL;
+    if (b->locked) return -EBUSY;
+    close(b->owner->fd);
+    delete b->owner;
+    b->owner=NULL;
+    return 0;
+}
+
+int lockScanout(buffer_handle_t h, int usage, void **addr) {
+    Locker::Autolock guard(&lock);
+    Buffer *b=findBuffer(h);
+    if (!b || failed) return -EINVAL;
+    if (b->locked || ((usage & GRALLOC_USAGE_SW_WRITE_MASK) &&
+        screen.current>=0 && &screen.b[screen.current]==b)) return -EBUSY;
+    int err=screen.simulated ? 0 : timelm::cpuAccess(b->fd,true);
+    if (err) { NOTE("CPU begin=%d",err); return err; }
+    b->locked=true;
+    *addr=b->base;
+    return 0;
+}
+
+int unlockScanout(buffer_handle_t h) {
+    Locker::Autolock guard(&lock);
+    Buffer *b=findBuffer(h);
+    if (!b || !b->locked) return -EINVAL;
+    int err=screen.simulated ? 0 : timelm::cpuAccess(b->fd,false);
+    if (err) { NOTE("CPU end=%d",err); return err; }
+    b->locked=false;
+    return 0;
+}
+
+int postScanout(framebuffer_device_t *, buffer_handle_t h) {
+    Locker::Autolock guard(&lock);
+    Buffer *b=findBuffer(h);
+    if (!b || b->locked || failed) return -EINVAL;
+    int index=b-screen.b;
+    if (screen.simulated) {
+        if (screen.frames<3) {
+            if (index==screen.current) { NOTE("FAIL repeated slot"); return -EINVAL; }
+            for (int y=0;y<H;y++) {
+                const uint32_t *row=(const uint32_t *)(b->base+y*b->pitch);
+                for (int x=W;x<STRIDE;x++) if (row[x]!=0xa5a5a5a5u) {
+                    NOTE("FAIL row padding y=%d x=%d",y,x);
+                    failed=true;
+                    return -EINVAL;
+                }
+            }
+            if (screen.frames==2) NOTE("PASS virtual RGBX8888 %dx%d stride=%d alternating",W,H,STRIDE);
+        }
+    } else {
+        // CM9 has no release fences. Complete the flip before returning
+        // the old front to FramebufferNativeWindow for CPU writes.
+        if (!present(*b)) {
+            NOTE("FAIL present fb=%u",b->id);
+            failed=true;
+            return -EIO;
+        }
+        if (screen.current<0) {
+            drm_mode_crtc c={}; c.crtc_id=screen.crtc;
+            if (KMS(GETCRTC,c)<0 || c.fb_id!=b->id || !c.mode_valid ||
+                c.mode.hdisplay!=W || c.mode.vdisplay!=H) {
+                NOTE("FAIL initial CRTC fb=%u",c.fb_id);
+                failed=true;
+                return -EIO;
+            }
+            NOTE("GETCRTC fb=%u active=%dx%d",c.fb_id,W,H);
+        }
+    }
+    screen.current=index;
+    ++screen.frames;
+    return 0;
 }

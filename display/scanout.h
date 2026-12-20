@@ -1,23 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 #ifndef TIMELM_SCANOUT_H
 #define TIMELM_SCANOUT_H
-#include <stdint.h>
-#include <string.h>
+#include <hardware/gralloc.h>
 #include "display.h"
 
-enum { W=WIDTH, H=HEIGHT, MAX_IDS=64 };
-struct Buffer {
-    uint32_t id, pitch;
-    uint8_t *base;
-    int fd;
-};
-static void blit(const uint32_t *src, Buffer &b) {
-    for (int y=0; y<H; ++y)
-        memcpy(b.base+y*b.pitch,src+y*W,W*4);
-}
-static bool checkRows(const uint32_t *src, const Buffer &b) {
-    for (int y=0; y<H; ++y)
-        if (memcmp(b.base+y*b.pitch,src+y*W,W*4)) return false;
-    return true;
-}
+// Only FramebufferNativeWindow allocates HW_FB buffers. The DRM file
+// stays local to SurfaceFlinger, including when a layer crosses Binder.
+int openScreen();
+int closeScreen(hw_device_t *);
+int acquireScanout(buffer_handle_t *, int *);
+int releaseScanout(buffer_handle_t);
+int lockScanout(buffer_handle_t, int usage, void **);
+int unlockScanout(buffer_handle_t);
+int postScanout(framebuffer_device_t *, buffer_handle_t);
 #endif
