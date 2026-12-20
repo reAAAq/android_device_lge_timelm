@@ -227,9 +227,18 @@ int bt_disable() {
         goto out;
     }
 
-    if (set_bluetooth_power(0) < 0) {
-        goto out;
+    /* The line discipline closes asynchronously. Keep power applied until
+     * the HCI endpoint disappears or the bounded shutdown window expires. */
+    int tries;
+    for (tries = 0; tries < 100; ++tries) {
+        if (access("/sys/class/bluetooth/hci0", F_OK) < 0 && errno == ENOENT)
+            break;
+        usleep(20000);
     }
+    if (tries == 100)
+        LOGW("HCI UART did not unregister before power-off");
+    if (set_bluetooth_power(0) < 0)
+        goto out;
     ret = 0;
 
 out:
