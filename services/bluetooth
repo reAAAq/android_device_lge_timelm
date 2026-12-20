@@ -7,7 +7,7 @@ set -eu
 rf=/sys/class/rfkill/rfkill0
 [ "$(cat "$rf/name")" = bt_power ] && [ "$(cat "$rf/type")" = bluetooth ]
 [ "$(cat "$rf/state")" = 0 ]
-grep -q '^n_hci ' /proc/tty/ldiscs
+[ -x /bin/geni-vote ]
 tty=/sys/class/tty/ttyHS0
 [ "$(basename "$(readlink "$tty/device/driver")")" = msm_geni_serial ]
 pair=$(cat "$tty/dev")

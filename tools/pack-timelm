@@ -75,12 +75,20 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
                     "bin/busybox", "bin/sh", "bin/dropbearkey", "bin/usb-debug", "sbin/dropbear",
                     "bin/system-map", "bin/system-failure", "bin/to-recovery"} or name.startswith(
                         ("lib/", "root/.ssh/", "etc/", "var/", "usr/", "dev/")) or name == "root/.ssh":
+            if name == "lib/timelm/geni-h4":
+                continue
             if name == "bin/usb-debug":
                 data = data.replace(b"V60 CM7 test NCM", b"V60 CM10.1 NCM")
             check(len(data) > 0 or not stat.S_ISREG(f[1]), "empty "+name)
             record(name, f[1], data, f[2], f[3], f[9], f[10])
             if name == "bin/system-map":
                 (out/"system-map").write_bytes(data)
+    # Run the one native UART ioctl without requiring a second C runtime.
+    vote = Path(__file__).resolve().parents[1]/"hardware/bluetooth/geni-vote.S"
+    sp.run(["aarch64-linux-gnu-as", "-o", temp/"vote.o", vote], check=True)
+    sp.run(["aarch64-linux-gnu-ld", "-static", "-s", "-z", "noexecstack",
+            "-o", temp/"vote", temp/"vote.o"], check=True)
+    record("bin/geni-vote", stat.S_IFREG | 0o755, (temp/"vote").read_bytes())
     # The legacy adbd falls back to unauthenticated TCP on kernels without
     # android_adb. Only expose the key-authenticated USB transport here.
     for path in sorted(a.root.rglob("*")):
