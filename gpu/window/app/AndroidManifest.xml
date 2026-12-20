@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.cyanogenmod.timelm.gpu" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10" />
+    <application android:label="Timelm GPU" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:debuggable="false">
+        <activity android:name=".Vista" android:launchMode="singleTask"
+            android:configChanges="orientation|keyboardHidden" android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
