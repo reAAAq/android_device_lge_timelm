@@ -77,6 +77,13 @@ def merge(work, src, cm):
             raise ValueError(f'Unexpected merge in {rel}, verify the three revisions')
         pending = iter(rules)
         text = region.sub(lambda m: resolve(next(pending), m[1], m[3]), text)
+        if file.stem == 'AudioService':
+            # CM9 creates the themed panel on the handler after the first
+            # adjustment. Treat that initial state as a hidden MIUI panel.
+            guard = 'if (! mVolumePanel.isVisible())'
+            if text.count(guard) != 1:
+                raise ValueError('Unexpected MIUI volume panel guard')
+            text = text.replace(guard, 'if (mVolumePanel == null || !mVolumePanel.isVisible())')
         # Source provenance annotations have no runtime behavior.
         text = re.sub(r'(?m)^[ \t]*import android\.annotation\.MiuiHook[^;]*;\n', '', text)
         text = re.sub(r'@(?:android\.annotation\.)?MiuiHook\([^)\n]*\)[ \t]*', '', text)
