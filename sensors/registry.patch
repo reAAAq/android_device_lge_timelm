@@ -1,0 +1,20 @@
+--- a/hexagonrpcd/rpcd_builder.c
++++ b/hexagonrpcd/rpcd_builder.c
+@@ -32,0 +33 @@
++#define SNS_REG_VERSION		"/sensors/sns_reg_version"
+@@ -113,0 +115 @@
++	char *sns_version;
+@@ -118,0 +121,5 @@
++	sns_version = malloc(n_prefix + sizeof(SNS_REG_VERSION));
++	if (!sns_version)
++		return NULL;
++	strcpy(sns_version, prefix);
++	strcat(sns_version, SNS_REG_VERSION);
+@@ -165 +172,2 @@
+-					hfs_mkdir("registry", 1,
++					hfs_mkdir("registry", 2,
++						hfs_map("sns_reg_version", sns_version),
+@@ -176 +184,2 @@
+-				hfs_mkdir("registry", 1,
++				hfs_mkdir("registry", 2,
++					hfs_map("sns_reg_version", sns_version),

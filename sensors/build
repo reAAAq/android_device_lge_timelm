@@ -1,0 +1,28 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build from a pinned checkout of https://github.com/linux-msm/hexagonrpc.
+set -euo pipefail
+base=$(cd "$(dirname "$0")" && pwd)
+out=$PWD/timelm-sdsp
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git -C "${1:?hexagonrpc checkout}" archive 3702396f3ef64a9e56af3aabc4d926f7007dd7ea | tar -xf - -C "$tmp"
+cd "$tmp"
+git apply --unidiff-zero "$base/registry.patch"
+python3 - <<'PY'
+from pathlib import Path
+def change(path, before, after):
+    file = Path(path)
+    text = file.read_text()
+    if text.count(before) != 1:
+        raise SystemExit("Unexpected upstream source " + path)
+    file.write_text(text.replace(before, after))
+for path in ['hexagonrpcd/rpcd.c', 'libhexagonrpc/hexagonrpc.c', 'hexagonrpcd/apps_mem.c']:
+    change(path, '#include <misc/fastrpc.h>', '#include "timelm_rpc.h"')
+change("libhexagonrpc/hexagonrpc.c", "ioctl(fd, FASTRPC_IOCTL_INVOKE, (__u64) &invoke)", "tl_invoke(fd, &invoke)")
+change("hexagonrpcd/apps_mem.c", "ioctl(ctx->fd, FASTRPC_IOCTL_MMAP, &mmap)", "tl_mmap(ctx->fd, &mmap)")
+change("hexagonrpcd/rpcd.c", "ioctl(fd, FASTRPC_IOCTL_INIT_ATTACH_SNS, NULL)", "tl_attach_sensor(fd)")
+change("hexagonrpcd/rpcd.c", "if (!fastrpc_node) {", "if (!fastrpc_node || !attach_sns || create_shell || n_progs) {")
+PY
+zig cc -target aarch64-linux-musl -static -O2 -Iinclude -I"$base" -o "$out" \
+    libhexagonrpc/*.c libhexagonrpc/interface/*.c hexagonrpcd/*.c hexagonrpcd/interface/*.c
