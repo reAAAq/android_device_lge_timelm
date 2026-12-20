@@ -7,7 +7,7 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.sf.lcd_density=320 \
+    ro.sf.lcd_density=480 \
     ro.config.disable_hw_accel=true \
     dalvik.vm.heapsize=48m \
     ro.radio.noril=true

@@ -18,12 +18,12 @@ int mapFrameBufferLocked(private_module_t *m) {
     m->framebuffer = new private_handle_t(-1, FRAME_BYTES, private_handle_t::PRIV_FLAGS_FRAMEBUFFER);
     m->info.xres = WIDTH;
     m->info.yres = HEIGHT;
-    m->info.bits_per_pixel = 16;
-    m->finfo.line_length = WIDTH * 2;
+    m->info.bits_per_pixel = 32;
+    m->finfo.line_length = WIDTH * 4;
     m->numBuffers = 1; // gralloc allocates independent ashmem back buffers
-    m->xdpi = m->ydpi = 320.0f;
+    m->xdpi = m->ydpi = DENSITY;
     m->fps = 60.0f;
-    LOGI("DSI display %dx%d RGB565", WIDTH, HEIGHT);
+    LOGI("DSI display %dx%d RGBX8888", WIDTH, HEIGHT);
     return 0;
 }
 
@@ -63,7 +63,7 @@ int fb_device_open(const hw_module_t *module, const char *name, hw_device_t **ou
     const_cast<uint32_t&>(d->width) = WIDTH;
     const_cast<uint32_t&>(d->height) = HEIGHT;
     const_cast<int&>(d->stride) = WIDTH;
-    const_cast<int&>(d->format) = HAL_PIXEL_FORMAT_RGB_565;
+    const_cast<int&>(d->format) = HAL_PIXEL_FORMAT_RGBX_8888;
     const_cast<float&>(d->xdpi) = m->xdpi;
     const_cast<float&>(d->ydpi) = m->ydpi;
     const_cast<float&>(d->fps) = m->fps;

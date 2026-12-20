@@ -98,11 +98,11 @@ static bool allocate(Buffer &b) {
     if (b.base==MAP_FAILED) { NOTE("mmap2 errno=%d",errno); return false; }
     b.pitch=d.pitch;
     drm_mode_fb_cmd2 f={};
-    f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XRGB8888;
+    f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XBGR8888;
     f.handles[0]=d.handle; f.pitches[0]=d.pitch;
     if (KMS(ADDFB2,f)<0) return false;
     b.id=f.fb_id;
-    NOTE("XRGB8888 fb=%u pitch=%u size=%lu",b.id,b.pitch,(unsigned long)d.size);
+    NOTE("XBGR8888 fb=%u pitch=%u size=%lu",b.id,b.pitch,(unsigned long)d.size);
     return true;
 }
 static bool modeset(Buffer &b) {
@@ -134,7 +134,6 @@ static bool present(Buffer &b) {
 }
 static bool initScreen() {
     logfile=fopen("/data/e84/kms.log","w");
-    initializeColors();
     screen.simulated=access("/data/e84/virtual",F_OK)==0;
     if (!screen.simulated) {
         screen.fd=open("/dev/dri/card0",O_RDWR|O_CLOEXEC);
@@ -146,27 +145,27 @@ static bool initScreen() {
     if (screen.simulated) {
         // Early SurfaceFlinger frames may be black or consist only of vertical bars.
         // Require a two-dimensional pattern before accepting any virtual frames.
-        uint16_t *src=(uint16_t *)malloc(FRAME_BYTES);
+        uint32_t *src=(uint32_t *)malloc(FRAME_BYTES);
         if (!src) return false;
         for (int y=0;y<HEIGHT;y++) for (int x=0;x<WIDTH;x++)
-            src[y*WIDTH+x]=(uint16_t)(y*977+x*13);
-        scale(src,screen.b[0]);
-        bool ok=checkScale(src,screen.b[0]);
+            src[y*WIDTH+x]=(uint32_t)(y*977+x*13);
+        blit(src,screen.b[0]);
+        bool ok=checkRows(src,screen.b[0]);
         free(src);
         if (!ok) return false;
         NOTE("PASS E8.6 coordinate grid 1080x2460");
     }
     return true;
 }
-static void draw(const uint16_t *pixels) {
+static void draw(const uint32_t *pixels) {
     if (failed || !pixels) return;
     Buffer &b=screen.b[screen.current];
-    scale(pixels,b);
+    blit(pixels,b);
     if (screen.simulated) {
-        if (screen.frames<3 && !checkScale((const uint16_t *)pixels,b)) {
-            NOTE("FAIL E8.6 virtual scale"); failed=true; return;
+        if (screen.frames<3 && !checkRows((const uint32_t *)pixels,b)) {
+            NOTE("FAIL E8.6 virtual pixels"); failed=true; return;
         }
-        if (screen.frames==2) NOTE("PASS E8.6 virtual stride and scaling");
+        if (screen.frames==2) NOTE("PASS E8.6 virtual stride and pixels");
     } else {
         if (!present(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
         // Check the initial modeset once. Reading back a live scanout
@@ -191,6 +190,6 @@ void timelmPost(const void *pixels) {
         started=true;
         if (!initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; }
     }
-    draw((const uint16_t *)pixels);
+    draw((const uint32_t *)pixels);
     pthread_mutex_unlock(&lock);
 }
