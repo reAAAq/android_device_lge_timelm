@@ -68,6 +68,7 @@ Only the VM generates test touches.
 | Data | Installed SpareParts through PackageManager. APK digest and app UID survived multiple boots on the scoped ext4 mount | Other filesystem layouts and encrypted storage |
 | Wireless | CM7 WifiService enables the QCA6390, returns scan results and shuts down the supplicant | Association, IP configuration and data transfer |
 | Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
+| Bluetooth | H4 controller version read, hci0 registration, two Binder enable/disable cycles. Adapter reached connectable mode and the UART was released | HCI command 0x0c24 timed out on both cycles. Firmware setup, pairing, transfers and audio remain unverified |
 | Audio | ADSP reaches ONLINE, drivers load | WCD938x SoundWire receive enumeration, ALSA card, routes and HAL |
 | Sensors | Real SensorManager events for acceleration, angular velocity, magnetic field, gravity, ambient light and proximity | Accuracy, axis orientation and power characterization |
 | Suspend | Screen and backlight turn off and recover under PowerManager. RTC alarm expires | USB controller rejects deep suspend on the tethered test bench |
