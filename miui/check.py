@@ -25,6 +25,22 @@ def require(condition, reason):
         raise SystemExit('FAIL ' + reason)
 
 
+def check_sdk():
+    obj = out / 'target/common/obj'
+    reference = Path(os.environ['CM9']) / 'frameworks/base/api/current.txt'
+    require((obj / 'PACKAGING/public_api.txt').read_bytes() == reference.read_bytes(),
+            'public API differs from CM9')
+    for target in ['checkapi-current', 'checkapi-last']:
+        require((obj / 'PACKAGING' / (target + '-timestamp')).is_file(), target)
+    stubs = obj / 'JAVA_LIBRARIES/android_stubs_current_intermediates/src'
+    resources = (stubs / 'android/content/res/Resources.java').read_text().split()
+    text = ' '.join(resources)
+    require('public final class Theme' in text and
+            'public final android.content.res.Resources.Theme newTheme()' in text,
+            'theme API in generated SDK stubs')
+    print('PASS CM9 public API and SDK theme declarations')
+
+
 def aapt(*args):
     return subprocess.check_output([
         'bwrap', '--unshare-all', '--die-with-parent', '--ro-bind', os.environ['ROOTFS'], '/',
@@ -76,6 +92,7 @@ def check_image():
 
 if __name__ == '__main__':
     subprocess.run(['python3', here.parent / 'tools/check-product.py', product], check=True)
+    check_sdk()
     check_packages()
     check_dex.check(product)
     check_image()
