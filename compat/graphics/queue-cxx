@@ -1,0 +1,33 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Adapt only the API 15 queue objects in the device output directory.
+set -eu
+src=$1
+dst=$2
+shift 2
+args=("$@")
+found=0
+for i in "${!args[@]}"; do
+    if [ "${args[i]}" = "$src" ]; then
+        args[i]=$dst
+        found=1
+    fi
+done
+test "$found" = 1
+case "$src" in
+    */SurfaceTexture.cpp)
+        grep -qF 'fence = mSlots[buf].mFence;' "$src"
+        sed -e '/^status_t SurfaceTexture::dequeueBuffer(/,/^}/ {
+            /status_t returnFlags(OK);/a\    sp<GraphicBuffer> timelmBuffer;
+            /fence = mSlots\[buf\].mFence;/a\        timelmBuffer=mSlots[buf].mGraphicBuffer;
+            /return returnFlags;/i\    if (timelmBuffer != NULL) {\n        int err=timelmWaitForScanout(timelmBuffer->handle);\n        if (err) { cancelBuffer(*outBuf); return err; }\n    }
+        }' "$src" >"$dst"
+        grep -qF 'timelmWaitForScanout' "$dst" ;;
+    */FramebufferNativeWindow.cpp)
+        sed '/if (buffers\[1\] != NULL)/,+1 {
+            /grDev->free(grDev, buffers\[1\]->handle);/a\        if (buffers[2] != NULL) grDev->free(grDev, buffers[2]->handle);
+        }' "$src" >"$dst"
+        grep -qF 'buffers[2]' "$dst" ;;
+    *) exit 2 ;;
+esac
+exec "${args[@]}"

@@ -53,3 +53,21 @@ $(timelm_hwui_objects): $(addprefix $(TARGET_DEVICE_DIR)/,BoardConfig.mk Android
 timelm_framework := $(call intermediates-dir-for,JAVA_LIBRARIES,framework,,COMMON)/classes-full-debug.jar
 $(timelm_framework): $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
 $(timelm_framework): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
+
+# Build temporary inputs for the API 15 queue, keeping framework files pristine.
+timelm_gfx := $(TARGET_DEVICE_DIR)/compat/graphics
+timelm_objs := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES
+timelm_fb := $(timelm_objs)/libui_intermediates
+timelm_gui := $(timelm_objs)/libgui_intermediates
+timelm_dh := $(timelm_objs)/libsurfaceflinger_intermediates/DisplayHardware
+timelm_fbh := $(timelm_fb)/timelm-framebuffer.h
+$(timelm_fbh): frameworks/base/include/ui/FramebufferNativeWindow.h $(TARGET_DEVICE_DIR)/AndroidBoard.mk
+	@mkdir -p $(dir $@)
+	@sed 's/^#define NUM_FRAME_BUFFERS  *2$$/#define NUM_FRAME_BUFFERS 3/' $< >$@
+	@grep -q '^#define NUM_FRAME_BUFFERS 3$$' $@
+$(timelm_fb)/FramebufferNativeWindow.o $(timelm_dh)/DisplayHardware.o: $(timelm_fbh)
+$(timelm_fb)/FramebufferNativeWindow.o $(timelm_dh)/DisplayHardware.o: override PRIVATE_DEBUG_CFLAGS += -include $(timelm_fbh)
+$(timelm_fb)/FramebufferNativeWindow.o: $(timelm_gfx)/queue-cxx
+$(timelm_fb)/FramebufferNativeWindow.o: override PRIVATE_CXX := $(timelm_gfx)/queue-cxx frameworks/base/libs/ui/FramebufferNativeWindow.cpp $(timelm_fb)/timelm-window.cpp $(TARGET_CXX) -Iframeworks/base/libs/ui
+$(timelm_gui)/SurfaceTexture.o: $(timelm_gfx)/queue-cxx $(timelm_gfx)/queue.h $(TARGET_DEVICE_DIR)/AndroidBoard.mk
+$(timelm_gui)/SurfaceTexture.o: override PRIVATE_CXX := $(timelm_gfx)/queue-cxx frameworks/base/libs/gui/SurfaceTexture.cpp $(timelm_gui)/timelm-queue.cpp $(TARGET_CXX) -Iframeworks/base/libs/gui -include $(timelm_gfx)/queue.h
