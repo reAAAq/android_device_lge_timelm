@@ -12,7 +12,7 @@ service dbus /system/bin/dbus-daemon --system --nofork
     disabled
     oneshot
 
-service hciattach /system/bin/hciattach -n /dev/ttyHS0 any 115200 flow
+service hciattach /system/bin/timelm-hci
     user bluetooth
     group bluetooth net_bt_admin
     disabled
@@ -24,12 +24,3 @@ service bluetoothd /system/bin/bluetoothd -n
     group bluetooth net_bt_admin misc
     disabled
     oneshot
-
-# Generic H4 lacks the in-band wake handshake expected by GENI. With the
-# default 150 ms autosuspend the first command after idle loses its reply.
-# Limit the clock vote to the lifetime of the attached serial controller.
-on property:init.svc.hciattach=running
-    write /sys/class/tty/ttyHS0/device/power/control on
-
-on property:init.svc.hciattach=stopped
-    write /sys/class/tty/ttyHS0/device/power/control auto

@@ -99,3 +99,12 @@ LOCAL_SRC_FILES := commands/TimelmPm.java
 LOCAL_JAVA_LIBRARIES := pm
 include $(BUILD_JAVA_LIBRARY)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := timelm-hci
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := bluetooth/attach.c
+LOCAL_CFLAGS := -Wall -Werror
+include $(BUILD_EXECUTABLE)
+endif

@@ -33,7 +33,7 @@ PRODUCT_PACKAGES += timelm-wifi-watch
 
 PRODUCT_PACKAGES += sensors.timelm
 
-PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
+PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig timelm-hci
 
 PRODUCT_PACKAGES += libaudio libaudiopolicy
 
