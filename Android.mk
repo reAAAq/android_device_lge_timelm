@@ -95,6 +95,7 @@ endif
 ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
 LOCAL_MODULE := timelm-sdcard
+LOCAL_MODULE_CLASS := EXECUTABLES
 LOCAL_MODULE_TAGS := optional
 # Linux 4.19 checks the negotiated max_write plus headers on every FUSE
 # read. Use all of CM9's existing 256 KiB + 128 request buffer after INIT.
