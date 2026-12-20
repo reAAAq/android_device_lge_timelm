@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run after entering the intended scene. Pull power.csv before the next run.
+set -eu
+cd /data/local/tmp/timelm-e105
+read -r pkg <trial.pkg
+[ -e triple ] && [ -e direct ] || exit 1
+grep -q "^$pkg " apps.list || exit 1
+foreground() {
+    dumpsys window | grep mCurrentFocus | grep -Fq "$pkg/" &&
+    dumpsys power | grep mPowerState= | grep SCREEN_BRIGHT_BIT | grep -q SCREEN_ON_BIT
+}
+foreground || { echo "Need a bright foreground window for $pkg" >&2; exit 1; }
+light_node=brightness
+. ./samples
+sample "$pkg" 22
+foreground || { echo "Reject sample: focus or display state changed" >&2; exit 1; }
+echo "Finished $pkg"
