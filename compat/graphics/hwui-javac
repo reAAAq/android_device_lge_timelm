@@ -17,12 +17,16 @@ for i in "${!args[@]}"; do
         if (!sIsAvailable) return false;
         if (sTimelmEnabled != null) return sTimelmEnabled;
         int uid = android.os.Process.myUid();
-        if (uid < 10000 || uid >= 20000) return false;
+        if (uid != 1000 && (uid < 10000 || uid >= 20000)) return false;
         String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
         String app = android.app.ActivityThread.currentPackageName();
         if (app == null) return false;
         boolean home = app.equals("com.cyanogenmod.trebuchet");
-        boolean selected = mode.equals(Integer.toString(uid)) || (home && mode.equals("home"));
+        boolean ui = mode.equals("ui") || mode.equals("apps");
+        boolean selected = uid == 1000 ? ui && app.equals("com.android.settings")
+                : mode.equals(Integer.toString(uid)) || mode.equals("apps")
+                || (home && (mode.equals("home") || ui))
+                || (ui && app.equals("com.android.systemui"));
         boolean enabled = selected && new java.io.File("/dev/socket/timelm_gpu").canWrite();
         sTimelmEnabled = enabled;
         return enabled;

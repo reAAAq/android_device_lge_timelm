@@ -23,17 +23,19 @@ static inline FILE *fopen(const char *path, const char *mode)
 {
     if (!strcmp(path, "/system/lib/egl/egl.cfg")) {
         const uid_t uid = getuid();
-        if (uid < 10000 || uid >= 20000 || access("/dev/socket/timelm_gpu", W_OK))
+        if ((uid != 1000 && (uid < 10000 || uid >= 20000)) || access("/dev/socket/timelm_gpu", W_OK))
             return NULL;
         char choice[PROPERTY_VALUE_MAX], app[16];
         property_get("debug.timelm.gpu", choice, "off");
         snprintf(app, sizeof(app), "%u", (unsigned)uid);
-        if (strcmp(choice, "apps") && strcmp(choice, app)) {
-            property_get("debug.timelm.hwui", choice, "off");
-            if (strcmp(choice, app) &&
-                (strcmp(choice, "home") || !timelmProcess("com.cyanogenmod.trebuchet")))
-                return NULL;
-        }
+        bool explicitGL=uid!=1000 && (!strcmp(choice,"apps") || !strcmp(choice,app));
+        property_get("debug.timelm.hwui", choice, "off");
+        bool all=!strcmp(choice,"apps"), ui=all || !strcmp(choice,"ui");
+        if (uid==1000) {
+            if (!ui || !timelmProcess("com.android.settings")) return NULL;
+        } else if (!explicitGL && !all && strcmp(choice,app) &&
+                   !((ui || !strcmp(choice,"home")) && timelmProcess("com.cyanogenmod.trebuchet")) &&
+                   !(ui && timelmProcess("com.android.systemui"))) return NULL;
     }
     return ::fopen(path, mode);
 }

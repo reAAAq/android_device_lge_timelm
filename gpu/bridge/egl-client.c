@@ -38,7 +38,7 @@ EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 #ifdef TIMELM_APPS
     // SurfaceFlinger, the boot animation and other system UIDs use libagl.
     uid_t uid = getuid();
-    if (uid < 10000 || uid > 19999 || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
+    if ((uid != 1000 && (uid < 10000 || uid > 19999)) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
 #endif
     return id == EGL_DEFAULT_DISPLAY ? DISPLAY : EGL_NO_DISPLAY;
 }

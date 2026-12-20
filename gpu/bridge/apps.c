@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The listener receives credentials from the kernel. Only a child running
-// under the peer UID may parse a request, map a buffer or initialize Mesa.
+// under an unprivileged UID may parse a request, map a buffer or initialize Mesa.
 #define _GNU_SOURCE
 #include <errno.h>
 #include <poll.h>
@@ -94,17 +94,20 @@ int serve_apps(int server, int (*run)(int))
         struct ucred peer;
         len = sizeof(peer);
         if (!getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &len) &&
-            len == sizeof(peer) && peer.uid >= 10000 && peer.uid <= 19999) {
-            int i = alloc_slot(peer.uid);
+            len == sizeof(peer) && (peer.uid == 1000 ||
+                                    (peer.uid >= 10000 && peer.uid <= 19999))) {
+            // Settings shares UID 1000. Never inherit system privileges.
+            uid_t render_uid = peer.uid == 1000 ? 9999 : peer.uid;
+            int i = alloc_slot(render_uid);
             if (i >= 0) {
                 pid_t pid = fork();
                 if (!pid) {
                     close(server);
                     close(exits);
                     if (sigprocmask(SIG_SETMASK, &old, NULL)) _exit(1);
-                    _exit(worker(client, peer.uid, parent, run));
+                    _exit(worker(client, render_uid, parent, run));
                 }
-                if (pid > 0) slots[i] = (struct slot){pid, peer.uid};
+                if (pid > 0) slots[i] = (struct slot){pid, render_uid};
             }
         }
         close(client);
