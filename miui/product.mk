@@ -18,6 +18,8 @@ PRODUCT_COPY_FILES += \
     vendor/timelm-miui/lib/libjni_resource_drm.so:system/lib/libjni_resource_drm.so \
     vendor/timelm-miui/lib/libshell.so:system/lib/libshell.so \
     vendor/timelm-miui/lib/libshell_jni.so:system/lib/libshell_jni.so \
+    vendor/timelm-miui/lib/libshellservice.so:system/lib/libshellservice.so \
+    vendor/timelm-miui/xbin/shelld:system/xbin/shelld \
     vendor/timelm-miui/media/bootanimation.zip:system/media/bootanimation.zip
 # The ICS find-copy-subdir-files macro also passes directories to acp.
 PRODUCT_COPY_FILES += $(foreach file,$(shell cd vendor/timelm-miui && \

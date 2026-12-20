@@ -33,6 +33,12 @@ service timelm_check /bin/sh /bin/timelm-check
     user root
     oneshot
 
+# MiuiHome requests miui.shell while binding gadgets on its main thread.
+service miui_shelld /system/xbin/shelld
+    class main
+    user system
+    group system
+
 service timelm_clock /bin/sh /system/bin/timelm-clock watch
     class main
     user root

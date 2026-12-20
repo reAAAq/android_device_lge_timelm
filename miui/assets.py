@@ -26,7 +26,8 @@ def stage_tree(src, target):
 stage_tree(donor / 'src/frameworks/miui/overlay/frameworks/base', dest / 'overlay/frameworks/base')
 for path in ['framework/framework-miui-res.apk', 'framework/miui-framework.jar',
              'etc/permissions/miui-framework.xml', 'lib/libjni_resource_drm.so',
-             'lib/libshell.so', 'lib/libshell_jni.so', 'media/bootanimation.zip']:
+             'lib/libshell.so', 'lib/libshell_jni.so', 'lib/libshellservice.so',
+             'xbin/shelld', 'media/bootanimation.zip']:
     copy(donor / 'system' / path, dest / path)
 for path in ['etc/license', 'media/theme', 'media/wallpaper', 'media/lockscreen']:
     stage_tree(donor / 'system' / path, dest / path)
