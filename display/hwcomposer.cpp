@@ -3,10 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <EGL/egl.h>
 #include <cutils/atomic.h>
 #include <cutils/log.h>
 #include "dpu.h"
+#include "rotation.h"
 
 namespace {
 struct Composer {
@@ -15,7 +17,27 @@ struct Composer {
     const hwc_procs_t *callbacks;
     hwc_layer_list_t *prepared;
     volatile int32_t software;
+    volatile int32_t held;
+    bool displayed;
+    int64_t freezeStart;
 };
+
+// Leave both the KMS front and EGL back buffer in place while the stock
+// rotation surface would cover the screen with an uninitialised texture.
+// Never change HWC_SKIP_LAYER or retain input handles across set().
+static bool keepFront(Composer *c, const hwc_layer_list_t *list) {
+    if (!c->displayed || !list ||
+        !timelm::snapshotOnTop(list->hwLayers,list->numHwLayers)) {
+        c->freezeStart=0;
+        return false;
+    }
+    timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t)) return false;
+    int64_t ms=(int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
+    if (!c->freezeStart) c->freezeStart=ms;
+    // Fail open if a different synthetic surface has matching geometry.
+    return ms-c->freezeStart<350;
+}
 
 int prepare(hwc_composer_device_t *device, hwc_layer_list_t *list) {
     Composer *c=reinterpret_cast<Composer *>(device);
@@ -39,13 +61,24 @@ int present(hwc_composer_device_t *device, hwc_display_t display,
     Composer *c=reinterpret_cast<Composer *>(device);
     bool overlay=list && c->prepared==list && list->numHwLayers;
     c->prepared=NULL;
-    if (!display && !surface && !list) return 0; // Display release.
+    if (!display && !surface && !list) {
+        c->displayed=false;
+        c->freezeStart=0;
+        return 0;
+    }
+    if (keepFront(c,list)) {
+        android_atomic_inc(&c->held);
+        return 0;
+    }
     if (!overlay) {
         android_atomic_inc(&c->software);
-        return eglSwapBuffers((EGLDisplay)display,(EGLSurface)surface) ? 0 : HWC_EGL_ERROR;
+        if (!eglSwapBuffers((EGLDisplay)display,(EGLSurface)surface)) return HWC_EGL_ERROR;
+        c->displayed=true;
+        return 0;
     }
     timelm::Request r={list,NULL,0};
     int err=c->gralloc->perform(c->gralloc,timelm::PRESENT,&r);
+    if (!err) c->displayed=true;
     // A failed real commit leaves the previous scanout intact. The mixer
     // latches into software mode. Request an immediate complete redraw.
     if (err && c->callbacks && c->callbacks->invalidate)
@@ -56,7 +89,7 @@ int present(hwc_composer_device_t *device, hwc_display_t display,
 void dump(hwc_composer_device_t *device, char *out, int size) {
     if (!out || size<=0) return;
     Composer *c=reinterpret_cast<Composer *>(device);
-    int n=snprintf(out,size,"  timelm HWC 0.1 software=%d\n",c->software);
+    int n=snprintf(out,size,"  timelm HWC 0.1 software=%d held=%d\n",c->software,c->held);
     if (n<=0 || n>=size) return;
     timelm::Request r={NULL,out+n,size-n};
     c->gralloc->perform(c->gralloc,timelm::REPORT,&r);
