@@ -6,7 +6,7 @@ out=${OUT:-$base/../.out}
 mesa="$out/dest/usr"
 bin="$out/bridge"
 mkdir -p "$bin"
-python3 "$base/generate.py" "$CM9/frameworks/base/opengl/include" "$bin"
+python3 "$base/generate.py" "$CM10/frameworks/native/opengl/include" "$bin"
 cd "$base"
 worker() {
     aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
@@ -17,17 +17,17 @@ worker() {
 }
 worker daemon.c apps.c egl-worker.c gl-worker.c -o "$bin/timelm-gpud"
 worker ../window/check-native.c -o "$bin/check-native"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM9" /src --ro-bind "$CM9_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM10_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM10" /src --ro-bind "$CM10_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
     --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
-    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /src/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.6/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
 plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
 flags=(-std=gnu99 -O2 -Wall -Werror -fPIC -fno-strict-aliasing -fno-short-enums -nostdinc
- -I/tmp/out -I/mnt -isystem "$(arm-linux-androideabi-gcc -print-file-name=include)" -I bionic/libm/include -I bionic/libc/include
+ -I/tmp/out -I/mnt -isystem "$(arm-linux-androideabi-gcc -print-file-name=include)" -I bionic/libm/include -I bionic/libm/include/arch/arm -I bionic/libc/include
  -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm
- -isystem frameworks/base/native/include -I frameworks/base/include -isystem system/core/include -I frameworks/base/opengl/include -I hardware/libhardware/include
- -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__)
+ -isystem frameworks/native/include -I frameworks/base/include -isystem system/core/include -I frameworks/native/opengl/include -I hardware/libhardware/include
+ -include build/core/combo/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__)
 crt=/home/admin/obj/lib
 libgcc=$(arm-linux-androideabi-gcc "${plat[@]}" -print-libgcc-file-name)
 link=(-nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined)
@@ -53,4 +53,4 @@ probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
-python3 "$base/symbols.py" "$CM9/frameworks/base/opengl/include" "$bin"
+python3 "$base/symbols.py" "$CM10/frameworks/native/opengl/include" "$bin"

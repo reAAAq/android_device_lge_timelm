@@ -6,24 +6,24 @@ bin="$OUT/window"
 mkdir -p "$bin"
 python3 -c 'import json,sys;print("static const char scene[]="+json.dumps(sys.stdin.read())+";")' \
     <app/scene.frag > "$bin/scene.h"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM9" /src --ro-bind "$CM9_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
-    --ro-bind "$CM9_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM10_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM10" /src --ro-bind "$CM10_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
+    --ro-bind "$CM10_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
     --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
-    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /src/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.6/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
 crt=/home/admin/obj/lib
-sdk=prebuilt/sdk/10/android.jar
+sdk=prebuilts/sdk/17/android.jar
 plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
 libgcc=$(arm-linux-androideabi-gcc "${plat[@]}" -print-libgcc-file-name)
 mkdir -p /tmp/classes /tmp/lib/armeabi-v7a
 arm-linux-androideabi-gcc "${plat[@]}" -std=gnu99 -O2 -Wall -Werror -fPIC -fno-short-enums -nostdinc \
  -I/tmp/out -isystem "$(arm-linux-androideabi-gcc -print-file-name=include)" -I bionic/libc/include \
  -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
- -I bionic/libm/include -I bionic/libm/include/arch/arm -I dalvik/libnativehelper/include/nativehelper \
- -isystem frameworks/base/native/include -I frameworks/base/include -I system/core/include \
- -I frameworks/base/opengl/include -I hardware/libhardware/include \
- -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__ \
+ -I bionic/libm/include -I bionic/libm/include/arch/arm -I libnativehelper/include/nativehelper \
+ -isystem frameworks/native/include -I frameworks/base/include -I system/core/include \
+ -I frameworks/native/opengl/include -I hardware/libhardware/include \
+ -include build/core/combo/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__ \
  -nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined \
  -shared -Wl,-soname,libvista.so /mnt/vista.c -landroid -lEGL -lGLESv2 -lGLESv1_CM -llog -lc -lm "$libgcc" \
  -o /tmp/lib/armeabi-v7a/libvista.so
