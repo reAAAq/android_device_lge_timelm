@@ -1,0 +1,21 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Measure the USB input, not battery discharge. No changes to charging policy.
+set -eu
+u=/sys/class/power_supply/usb
+b=/sys/class/power_supply/battery
+g=/sys/class/kgsl/kgsl-3d0
+n=${1:-30}
+echo "status=$(cat "$b/status") capacity=$(cat "$b/capacity") brightness=$(cat /sys/class/backlight/panel0-backlight/brightness)"
+echo "time_s voltage_uV input_uA battery_uA battery_dC GPU_Hz"
+while [ "$n" -gt 0 ]; do
+    read t other </proc/uptime
+    read v <"$u/voltage_now"
+    read i <"$u/input_current_now"
+    read a <"$b/current_now"
+    read temp <"$b/temp"
+    read f <"$g/gpuclk"
+    echo "$t $v $i $a $temp $f"
+    n=$((n-1))
+    /bin/busybox usleep 300000
+done
