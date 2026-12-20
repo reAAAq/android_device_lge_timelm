@@ -84,7 +84,7 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_C_INCLUDES := hardware/libhardware/modules/gralloc $(LOCAL_PATH)/display/drm
 LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp \
-    display/gralloc.cpp display/buffers.cpp display/layers.cpp \
+    display/gralloc.cpp display/buffers.cpp display/layers.cpp display/kms.cpp \
     ../../../hardware/libhardware/modules/gralloc/mapper.cpp
 LOCAL_CFLAGS := -fno-strict-aliasing -Wno-missing-field-initializers -DLOG_TAG=\"TimelmFB\" -Wall
 LOCAL_ARM_MODE := arm
