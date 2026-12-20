@@ -27,7 +27,7 @@
 #include "gr.h"
 
 namespace {
-enum { W=WIDTH, H=HEIGHT, MAX_IDS=64, SLOTS=2 };
+enum { W=WIDTH, H=HEIGHT, MAX_IDS=64, SLOTS=3 };
 struct Buffer {
     uint32_t id, pitch;
     uint8_t *base;

@@ -44,6 +44,8 @@ WIFI_FIRMWARE_LOADER := timelm_wifi
 
 # Choose HWUI eligibility after Zygote forks.
 USE_OPENGL_RENDERER := true
+# libagl dequeues its next back buffer before HWC 1.1 releases the previous front.
+NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 # Our source implements native channel masks. The prebuilt compatibility
 # mode would shift stereo (0x3) right by two and report zero channels.
 BOARD_USES_AUDIO_LEGACY := false

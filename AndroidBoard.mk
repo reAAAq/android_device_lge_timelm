@@ -38,3 +38,5 @@ $(addprefix $(timelm_view_jni)/android_view_,GLES20Canvas.o GLES20DisplayList.o 
 timelm_framework := $(call intermediates-dir-for,JAVA_LIBRARIES,framework,,COMMON)/classes-full-debug.jar
 $(timelm_framework): $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
 $(timelm_framework): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
+
+$(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsurfaceflinger_intermediates/DisplayHardware/FramebufferSurface.o: $(TARGET_DEVICE_DIR)/BoardConfig.mk
