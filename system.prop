@@ -1,0 +1,3 @@
+# The ARM trace compiler can spin in the TextView attribute switch during
+# repeated relayout. Single-step this constructor and keep JIT elsewhere.
+dalvik.vm.extra-opts=-Xjitmethod:Landroid/widget/TextView;<init>
