@@ -40,6 +40,9 @@ def summarize(base):
     slots = {f[2] for f in frames}
     if len({f[:2] for f in frames}) != 1 or not renderer or slots != {0, 1, 2}:
         raise ValueError("expected one Adreno worker, one surface and three slots")
+    release = re.search(rf"^frames imported=3 direct=(\d+) readback=0\nsession pid={pid} ", log, re.M)
+    if not release or int(release[1]) < frames[-1][3]:
+        raise ValueError("stop the trial and pull the complete three-buffer session log")
     if any(b[3] != a[3]+1 or b[4] <= a[4] for a, b in zip(frames, frames[1:])):
         raise ValueError("lost or reordered frame records")
     gaps = sorted((b[4] - a[4])/1000 for a, b in zip(frames, frames[1:]))
