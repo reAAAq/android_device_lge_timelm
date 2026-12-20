@@ -175,6 +175,10 @@ int main(void)
         fprintf(stderr, "Unexpected GLES implementation\n");
         return 1;
     }
+    if (ES == 2 && getenv("MESA_GLES_VERSION_OVERRIDE") && !strstr(api, "OpenGL ES 2.0")) {
+        fprintf(stderr, "Expected a capped OpenGL ES 2.0 context\n");
+        return 1;
+    }
     require_kgsl();
     glViewport(0, 0, SIDE, SIDE);
     glDisable(GL_DITHER);
