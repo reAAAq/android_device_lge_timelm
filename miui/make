@@ -7,6 +7,23 @@ cd "${WORK:?set WORK to the isolated build directory}"
 mkdir -p home upper work out logs overlay
 exec 9>compile.lock
 flock -n 9
+# Generate both inputs under the same lock. The header is a compiler
+# dependency, so switching profiles also rebuilds both HALs on old make.
+case ${TIMELM_WIDTH:-720} in
+    540) dpi=240 ;;
+    720) dpi=320 ;;
+    1080) dpi=480 ;;
+    *) echo 'TIMELM_WIDTH must be 540, 720 or 1080' >&2; exit 2 ;;
+esac
+vendor=overlay/vendor/timelm-miui
+test -f "$vendor/timelm-miui.jar"
+write_if_changed() {
+    if [ ! -f "$1" ] || [ "$(cat "$1")" != "$2" ]; then
+        printf '%s\n' "$2" >"$1"
+    fi
+}
+write_if_changed "$vendor/display-profile.h" "#define TIMELM_DPI $dpi"
+write_if_changed "$vendor/display-profile.mk" "PRODUCT_PROPERTY_OVERRIDES += ro.sf.lcd_density=$dpi"
 bwrap --unshare-all --die-with-parent --hostname timelm-builder \
     --ro-bind "${ROOTFS:?}" / --dev /dev --proc /proc --tmpfs /tmp \
     --bind "$PWD/home" /home/admin --overlay-src "${CM9:?}" --overlay-src "$PWD/overlay" \

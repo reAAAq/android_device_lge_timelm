@@ -88,6 +88,7 @@ LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp \
     ../../../hardware/libhardware/modules/gralloc/mapper.cpp
 LOCAL_CFLAGS := -fno-strict-aliasing -Wno-missing-field-initializers -DLOG_TAG=\"TimelmFB\" -Wall
 LOCAL_ARM_MODE := arm
+LOCAL_CFLAGS += -include vendor/timelm-miui/display-profile.h
 LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++
 include $(BUILD_SHARED_LIBRARY)
 endif
@@ -117,6 +118,7 @@ LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_PRELINK_MODULE := false
 LOCAL_SRC_FILES := display/hwcomposer.cpp
 LOCAL_CFLAGS := -Wall -Wno-missing-field-initializers
+LOCAL_CFLAGS += -include vendor/timelm-miui/display-profile.h
 LOCAL_SHARED_LIBRARIES := libhardware libEGL libcutils liblog
 include $(BUILD_SHARED_LIBRARY)
 endif

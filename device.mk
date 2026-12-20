@@ -10,8 +10,8 @@ PRODUCT_COPY_FILES += \
 $(call inherit-product, frameworks/base/build/phone-xhdpi-1024-dalvik-heap.mk)
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PACKAGE_OVERLAYS += vendor/timelm-miui/overlay
+include vendor/timelm-miui/display-profile.mk
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.sf.lcd_density=480 \
     ro.config.disable_hw_accel=true \
     ro.radio.noril=true
 
