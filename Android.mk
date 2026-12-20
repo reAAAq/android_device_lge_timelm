@@ -4,7 +4,7 @@ ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
 LOCAL_MODULE := timelm_nodes
 LOCAL_MODULE_TAGS := optional
-LOCAL_SRC_FILES := init/timelm_nodes.c
+LOCAL_SRC_FILES := rootdir/timelm_nodes.c
 LOCAL_FORCE_STATIC_EXECUTABLE := true
 LOCAL_STATIC_LIBRARIES := libc
 LOCAL_MODULE_PATH := $(TARGET_ROOT_OUT_SBIN)

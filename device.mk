@@ -2,8 +2,8 @@
 PRODUCT_PACKAGES += timelm_nodes
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/root/init.timelm.rc:root/init.timelm.rc \
-    device/lge/timelm/root/ueventd.timelm.rc:root/ueventd.timelm.rc
+    device/lge/timelm/rootdir/init.timelm.rc:root/init.timelm.rc \
+    device/lge/timelm/rootdir/ueventd.timelm.rc:root/ueventd.timelm.rc
 
 # Use the CM9 phone profile. At 480 dpi, widget previews exceed the old
 # 48 MiB cap even before the launcher has finished loading every page.
@@ -54,11 +54,11 @@ PRODUCT_PACKAGES += timelm-sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/bringup/vold.fstab:system/etc/vold.fstab
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/root/prepare:root/bin/timelm-prepare \
-    device/lge/timelm/root/mount:root/bin/timelm-fs \
-    device/lge/timelm/root/check:root/bin/timelm-check \
-    device/lge/timelm/root/gpu-ready:root/bin/timelm-gpu-ready \
-    device/lge/timelm/root/usb:root/bin/timelm-usb \
+    device/lge/timelm/rootdir/bin/prepare:root/bin/timelm-prepare \
+    device/lge/timelm/rootdir/bin/mount:root/bin/timelm-fs \
+    device/lge/timelm/rootdir/bin/check:root/bin/timelm-check \
+    device/lge/timelm/rootdir/bin/gpu-ready:root/bin/timelm-gpu-ready \
+    device/lge/timelm/rootdir/bin/usb:root/bin/timelm-usb \
     device/lge/timelm/bringup/mount-system:root/bin/timelm-mount-system \
     device/lge/timelm/bringup/mount-data:root/bin/timelm-data \
     device/lge/timelm/bringup/adb-session:system/bin/timelm-adb-session

@@ -9,7 +9,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('cm7', type=Path, help='Gingerbread source tree')
 root = parser.parse_args().cm7
 jni = (root / 'frameworks/base/services/jni/com_android_server_BatteryService.cpp').read_text()
-nodes = (Path(__file__).resolve().parents[1] / 'init/timelm_nodes.c').read_text()
+nodes = (Path(__file__).resolve().parents[1] / 'rootdir/timelm_nodes.c').read_text()
 
 def section(text, start, end):
     i = text.index(start)
