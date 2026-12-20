@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Compare identical static scenes from the physical KMS primary plane.
+set -eu
+cd /data/local/tmp/timelm-e105
+[ -S ipc/timelm-gpu.sock ]
+tmp=$(mktemp -d "$PWD/capture.XXXXXX")
+[ -f direct ] && original=1 || original=0
+cleanup() {
+    if [ "$original" -eq 1 ]; then touch direct; else rm -f direct; fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+main=/run/e83-main.bin
+pkg=org.cyanogenmod.timelm.gpu
+capture() {
+    mode=$1
+    if [ "$mode" = direct ]; then touch direct; tag=direct; else rm -f direct; tag=posted; fi
+    from=$(wc -c <"$main")
+    am start -n "$pkg/.Vista" --ei es "$es" --ei wide "$wide" --ei fast 0 --ei still 1 >am.log 2>&1 &
+    a=$!
+    /bin/sleep 1
+    kill -9 "$a" 2>/dev/null || :
+    wait "$a" 2>/dev/null || :
+    /bin/sleep 2
+    dumpsys window | grep mCurrentFocus | grep -Fq "$pkg/"
+    dumpsys window | grep -q "mRotation=$wide,"
+    tail -c +$((from+1)) "$main" | tr '\000' '\n' | grep -E '^direct=1 |^posted=1 |^ES [12]\..*still' | tail -2 >"$tmp/log"
+    grep -q "^$tag=1 $size " "$tmp/log"
+    grep -q "^ES $es\..*still" "$tmp/log"
+    ./ld-linux-aarch64.so.1 --library-path . ./scanout >"$tmp/$mode.raw"
+    test "$(wc -c <"$tmp/$mode.raw")" = 10627200
+}
+for es in 2 1; do
+    for wide in 0 1; do
+        if [ "$wide" = 0 ]; then size=720x1544; else size=1544x720; fi
+        capture copy
+        capture direct
+        /bin/cmp "$tmp/copy.raw" "$tmp/direct.raw"
+        echo "PASS ES$es $size $(sha256sum "$tmp/direct.raw" | cut -d' ' -f1)"
+    done
+done

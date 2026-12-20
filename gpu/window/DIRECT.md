@@ -87,6 +87,12 @@ done
 python3 window/compare.py "$run"
 ```
 
+For a pixel-level check, use `/bin/sh ./check-scanout` in the active
+trial directory while unlocked. The script briefly presents both static
+scenes in both orientations and compares each pair of tightly packed KMS
+frames. It checks foreground activity and mode before each capture and
+deletes the raw files on exit. The output includes a hash of each match.
+
 The validator checks acquisition count, presentation mode, sample coverage,
 frame interval totals and constant brightness. An FD count change within
 a measured phase aborts the device script. The unpaced test removes the
