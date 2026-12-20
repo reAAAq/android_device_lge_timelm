@@ -33,6 +33,9 @@ int main(void)
         dup2(STDERR_FILENO, STDIN_FILENO) < 0 ||
         adb_socketpair(channel) < 0) return 1;
     signal(SIGPIPE, SIG_IGN);
+    /* Match adb_main. SSH starts with umask 077, which prevents the
+     * package manager from reading APKs staged by the sync service. */
+    umask(000);
     adb_trace_init();
     init_transport_registration();
     rx.src = in;
