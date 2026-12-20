@@ -61,6 +61,34 @@ static void enable_array(GLenum which, int on)
     }
 }
 
+#ifdef TIMELM_WINDOW
+#include <ETC1/etc1.h>
+/* The ES1 Zink path can fail ETC1 KTX uploads with GL_OUT_OF_MEMORY.
+ * Expand individual mip levels once with the platform decoder. */
+static void upload_etc1(GLenum target, GLint level, int w, int h, GLint border,
+                        GLsizei bytes, const void *source)
+{
+    if (w<=0 || h<=0 || w>16384 || h>16384 || border || bytes<=0 ||
+        !source || (unsigned)bytes!=etc1_get_encoded_data_size(w,h)) {
+        fail_gl(GL_INVALID_VALUE);
+        return;
+    }
+    unsigned align=state->unpack;
+    unsigned stride=(w*3+align-1)&~(align-1);
+    if ((uint64_t)stride*h>REGION-sizeof(struct command)) {
+        fail_gl(GL_OUT_OF_MEMORY);
+        return;
+    }
+    void *pixels=calloc(h,stride);
+    if (!pixels) { fail_gl(GL_OUT_OF_MEMORY); return; }
+    if (etc1_decode_image(source,pixels,w,h,3,stride))
+        fail_gl(GL_INVALID_VALUE);
+    else
+        glTexImage2D(target,level,GL_RGB,w,h,0,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+    free(pixels);
+}
+#endif
+
 #include "encode.inc"
 
 GLenum glGetError(void)
