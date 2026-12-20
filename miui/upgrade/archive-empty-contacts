@@ -1,0 +1,31 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# One-time upgrade from the minimal MIUI image with CM9 ContactsProvider.
+# Run on the device after verifying that the provider failed its migration.
+set -eu
+cd /data/data/com.android.providers.contacts
+[ -f /system/app/ContactsProvider.apk ]
+[ "$(getprop ro.miui.ui.version.name)" = V4 ]
+[ ! -e databases.cm9-625 ]
+for file in databases/*; do
+    case "$file" in
+        databases/contacts2.db|databases/profile.db) ;;
+        databases/contacts2.db-journal|databases/profile.db-journal) [ ! -s "$file" ] ;;
+        *) echo 'Unexpected database file'; exit 1 ;;
+    esac
+done
+for db in databases/contacts2.db databases/profile.db; do
+    [ -s "$db" ]
+    [ "$(/system/xbin/sqlite3 "$db" 'pragma user_version;')" = 625 ]
+    rows=$(/system/xbin/sqlite3 "$db" 'select (select count(*) from raw_contacts) +
+         (select count(*) from contacts) + (select count(*) from data) +
+         (select count(*) from groups) + (select count(*) from calls);')
+    [ "$rows" = 0 ] || { echo 'Populated database, keep the original'; exit 1; }
+done
+if /bin/busybox pidof android.process.acore >/dev/null; then
+    echo 'Provider still running'
+    exit 1
+fi
+/bin/busybox mv databases databases.cm9-625
+sync
+echo 'Archived empty CM9 databases locally'
