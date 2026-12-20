@@ -8,6 +8,7 @@
 #include <cutils/atomic.h>
 #include <cutils/log.h>
 #include "dpu.h"
+#include <cutils/properties.h>
 #include "rotation.h"
 
 namespace {
@@ -17,7 +18,8 @@ struct Composer {
     const hwc_procs_t *callbacks;
     hwc_layer_list_t *prepared;
     volatile int32_t software;
-    volatile int32_t held;
+    volatile int32_t held, full, mixed, failures;
+    bool blend;
     bool displayed;
     int64_t freezeStart;
 };
@@ -47,11 +49,26 @@ int prepare(hwc_composer_device_t *device, hwc_layer_list_t *list) {
         list->hwLayers[i].compositionType=HWC_FRAMEBUFFER;
         list->hwLayers[i].hints=0;
     }
-    timelm::Request r={list,NULL,0};
-    if (!c->gralloc->perform(c->gralloc,timelm::PLAN,&r)) {
-        for (size_t i=0;i<list->numHwLayers;++i)
-            list->hwLayers[i].compositionType=HWC_OVERLAY;
+    c->blend=false;
+    char mode[PROPERTY_VALUE_MAX];
+    property_get("debug.timelm.compose",mode,"auto");
+    if (!strcmp(mode,"client")) return 0;
+    int n=list->numHwLayers;
+    // The 0.1 ABI presents the client target via framebuffer->post inside
+    // eglSwapBuffers. Submit a contiguous suffix only, preserving z order.
+    for (int k=n<=timelm::MAX_LAYERS ? n : timelm::MAX_LAYERS-1;k>0;--k) {
+        union { uint64_t align; char bytes[sizeof(hwc_layer_list_t)+
+            timelm::MAX_LAYERS*sizeof(hwc_layer_t)]; } tmp={};
+        hwc_layer_list_t *sub=reinterpret_cast<hwc_layer_list_t *>(tmp.bytes);
+        sub->numHwLayers=k;
+        memcpy(sub->hwLayers,list->hwLayers+n-k,sizeof(hwc_layer_t)*k);
+        timelm::Request r={sub,NULL,0};
+        if (c->gralloc->perform(c->gralloc,k==n ? timelm::PLAN : timelm::MIX,&r))
+            continue;
+        for (int i=n-k;i<n;++i) list->hwLayers[i].compositionType=HWC_OVERLAY;
         c->prepared=list;
+        c->blend=k!=n;
+        break;
     }
     return 0;
 }
@@ -70,15 +87,20 @@ int present(hwc_composer_device_t *device, hwc_display_t display,
         android_atomic_inc(&c->held);
         return 0;
     }
-    if (!overlay) {
-        android_atomic_inc(&c->software);
-        if (!eglSwapBuffers((EGLDisplay)display,(EGLSurface)surface)) return HWC_EGL_ERROR;
+    if (!overlay || c->blend) {
+        timelm::Request request={};
+        if (overlay && c->gralloc->perform(c->gralloc,timelm::ARM_MIX,&request)) return -EINVAL;
+        bool posted=eglSwapBuffers((EGLDisplay)display,(EGLSurface)surface);
+        if (overlay) c->gralloc->perform(c->gralloc,timelm::DISARM_MIX,&request);
+        if (!posted) { android_atomic_inc(&c->failures); return HWC_EGL_ERROR; }
+        android_atomic_inc(overlay ? &c->mixed : &c->software);
         c->displayed=true;
         return 0;
     }
     timelm::Request r={list,NULL,0};
     int err=c->gralloc->perform(c->gralloc,timelm::PRESENT,&r);
-    if (!err) c->displayed=true;
+    if (!err) { c->displayed=true; android_atomic_inc(&c->full); }
+    else android_atomic_inc(&c->failures);
     // A failed real commit leaves the previous scanout intact. The mixer
     // latches into software mode. Request an immediate complete redraw.
     if (err && c->callbacks && c->callbacks->invalidate)
@@ -89,7 +111,8 @@ int present(hwc_composer_device_t *device, hwc_display_t display,
 void dump(hwc_composer_device_t *device, char *out, int size) {
     if (!out || size<=0) return;
     Composer *c=reinterpret_cast<Composer *>(device);
-    int n=snprintf(out,size,"  timelm HWC 0.1 software=%d held=%d\n",c->software,c->held);
+    int n=snprintf(out,size,"  timelm HWC 0.1 software=%d held=%d full=%d mixed=%d failures=%d\n",
+                   c->software,c->held,c->full,c->mixed,c->failures);
     if (n<=0 || n>=size) return;
     timelm::Request r={NULL,out+n,size-n};
     c->gralloc->perform(c->gralloc,timelm::REPORT,&r);
