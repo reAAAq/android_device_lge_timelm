@@ -64,15 +64,15 @@ Keyguard. Only the VM generates test touches.
 
 | Subsystem | Tested | Outstanding |
 | --- | --- | --- |
-| Display and input | CM7 boot animation, software SurfaceFlinger, aligned touchscreen and three navigation keys. InputReader sees qpnp_pon and gpio-keys | Verify each physical switch with an operator |
+| Display and input | CM7 boot animation, software SurfaceFlinger, aligned touch and navigation keys. Repeated power cycles restored brightness, canDraw and live KMS scanout. Physical power-key wake confirmed | Other physical switches |
 | Power | BatteryService reports USB, temperature and charge. Brightness changes and restores. VibratorService enables and disables the DW7800 amplifier | Physical feedback, calibration and sustained load |
-| Data | Installed and replaced SpareParts through PackageManager. The replacement APK digest and UID survived a reboot. The engineering pm client returned after the original CM7 command finished | Other filesystem layouts and encrypted storage |
-| Wireless | CM7 WifiService enables the QCA6390, returns scan results and shuts down the supplicant | Association, IP configuration and data transfer |
+| Data | Package replacement and retention, isolated data and cache mounts, private FAT32 public volume. An API 10 app retained a WAV across boots, verified its MediaStore row and read it back after a vold remount | Physical microSD, full partition installation and encrypted storage |
+| Wireless | Real association, DHCP, DNS and TCP connect on a user-selected WLAN. Disconnect, reconnect, and automatic startup association passed. WoWLAN avoids cfg80211 disconnect on suspend | Long idle sessions and roaming |
 | Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
-| Bluetooth | H4 controller version read, hci0 registration, two Binder enable/disable cycles. Adapter reached connectable mode and the UART was released | HCI command 0x0c24 still times out. Firmware setup, pairing, transfers and audio remain unverified |
-| Audio | Both WCD938x SoundWire endpoints bound. The CM7 HAL streamed silent AudioTrack data at 48 and 44.1 kHz through a 48 kHz mixer. Four Java sessions and two ARM32 ALSA sessions each received DSP configuration and close events | Audible output, full ASM calibration, headphones, microphone and gain verification |
-| Sensors | Real SensorManager events for acceleration, angular velocity, magnetic field, gravity, ambient light and proximity | Accuracy, axis orientation and power characterization |
-| Suspend | Screen and backlight turn off and recover under PowerManager. RTC alarm expires | USB controller rejects deep suspend on the tethered test bench |
+| Bluetooth | Adapter enable, inquiry, cancel and shutdown with zero HCI timeouts or kernel warnings. The native launcher holds the GENI clock until CM7 hciattach closes the UART. The A2DP service responds | Bluetooth-on suspend, paired transfer and A2DP playback. H4 currently uses 115200 baud |
+| Audio | 48 kHz full-duplex acoustic loopback. AudioRecord detected both tones. A single output open recovered four underruns. Separate 48 and 44.1 kHz silence streams completed without further underruns | Concurrent capture quality, ASM calibration, wired headphones, Quad DAC and gain verification |
+| Sensors | All six API 10 callbacks. Removed above-range gyro startup samples and checked stationary gravity and angular rate. The sensor daemon waits for the SDSP FastRPC endpoint | Multi-pose calibration, magnetometer accuracy and proximity transitions |
+| Suspend | USB unplugged and Bluetooth off. With non-wakeup continuous sensor delivery, one RTC test measured 10558 ms asleep. The kernel identified pm8xxx_rtc_alarm. Callback arrived 1725 ms late | Wake latency, repeated long sleeps and temperature under load |
 | Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
 | Video | ARM32 Bionic drove Venus directly. The luma fixture passed all 98,304 samples. 120 H.264 frames each at 720p and 1080p matched all 480 software Y and UV plane checksums | Stagefright integration, presentation, seeking, B pictures and additional codecs |
 
