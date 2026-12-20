@@ -1,0 +1,22 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+cd "$(dirname "$0")"
+export OUT=${OUT:-$(cd ../.out && pwd)}
+: "${SYSROOT:?set the absolute path to the arm64 sysroot}"
+../pack
+../bridge/build
+./build-app
+aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -O2 -Wall -Werror \
+    -I../../display/drm scanout.c -o "$OUT/window/scanout"
+tmp=$(mktemp -d "$OUT/window.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+tar xzf "$OUT/timelm-e10.tar.gz" -C "$tmp" --wildcards './*.so*' './turnip.json'
+cp "$OUT"/bridge/{timelm-gpud,libGLES_timelm_window.so} "$tmp"
+cp "$OUT"/window/{TimelmVista.apk,scanout} "$tmp"
+cp ../bridge/{samples,serve} egl.cfg trial measure "$tmp"
+chmod 755 "$tmp"
+chmod 644 "$tmp/TimelmVista.apk"
+(cd "$tmp" && sha256sum ./* >SHA256SUMS)
+tar --owner=0 --group=0 -C "$tmp" -czf "$OUT/timelm-e105.tar.gz" .
+sha256sum "$OUT/timelm-e105.tar.gz"
