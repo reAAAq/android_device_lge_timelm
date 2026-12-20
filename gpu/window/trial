@@ -43,6 +43,11 @@ uid=$(stat -c %u /data/data/$pkg)
 [ "$uid" -ge 10000 ] && [ "$uid" -lt 20000 ]
 [ ! -S ipc/timelm-gpu.sock ]
 umask 077
+case "${2:-copy}" in
+    direct) touch direct ;;
+    copy) rm -f direct ;;
+    *) echo 'expected copy or direct' >&2; exit 2 ;;
+esac
 mkdir -p egl ipc
 chmod 755 . egl
 chmod 700 ipc
@@ -64,4 +69,4 @@ until [ -S ipc/timelm-gpu.sock ]; do
     /bin/usleep 20000
 done
 /bin/mount -o bind "$PWD/egl" "$target" || { stop_daemon; exit 1; }
-echo "EGL trial ready for uid $uid"
+echo "EGL trial ready for uid $uid (${2:-copy})"
