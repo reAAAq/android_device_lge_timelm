@@ -26,6 +26,7 @@ struct Slice {
     int height() const { return frame.bottom-frame.top; }
 };
 bool describe(const hwc_layer_t &layer, Slice *out);
+bool planStack(Slice *slices, int n);
 bool covered(const Slice *slices, int n);
 void copySlice(const Slice &s, void *dst, unsigned pitch);
 }

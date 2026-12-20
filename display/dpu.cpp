@@ -98,7 +98,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
         if (!describe(list->hwLayers[i],layers+i)) { ++d.rejected; return false; }
         if (layers[i].rotation) rotated=true;
     }
-    if (!covered(layers,n)) { ++d.rejected; return false; }
+    if (!planStack(layers,n)) { ++d.rejected; return false; }
     Slot *back=d.slots[1-d.bank];
     for (int i=0;i<n;++i) {
         const Slice &s=layers[i];

@@ -51,6 +51,15 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     return inside(s->crop,a.width,a.height);
 }
 
+// Fold the lowest premultiplied layer into the HWC 0.1 implicit black
+// backdrop. Its RGB already equals the result of blending over black.
+// All higher translucent layers still require per-pixel blending.
+bool planStack(Slice *s, int n) {
+    if (n<1 || n>MAX_LAYERS) return false;
+    if (s[0].blend==HWC_BLENDING_PREMULT) s[0].blend=HWC_BLENDING_NONE;
+    return covered(s,n);
+}
+
 // Verify that the union of opaque rectangles covers the whole panel.
 // Sweep only the horizontal bands where a rectangle begins or ends.
 bool covered(const Slice *s, int n) {

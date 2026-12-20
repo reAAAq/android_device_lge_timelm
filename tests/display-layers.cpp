@@ -60,5 +60,10 @@ int main() {
     assert(covered(s,3));
     s[1].blend=HWC_BLENDING_PREMULT; assert(!covered(s,3));
     s[1].blend=HWC_BLENDING_NONE; --s[1].frame.right; assert(!covered(s,3));
+    ++s[1].frame.right;
+    s[0].blend=HWC_BLENDING_PREMULT;
+    assert(!covered(s,3) && planStack(s,3) && s[0].blend==HWC_BLENDING_NONE);
+    s[1].blend=HWC_BLENDING_PREMULT;
+    assert(!planStack(s,3) && s[1].blend==HWC_BLENDING_PREMULT);
     puts("PASS RGB565/RGBA8888 crop, four rotations, padding, rejection and coverage");
 }
