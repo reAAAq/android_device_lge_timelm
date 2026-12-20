@@ -31,6 +31,36 @@ static int misc_node(const char *path, const char *sysfs, mode_t mode)
     return node(path, mode, major_id, minor_id);
 }
 
+/* Device numbers are assigned dynamically. Keep raw peripherals private
+ * until a HAL claims them. /dev/alarm checks write access in the driver. */
+static void publish_peripherals(void)
+{
+    static const struct {
+        const char *name;
+        const char *sys;
+        uid_t owner;
+        gid_t group;
+        mode_t mode;
+    } devices[] = {
+        {"kgsl-3d0", "kgsl/kgsl-3d0", 0, 1003, 0660},
+        {"ion",      "misc/ion",      0, 1003, 0660},
+        {"video32",  "video4linux/video32", 0, 1013, 0660},
+        {"video33",  "video4linux/video33", 0, 1013, 0660},
+        {"rtc0",     "rtc/rtc0",    0, 1000, 0640},
+        {"pn547",    "misc/pn547",  0, 1027, 0660},
+        {"alarm",    "misc/alarm",  0, 1000, 0664},
+    };
+    unsigned i;
+    for (i = 0; i < sizeof(devices) / sizeof(devices[0]); ++i) {
+        char path[64], sys[128];
+        snprintf(path, sizeof(path), "/dev/%s", devices[i].name);
+        snprintf(sys, sizeof(sys), "/sys/class/%s/dev", devices[i].sys);
+        if (!misc_node(path, sys, 0600) &&
+            !chown(path, devices[i].owner, devices[i].group))
+            chmod(path, devices[i].mode);
+    }
+}
+
 /* Reserve event0 for the type-A touch bridge. Linux event numbers vary. */
 static void publish_keys(void)
 {
@@ -111,6 +141,7 @@ int main(void)
         misc_node("/dev/ashmem", "/sys/class/misc/ashmem/dev", 0666) ||
         binder_node())
         return 1;
+    publish_peripherals();
     publish_keys();
     publish_charger();
     if (!misc_node("/dev/tspdrv", "/sys/class/misc/tspdrv/dev", 0600))
