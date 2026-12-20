@@ -30,3 +30,5 @@ PRODUCT_COPY_FILES += \
     frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
 
 PRODUCT_PACKAGES += timelm-wifi-watch
+
+PRODUCT_PACKAGES += sensors.timelm

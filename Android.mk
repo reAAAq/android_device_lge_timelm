@@ -48,3 +48,15 @@ LOCAL_SHARED_LIBRARIES := libcutils libwpa_client
 LOCAL_CFLAGS := -std=gnu99 -Wall
 include $(BUILD_EXECUTABLE)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := sensors.timelm
+LOCAL_MODULE_TAGS := optional
+LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
+LOCAL_PRELINK_MODULE := false
+LOCAL_SRC_FILES := sensors/ssc.c sensors/hal.c
+LOCAL_CFLAGS := -std=gnu99 -Wall
+LOCAL_SHARED_LIBRARIES := libc libm
+include $(BUILD_SHARED_LIBRARY)
+endif
