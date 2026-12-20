@@ -88,11 +88,20 @@ bool Mixer::discover(int card, uint32_t controller) {
     return count>=2;
 }
 
-int Mixer::submit(const Placement *stack, int n, int previous, bool test) const {
+int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie) const {
     if (n<1 || n>count || previous>count) return -EINVAL;
     uint32_t ids[MAX_LAYERS], counts[MAX_LAYERS], props[MAX_LAYERS*PLANE_FIELDS];
     uint64_t values[MAX_LAYERS*PLANE_FIELDS];
     int objects=n>previous ? n : previous;
+    // The active primary is the VIG pipe. Other physical pipes are
+    // unscaled DMA planes. Swap assignments, never the blend order.
+    int zoom=-1;
+    for (int i=0;i<n;++i) {
+        const Placement &p=stack[i];
+        if (!p.srcW || (p.srcW==p.width && p.srcH==p.height)) continue;
+        if (zoom!=-1) return -ENOSPC;
+        zoom=i;
+    }
     int offset=0;
     for (int i=0;i<objects;++i) {
         ids[i]=planes[i].id;
@@ -106,11 +115,14 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test) const 
             }
             continue;
         }
-        const Placement &p=stack[i];
+        int z=zoom>0 ? (i==0 ? zoom : i==zoom ? 0 : i) : i;
+        const Placement &p=stack[z];
         uint32_t fieldsToSet[]={p.fb,crtc,(uint32_t)p.x,(uint32_t)p.y,
-            (uint32_t)p.width,(uint32_t)p.height,0,0,
-            (uint32_t)p.width<<16,(uint32_t)p.height<<16,
-            (uint32_t)i,255,(uint32_t)p.blend};
+            (uint32_t)p.width,(uint32_t)p.height,
+            (uint32_t)p.srcX<<16,(uint32_t)p.srcY<<16,
+            (uint32_t)(p.srcW ? p.srcW : p.width)<<16,
+            (uint32_t)(p.srcH ? p.srcH : p.height)<<16,
+            (uint32_t)z,255,(uint32_t)p.blend};
         counts[i]=PLANE_FIELDS;
         for (int k=0;k<PLANE_FIELDS;++k) {
             props[offset]=planes[i].property[k];
@@ -119,6 +131,10 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test) const 
     }
     drm_mode_atomic request={};
     request.flags=test ? DRM_MODE_ATOMIC_TEST_ONLY : 0;
+    if (cookie && !test) {
+        request.flags=DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT;
+        request.user_data=cookie;
+    }
     request.count_objs=objects;
     request.objs_ptr=(uintptr_t)ids;
     request.count_props_ptr=(uintptr_t)counts;
