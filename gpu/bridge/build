@@ -1,0 +1,40 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+base=$(cd "$(dirname "$0")" && pwd)
+out=${OUT:-$base/../.out}
+mesa="$out/dest/usr"
+bin="$out/bridge"
+mkdir -p "$bin"
+python3 "$base/generate.py" "$CM7/frameworks/base/opengl/include" "$bin"
+cd "$base"
+aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
+    -I "$bin" -I "$mesa/include" daemon.c egl-worker.c gl-worker.c \
+    -L "$mesa/lib" -Wl,-rpath-link,"$mesa/lib" -lEGL -lGLESv1_CM -lGLESv2 -o "$bin/timelm-gpud"
+bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
+    --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
+    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-eabi-4.4.3/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+set -eu
+plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
+flags=(-std=gnu99 -O2 -Wall -Werror -fPIC -fno-strict-aliasing -fno-short-enums -nostdinc
+ -I/tmp/out -I/mnt -isystem "$(arm-eabi-gcc -print-file-name=include)" -I bionic/libc/include
+ -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm
+ -I frameworks/base/native/include -I frameworks/base/include -I system/core/include -I frameworks/base/opengl/include -I hardware/libhardware/include
+ -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__)
+crt=/home/admin/obj/lib
+libgcc=$(arm-eabi-gcc "${plat[@]}" -print-libgcc-file-name)
+link=(-nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined)
+cc32() { arm-eabi-gcc "${plat[@]}" "${flags[@]}" "${link[@]}" "$@"; }
+cc32 -shared -Wl,-soname,libGLES_timelm.so /mnt/bridge/{transport,egl-client,gl-client}.c \
+    -lc -lm "$libgcc" -o /tmp/out/libGLES_timelm.so
+probe() {
+    local name=$1; shift
+    cc32 -Wl,-T,build/core/armelf.x -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,nocopyreloc \
+        "$crt/crtbegin_dynamic.o" -DBRIDGE "$@" -L/tmp/out -lGLES_timelm -lc -lm "$libgcc" \
+        "$crt/crtend_android.o" -o /tmp/out/"$name"
+}
+probe cm7-es1 -DES=1 /mnt/gles.c
+probe cm7-es2 -DES=2 /mnt/gles.c
+BUILD
+file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}

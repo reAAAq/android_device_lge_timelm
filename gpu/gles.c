@@ -9,7 +9,13 @@
 #else
 #error Select ES=1 or ES=2
 #endif
+#ifdef BRIDGE
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#else
 #include "kgsl.h"
+#endif
 #include "pattern.h"
 
 #define EGL_OK(call) do { if (!(call)) { \
@@ -179,7 +185,12 @@ int main(void)
         fprintf(stderr, "Expected a capped OpenGL ES 2.0 context\n");
         return 1;
     }
+#ifdef BRIDGE
+    if (sizeof(void *) != 4) return 1;
+    puts("CM7 ARM32 bridge");
+#else
     require_kgsl();
+#endif
     glViewport(0, 0, SIDE, SIDE);
     glDisable(GL_DITHER);
     glClearColor(0, 0, 0, 1);
@@ -197,6 +208,10 @@ int main(void)
     EGL_OK(eglDestroyContext(d, ctx));
     EGL_OK(eglDestroySurface(d, s));
     EGL_OK(eglTerminate(d));
+#ifdef BRIDGE
+    if (!result) printf("PASS E10.4 ARM32 GLES%d offscreen\n", ES);
+#else
     if (!result) printf("PASS E10.3 GLES%d offscreen\n", ES);
+#endif
     return result;
 }

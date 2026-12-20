@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+cd "$(dirname "$0")"
+umask 077
+ulimit -c 0
+export HOME="$PWD" TMPDIR="$PWD" XDG_RUNTIME_DIR="$PWD"
+export VK_DRIVER_FILES="$PWD/turnip.json" MESA_SHADER_CACHE_DISABLE=true
+export EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=zink
+exec "$PWD/ld-linux-aarch64.so.1" --inhibit-cache --library-path "$PWD" "$PWD/timelm-gpud"
