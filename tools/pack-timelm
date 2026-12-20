@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Join a CM9 root with the tested rev102 kernel and its ARM64 support files."""
+import argparse
+import gzip
+import hashlib
+from pathlib import Path
+import stat
+import struct
+import subprocess as sp
+import sys
+import tempfile
+
+p = argparse.ArgumentParser(description=__doc__)
+p.add_argument("template", type=Path, help="tested rev102 split boot image")
+p.add_argument("root", type=Path, help="CM9 target/product/timelm/root")
+p.add_argument("tools", type=Path, help="directory containing mkbootimg.py and avbtool.py")
+p.add_argument("output", type=Path)
+a = p.parse_args()
+out = a.output.resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+
+def check(condition, reason):
+    if not condition:
+        raise SystemExit(reason)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def inventory(data):
+    """Decode Linux newc without extracting special files on the host."""
+    i = 0
+    while i < len(data):
+        check(data[i:i+6] == b"070701", "expected newc")
+        fields = [int(data[j:j+8], 16) for j in range(i+6, i+110, 8)]
+        i += 110
+        n = fields[11]
+        name = data[i:i+n-1].decode().lstrip("/")
+        check(n and data[i+n-1] == 0 and ".." not in name.split("/"), "invalid name")
+        if name == "TRAILER!!!":
+            return
+        i = (i+n+3) & ~3
+        yield name, fields, data[i:i+fields[6]]
+        i = (i+fields[6]+3) & ~3
+    raise ValueError("missing trailer")
+
+
+def record(name, mode, content=b"", uid=0, gid=0, major=0, minor=0):
+    nb = name.encode() + b"\0"
+    fields = [len(records)+1, mode, uid, gid, 1, 0, len(content), 0, 0,
+              major, minor, len(nb), 0]
+    header = b"070701" + b"".join(b"%08x" % x for x in fields) + nb
+    records[name] = header + bytes(-len(header) % 4) + content + bytes(-len(content) % 4)
+
+
+def tool(name, *args):
+    sp.run([sys.executable, a.tools/(name+".py"), *args], check=True, stdout=sp.DEVNULL)
+
+
+# Check the exact hardware set rather than accepting arbitrary executable content.
+template = a.template.read_bytes()
+check(sha(template) == "534d97bc87cdbd27769346538847f81053ab1debe115aad2d4499953a7970791",
+      "expected the verified LAO rev102 boot image")
+cmdline = template[64:576].split(b"\0")[0].decode() + " androidboot.emmc=true"
+check("androidboot.hardware=timelm" in cmdline and len(cmdline) < 512, "cmdline")
+records = {}
+with tempfile.TemporaryDirectory(dir=out) as scratch:
+    temp = Path(scratch)
+    tool("unpack_bootimg", "--boot_img", a.template, "--out", temp)
+    for name, f, data in inventory(gzip.decompress((temp/"ramdisk").read_bytes())):
+        if name in {"bin", "lib", "root", "etc", "run", "var", "config", "tmp", "usr", "sbin", "dev",
+                    "bin/busybox", "bin/sh", "bin/dropbearkey", "bin/usb-debug", "sbin/dropbear",
+                    "bin/system-map", "bin/system-failure", "bin/to-recovery"} or name.startswith(
+                        ("lib/", "root/.ssh/", "etc/", "var/", "usr/", "dev/")) or name == "root/.ssh":
+            if name == "bin/usb-debug":
+                data = data.replace(b"V60 CM7 test NCM", b"V60 CM9 NCM")
+            check(len(data) > 0 or not stat.S_ISREG(f[1]), "empty "+name)
+            record(name, f[1], data, f[2], f[3], f[9], f[10])
+            if name == "bin/system-map":
+                (out/"system-map").write_bytes(data)
+    # The legacy adbd falls back to unauthenticated TCP on kernels without
+    # android_adb. Only expose the key-authenticated USB transport here.
+    for path in sorted(a.root.rglob("*")):
+        name = str(path.relative_to(a.root))
+        if name in ("sbin/adbd", "etc") or name in records:
+            continue
+        if path.is_symlink():
+            record(name, stat.S_IFLNK | 0o777, path.readlink().as_posix().encode())
+        elif path.is_dir():
+            record(name, stat.S_IFDIR | 0o755)
+        else:
+            mode = 0o755 if name == "init" or name.startswith(("sbin/", "bin/")) else 0o644
+            record(name, stat.S_IFREG | mode, path.read_bytes())
+    for name in ["init", "init.rc", "init.timelm.rc", "ueventd.rc", "ueventd.timelm.rc",
+                 "sbin/ueventd", "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-check",
+                 "bin/timelm-usb", "bin/timelm-fs", "bin/timelm-mount-system", "bin/timelm-data",
+                 "bin/system-map", "bin/sh", "lib/timelm/timelm_alarm.ko", "root/.ssh/authorized_keys"]:
+        check(name in records, "missing "+name)
+    check((a.root/"init").read_bytes()[0:5] == b"\x7fELF\x01", "expected 32-bit init")
+    record("TRAILER!!!", 0)
+    ramdisk = out/"ramdisk.cpio.gz"
+    ramdisk.write_bytes(gzip.compress(b"".join(records.values()), compresslevel=6, mtime=0))
+    folder = out/"rev102-empty-dtbo"
+    folder.mkdir(exist_ok=True)
+    boot = folder/"boot.img"
+    tool("mkbootimg", "--kernel", temp/"kernel", "--dtb", temp/"dtb", "--ramdisk", ramdisk,
+         "--base", "0", "--kernel_offset", "0x8000", "--ramdisk_offset", "0x1000000",
+         "--tags_offset", "0x100", "--pagesize", "4096", "--header_version", "2",
+         "--dtb_offset", "0x1f00000", "--cmdline", cmdline, "--output", boot)
+    tool("avbtool", "add_hash_footer", "--image", boot, "--partition_name", "boot",
+         "--partition_size", "100663296", "--algorithm", "NONE", "--hash_algorithm", "sha256",
+         "--salt", sha(boot.read_bytes()))
+    tool("avbtool", "verify_image", "--image", boot)
+    tool("unpack_bootimg", "--boot_img", boot, "--out", temp/"verify")
+    for name in ["kernel", "dtb", "ramdisk"]:
+        expected = ramdisk if name == "ramdisk" else temp/name
+        check((temp/"verify"/name).read_bytes() == expected.read_bytes(), name)
+    data = boot.read_bytes()
+    check(len(data) == len(template) and data[64:576].split(b"\0")[0].decode() == cmdline, "boot")
+    check(struct.unpack_from("<IIQ", data, 1644) == struct.unpack_from("<IIQ", template, 1644), "DTB")
+    print("PASS boot, kernel, ramdisk, DTB, AVB hash footer", sha(data))
