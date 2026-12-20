@@ -13,6 +13,18 @@ public final class TimelmSensors implements SensorEventListener {
     private final long[] previous = new long[32];
     private final SensorManager manager = new SensorManager(Looper.myLooper());
     private boolean failed;
+    private final double[][] mean = new double[32][3];
+    private final double[] scatter = new double[32];
+
+    private double magnitude(int type) {
+        double sum = 0;
+        for (double axis : mean[type]) sum += axis * axis;
+        return Math.sqrt(sum);
+    }
+
+    private double noise(int type) {
+        return Math.sqrt(scatter[type] / counts[type]);
+    }
 
     public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 
@@ -23,7 +35,13 @@ public final class TimelmSensors implements SensorEventListener {
         for (float v : event.values) {
             if (Float.isNaN(v) || Float.isInfinite(v)) failed = true;
         }
-        counts[t]++;
+        ++counts[t];
+        int axes = t == 5 || t == 8 ? 1 : 3;
+        for (int i = 0; i < axes; ++i) {
+            double delta = event.values[i] - mean[t][i];
+            mean[t][i] += delta / counts[t];
+            scatter[t] += delta * (event.values[i] - mean[t][i]);
+        }
     }
 
     private void run() {
@@ -42,6 +60,15 @@ public final class TimelmSensors implements SensorEventListener {
                     System.out.println("SensorManager type=" + type + " events=" + counts[type]);
                     int minimum = type == 5 || type == 8 ? 1 : 5;
                     if (counts[type] < minimum) failed = true;
+                    else System.out.println("Summary type=" + type + " magnitude=" +
+                            magnitude(type) + " rmsDeviation=" + noise(type));
+                }
+                if (!failed) {
+                    // Screening thresholds only, never persist a bias from one pose.
+                    boolean quiet = noise(1) < 0.15 && noise(4) < 0.02;
+                    boolean plausible = Math.abs(magnitude(1) - 9.80665) < 0.4
+                            && Math.abs(magnitude(9) - 9.80665) < 0.4 && magnitude(4) < 0.05;
+                    System.out.println("Stationary=" + quiet + " inertialRange=" + plausible);
                 }
                 System.out.println(failed ? "FAIL sensor callbacks" : "PASS sensor callbacks");
                 System.exit(failed ? 1 : 0);
