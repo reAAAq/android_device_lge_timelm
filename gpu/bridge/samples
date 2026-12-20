@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Shared by the offscreen and SurfaceView tests on the engineering image.
+power=/sys/class/power_supply
+gpu=/sys/class/kgsl/kgsl-3d0
+echo "phase,t,usb_uv,usb_ua,bat_uv,discharge_ua,bat_decic,gpu_mc,brightness,busy_us,total_us,shadow_uah" >power.csv
+sample() {
+    phase=$1
+    seconds=$2
+    echo "sampling $phase"
+    read -r busy total < "$gpu/gpubusy"
+    read -r start rest </proc/uptime
+    stop=$((${start%.*}+seconds))
+    while :; do
+        read -r t rest </proc/uptime
+        [ "${t%.*}" -lt "$stop" ] || break
+        read -r uv < "$power/usb/voltage_now"
+        read -r ua < "$power/usb/input_current_now"
+        read -r bv < "$power/bms/voltage_now"
+        read -r ba < "$power/bms/current_now"
+        read -r bt < "$power/battery/temp"
+        read -r gt < "$gpu/temp"
+        read -r light < /sys/class/backlight/panel0-backlight/"${light_node:-actual_brightness}"
+        read -r busy total < "$gpu/gpubusy"
+        read -r shadow < "$power/bms/charge_counter_shadow"
+        echo "$phase,$t,$uv,$ua,$bv,$ba,$bt,$gt,$light,$busy,$total,$shadow" >>power.csv
+        [ "$bt" -lt 430 ] && [ "$gt" -lt 85000 ] || exit 1
+        /bin/usleep 240000
+    done
+}
