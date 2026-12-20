@@ -118,7 +118,7 @@ def main():
         mode, payload = entries[name]
         require(payload == (product / "root" / name).read_bytes(), name)
         if name.endswith(".rc"):
-            require(payload == (source / "root" / name).read_bytes(), name)
+            require(payload == (source / "rootdir" / name).read_bytes(), name)
         else:
             require(mode & 0o111, "executable " + name)
     require(b"/sys/class/power_supply/usb/type\0" in entries["sbin/timelm_nodes"][1],

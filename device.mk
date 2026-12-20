@@ -6,9 +6,9 @@ PRODUCT_PACKAGES += timelm_nodes
 PRODUCT_PROPERTY_OVERRIDES += persist.sys.rotationanimation=false
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/root/init.rc:root/init.rc \
-    device/lge/timelm/root/init.timelm.rc:root/init.timelm.rc \
-    device/lge/timelm/root/ueventd.timelm.rc:root/ueventd.timelm.rc
+    device/lge/timelm/rootdir/init.rc:root/init.rc \
+    device/lge/timelm/rootdir/init.timelm.rc:root/init.timelm.rc \
+    device/lge/timelm/rootdir/ueventd.timelm.rc:root/ueventd.timelm.rc
 
 # Match the Gingerbread runtime configuration used for the RAM trials.
 PRODUCT_PROPERTY_OVERRIDES += \

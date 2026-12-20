@@ -41,10 +41,10 @@ file. The base `full_timelm-eng` target is also registered for bring-up.
   option. AudioFlinger links a duplex handset HAL and the CM7 policy
   manager. The speaker path requires the engineering DSP setup below.
   No proprietary LG modules or calibration files are included.
-- `root/init.rc` expects an externally provided `/system`, uses tmpfs for
+- `rootdir/init.rc` expects an externally provided `/system`, uses tmpfs for
   data and starts servicemanager and Zygote without system_server.
   The diagnostic profile leaves SurfaceFlinger disabled.
-- `androidboot.hardware=timelm` selects `root/init.timelm.rc`. Its static
+- `androidboot.hardware=timelm` selects `rootdir/init.timelm.rc`. Its static
   helper populates the required character devices and mounts binderfs
   after init replaces /dev. The profile does not coldplug storage.
 - The external kernel must support ARM32 compat, 4 KiB pages, ashmem and
