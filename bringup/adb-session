@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Invoked by the key-only NCM SSH transport after Android has started.
+set -eu
+[ "$(id -u)" = 0 ]
+sys=$(pidof system_server)
+[ -d "/proc/$sys" ]
+read_var() { tr '\000' '\n' <"/proc/$sys/environ" | sed -n "s/^$1=//p"; }
+BOOTCLASSPATH=$(read_var BOOTCLASSPATH)
+prop=$(read_var ANDROID_PROPERTY_WORKSPACE)
+fd=${prop%,*}
+size=${prop#*,}
+case "$fd$size" in *[!0-9]*|'') exit 1;; esac
+[ -n "$BOOTCLASSPATH" ] && [ "$fd,$size" = "$prop" ] || exit 1
+# Gingerbread reads properties via the workspace inherited from init.
+exec 7<"/proc/$sys/fd/$fd"
+export ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_CACHE=/cache
+export ANDROID_PROPERTY_WORKSPACE=7,$size BOOTCLASSPATH
+export LD_LIBRARY_PATH=/system/lib PATH=/system/bin:/bin:/sbin
+exec /system/bin/timelm-adbd
