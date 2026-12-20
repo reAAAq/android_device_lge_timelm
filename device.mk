@@ -1,22 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 PRODUCT_PACKAGES += timelm_nodes
 
-# CM7 draws a green FreezeSurface when software SurfaceFlinger cannot
-# capture the rotation screenshot. Keep sensor rotation and use display freeze.
-PRODUCT_PROPERTY_OVERRIDES += persist.sys.rotationanimation=false
-
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/root/init.rc:root/init.rc \
     device/lge/timelm/root/init.timelm.rc:root/init.timelm.rc \
     device/lge/timelm/root/ueventd.timelm.rc:root/ueventd.timelm.rc
 
-# Match the Gingerbread runtime configuration used for the RAM trials.
+PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=320 \
     dalvik.vm.heapsize=48m \
-    dalvik.vm.dexopt-flags=m=y \
-    ro.radio.noril=true \
-    system_init.startsurfaceflinger=0
+    ro.radio.noril=true
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
@@ -43,7 +36,7 @@ PRODUCT_PACKAGES += libaudio libaudiopolicy
 
 PRODUCT_PACKAGES += timelm-pm
 
-# Advertise only capabilities exercised through the Gingerbread API.
+# Advertise only capabilities exercised through the Android API.
 TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
 PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
