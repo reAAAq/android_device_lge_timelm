@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+#ifndef TIMELM_LAYERS_H
+#define TIMELM_LAYERS_H
+#include <hardware/hwcomposer.h>
+#include "display.h"
+
+namespace timelm {
+enum { MAX_LAYERS = 4 };
+
+struct Source {
+    const void *pixels;
+    int width, height, stride, format;
+};
+
+// The CM9 private handle carries no format, dimensions or pitch. Keep this
+// data in the allocating process without extending the Binder handle ABI.
+void rememberLayer(buffer_handle_t h, const Source &source);
+void forgetLayer(buffer_handle_t h);
+bool lookupLayer(buffer_handle_t h, Source *out);
+
+struct Slice {
+    Source src;
+    hwc_rect_t crop, frame;
+    int rotation, blend, bytes;
+    int width() const { return frame.right-frame.left; }
+    int height() const { return frame.bottom-frame.top; }
+};
+bool describe(const hwc_layer_t &layer, Slice *out);
+bool covered(const Slice *slices, int n);
+void copySlice(const Slice &s, void *dst, unsigned pitch);
+}
+#endif

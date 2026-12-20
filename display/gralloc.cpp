@@ -8,6 +8,7 @@
 #include "gralloc_priv.h"
 #include "gr.h"
 #include "scanout.h"
+#include "layers.h"
 #include "../gpu/window/layout.h"
 
 // Use the platform mapper and the same single-fd private_handle_t ABI
@@ -37,6 +38,7 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     case HAL_PIXEL_FORMAT_RGBA_4444: bpp = 2; break;
     default: return -EINVAL;
     }
+    const int visibleHeight = h;
     uint64_t row = ((uint64_t)w * bpp + 3) & ~3ULL;
     // Keep GraphicBuffer width and height visible. Only the returned
     // stride and the backing allocation include the GPU alignment.
@@ -57,6 +59,11 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
         return err;
     }
     *stride = row / bpp;
+    if (usage & GRALLOC_USAGE_HW_TEXTURE) {
+        const timelm::Source src = {reinterpret_cast<void *>(handle->base),
+                                    w, visibleHeight, *stride, format};
+        timelm::rememberLayer(handle, src);
+    }
     *out = handle;
     return 0;
 }
@@ -69,6 +76,7 @@ static int release(alloc_device_t *dev, buffer_handle_t h) {
     if (private_handle_t::validate(h)) return -EINVAL;
     if (isScanout(h)) return releaseScanout(h);
     private_handle_t *p = static_cast<private_handle_t *>(const_cast<native_handle_t *>(h));
+    timelm::forgetLayer(h);
     int err = terminateBuffer(reinterpret_cast<gralloc_module_t *>(dev->common.module), p);
     close(p->fd);
     delete p;
