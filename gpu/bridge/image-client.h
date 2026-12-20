@@ -100,7 +100,7 @@ static void prepare_external(void)
     if (!result) { fail_gl(GL_INVALID_OPERATION); return; }
     t->dirty=0;
     static unsigned count;
-    if (++count<=4 || count%120==0)
+    if (++count<=12 || count%120==0)
         __android_log_print(ANDROID_LOG_INFO,"TimelmImage","import=%u mode=%d %dx%d fmt=%d",
                             count,result,b->width,b->height,b->format);
 }
