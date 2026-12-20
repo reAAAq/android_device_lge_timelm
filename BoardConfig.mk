@@ -16,6 +16,7 @@ TARGET_NO_RECOVERY := true
 
 # Exact size of the verified system_a linear extent (2330064 sectors).
 TARGET_USERIMAGES_USE_EXT4 := true
+TARGET_USERIMAGES_SPARSE_EXT_DISABLED := true
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1192992768
 # The host userdata image is a build fixture. Never flash it to userdata.
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 134217728
