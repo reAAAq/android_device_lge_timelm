@@ -1,0 +1,47 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Keep all registry writes in RAM. The source partitions are never replayed.
+set -eu
+[ ! -f /run/e7-vm ] && [ -f /run/timelm-fw ] || exit 0
+exec >/run/timelm-sensors.log 2>&1
+umask 077
+cd /run
+for spec in sde8:dsp_a sda4:sns; do
+    part=${spec%:*}
+    grep -qx "PARTNAME=${spec#*:}" "/sys/class/block/$part/uevent"
+    dev=$(cat "/sys/class/block/$part/dev")
+    mknod "/dev/timelm-$part" b "${dev%:*}" "${dev#*:}"
+    mkdir "$part"
+    mount -t ext4 -o ro,nosuid,nodev,noexec,noload "/dev/timelm-$part" "$part"
+done
+reg=sda4/sensors/registry
+[ "$(cat "$reg/sns_reg_version")" = version=15 ]
+[ -r sde8/sdsp/fastrpc_shell_2 ]
+[ -r "$reg/registry/icm4x6xx_0.accel" ]
+[ -r "$reg/registry/apds9169.proximity" ]
+[ -z "$(find "$reg/registry" -type l -print -quit)" ]
+mkdir -p snsroot/sensors/config snsroot/sensors/registry snsroot/dsp/sdsp snsroot/socinfo
+cp "$reg"/registry/* snsroot/sensors/registry/
+cp "$reg/sns_reg_version" snsroot/sensors/
+cp timelm-stock/vendor/etc/sensors/sns_reg_config snsroot/sensors/sns_reg.conf
+[ "$(cat /sys/devices/soc0/soc_id)" = 356 ]
+for f in hw_platform platform_subtype platform_subtype_id platform_version soc_id revision hw_rev; do
+    cat "/sys/devices/soc0/$f" >"snsroot/socinfo/$f"
+done
+mount -o bind /run/sde8/sdsp /run/snsroot/dsp/sdsp
+dev=$(cat /sys/class/fastrpc/adsprpc-smd-secure/dev)
+mknod -m 0600 /dev/timelm-sdsp c "${dev%:*}" "${dev#*:}"
+touch snsroot/adsprpc
+mount -o bind /dev/timelm-sdsp /run/snsroot/adsprpc
+cp /lib/timelm/timelm-sdsp snsroot/rpcd
+chmod 0700 snsroot/rpcd
+[ "$(cat /sys/bus/msm_subsys/devices/subsys7/name)" = slpi ]
+echo 1 >/sys/kernel/boot_slpi/boot
+for n in $(seq 1 60); do
+    if [ "$(cat /sys/bus/msm_subsys/devices/subsys7/state)" = ONLINE ]; then
+        echo 'SLPI online'
+        exec chroot /run/snsroot /rpcd -R / -f /adsprpc -d sdsp -s
+    fi
+    sleep .1
+done
+exit 1
