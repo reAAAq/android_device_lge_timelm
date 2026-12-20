@@ -90,3 +90,12 @@ LOCAL_CFLAGS += -DWITH_A2DP
 endif
 include $(BUILD_SHARED_LIBRARY)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := timelm-pm
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := commands/TimelmPm.java
+LOCAL_JAVA_LIBRARIES := pm
+include $(BUILD_JAVA_LIBRARY)
+endif
