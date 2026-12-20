@@ -14,6 +14,9 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include "navigation.h"
 
 enum { SLOT=0x2f, MAJOR=0x30, X=0x35, Y=0x36, ID=0x39, PRESSURE=0x3a, MT_REPORT=2, N=10 };
 static const char sourceName[]="Timelm trial B";
@@ -38,9 +41,14 @@ static int createDevice(bool b) {
     set(fd,UI_SET_EVBIT,EV_ABS);
     set(fd,UI_SET_EVBIT,EV_KEY);
     set(fd,UI_SET_KEYBIT,BTN_TOUCH);
+    if (!b) {
+        set(fd,UI_SET_KEYBIT,KEY_HOME);
+        set(fd,UI_SET_KEYBIT,KEY_BACK);
+        set(fd,UI_SET_KEYBIT,KEY_MENU);
+    }
     int axes[]={X,Y,ID,PRESSURE,b?SLOT:MAJOR};
     for (unsigned i=0;i<sizeof(axes)/sizeof(axes[0]);i++) set(fd,UI_SET_ABSBIT,axes[i]);
-    u.absmax[X]=1080; u.absmax[Y]=2460;
+    u.absmax[X]=nav::PanelWidth; u.absmax[Y]=b?nav::PanelHeight:nav::Content;
     u.absmax[ID]=b?65535:N-1;
     u.absmax[PRESSURE]=255;
     if (b) u.absmax[SLOT]=N-1;
@@ -54,12 +62,12 @@ static int reader(const char *path,const char *name,bool b) {
     check(fd>=0,path);
     char actual[100]={};
     check(ioctl(fd,EVIOCGNAME(sizeof(actual)),actual)>0 && !strcmp(actual,name),"input name");
-    int axes[]={X,Y,SLOT}, max[]={1080,2460,9};
+    int axes[]={X,Y,SLOT}, max[]={nav::PanelWidth,b?nav::PanelHeight:nav::Content,9};
     for (int i=0;i<(b?3:2);i++) {
         input_absinfo a={};
         check(ioctl(fd,EVIOCGABS(axes[i]),&a)==0 && !a.minimum && a.maximum==max[i],"axis range");
     }
-    printf("opened %s axes=1080x2460 type=%c\n",actual,b?'B':'A');
+    printf("opened %s axes=%dx%d type=%c\n",actual,max[0],max[1],b?'B':'A');
     return fd;
 }
 static void sendEvent(int fd,int type,int code,int value) {
@@ -69,29 +77,65 @@ static void sendEvent(int fd,int type,int code,int value) {
 }
 static void absEvent(int fd,int code,int value) { sendEvent(fd,EV_ABS,code,value); }
 static void syncFrame(int fd) { sendEvent(fd,EV_SYN,SYN_REPORT,0); }
-struct Contact { bool down; int x,y,pressure; };
+// Feedback has no authority over input. A stopped compositor must not block a key up.
+static void indicate(unsigned char state) {
+    static int fd=-1;
+    if (fd<0) {
+        sockaddr_un a={};
+        a.sun_family=AF_UNIX;
+        strcpy(a.sun_path,nav::Channel);
+        fd=socket(AF_UNIX,SOCK_STREAM,0);
+        if (fd<0) return;
+        if (fcntl(fd,F_SETFL,O_NONBLOCK)<0 || connect(fd,(sockaddr *)&a,sizeof(a))) {
+            close(fd); fd=-1; return;
+        }
+    }
+    if (send(fd,&state,1,MSG_NOSIGNAL)!=1) { close(fd); fd=-1; }
+}
+static const int keys[]={KEY_BACK,KEY_HOME,KEY_MENU};
+struct Contact { bool down; int x,y,pressure,route; };
 struct Converter {
     int slot;
     Contact finger[N];
     bool dropping;
+    int held; // Linux key code or zero
     unsigned frames,downs,ups;
     bool active() const {
         for (int i=0;i<N;i++) if (finger[i].down) return true;
         return false;
     }
     void emit() {
-        sendEvent(out,EV_KEY,BTN_TOUCH,active());
+        int next=0,button=nav::None;
+        bool touching=false;
         for (int i=0;i<N;i++) {
             Contact &p=finger[i];
             if (!p.down) continue;
+            p.route=nav::route(p.route,p.x,p.y);
+            if (p.route==nav::App) touching=true;
+            else if (p.route>=0 && p.route<nav::None) {
+                if (next || (held && held!=keys[p.route])) p.route=nav::Canceled;
+                else { button=p.route; next=keys[button]; }
+            }
+        }
+        if (held!=next) {
+            if (held) sendEvent(out,EV_KEY,held,0);
+            if (next) sendEvent(out,EV_KEY,next,1);
+            held=next;
+            indicate(button);
+            if (fixture>=0) printf("navigation key=%d\n",held);
+        }
+        sendEvent(out,EV_KEY,BTN_TOUCH,touching);
+        for (int i=0;i<N;i++) {
+            Contact &p=finger[i];
+            if (!p.down || p.route!=nav::App) continue;
             absEvent(out,ID,i);
             absEvent(out,X,p.x);
-            absEvent(out,Y,p.y);
+            absEvent(out,Y,nav::clipY(p.y));
             absEvent(out,MAJOR,8);
             absEvent(out,PRESSURE,p.pressure>0?p.pressure:1);
             sendEvent(out,EV_SYN,MT_REPORT,0);
         }
-        if (!active()) sendEvent(out,EV_SYN,MT_REPORT,0);
+        if (!touching) sendEvent(out,EV_SYN,MT_REPORT,0);
         syncFrame(out);
         frames++;
     }
@@ -113,7 +157,7 @@ struct Converter {
         switch(e.code) {
         case ID:
             p.down=e.value>=0;
-            if (p.down) ++downs; else ++ups;
+            if (p.down) { p.route=nav::Pending; ++downs; } else ++ups;
             break;
         case X: p.x=e.value; break;
         case Y: p.y=e.value; break;
@@ -193,6 +237,9 @@ int main(int argc,char **argv) {
         puts("PASS E8.7 Type B -> Type A two fingers, move, partial lift, release");
     }
     Converter real={};
+    int ready=open("/data/e84/nav.ready",O_WRONLY|O_CREAT|O_NOFOLLOW,0600);
+    if (ready>=0) close(ready);
+    indicate(nav::None);
     puts("touch ready");
     for (;;) {
         pollfd p={raw,POLLIN,0};
@@ -206,19 +253,19 @@ int main(int argc,char **argv) {
                 printf("physical frames=%u down=%u up=%u\n",real.frames,real.downs,real.ups);
         }
         if (trial && !real.active() && unlink("/run/e87-tap")==0) {
-            int y=vm && !access("/bin/e88-keys",F_OK) ? 2301 : 2376;
+            int y=nav::Content-96;
             down(0,540,y); deliver(); usleep(85000); up(0); deliver();
             printf("fixture tap x=540 y=%d source=B frames=%u\n",y,test.frames);
         }
         if (vm && !access("/bin/e88-keys",F_OK)) {
             const char *buttons[]={"home","menu","back"};
-            int x[]={66,192,316};
+            int x[]={540,900,180};
             for (int i=0;i<3;i++) {
                 char trigger[64];
                 snprintf(trigger,sizeof(trigger),"/run/e88-%s",buttons[i]);
                 if (unlink(trigger)!=0) continue;
-                down(0,x[i],2420); deliver(); usleep(85000); up(0); deliver();
-                printf("fixture %s x=%d y=2420\n",buttons[i],x[i]);
+                down(0,x[i],nav::Content+nav::BarHeight/2); deliver(); usleep(85000); up(0); deliver();
+                printf("fixture %s x=%d y=%d\n",buttons[i],x[i],nav::Content+nav::BarHeight/2);
             }
         }
     }

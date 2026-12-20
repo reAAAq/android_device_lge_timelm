@@ -49,3 +49,6 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
 PRODUCT_PACKAGES += gralloc.timelm
+PRODUCT_PACKAGES += timelm-touch
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/keylayout/Timelm_CM7_touchscreen.kl:system/usr/keylayout/Timelm_CM7_touchscreen.kl
