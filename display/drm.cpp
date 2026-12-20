@@ -17,10 +17,11 @@
 #include <drm.h>
 #include <drm_fourcc.h>
 #include "scanout.h"
+#include "ion.h"
+#include <cutils/ashmem.h>
 #include <pthread.h>
 #include <sys/stat.h>
 
-extern "C" void *__mmap2(void *, size_t, int, int, int, size_t);
 namespace {
 struct Screen {
     int fd, current;
@@ -81,28 +82,23 @@ static bool selectPanel() {
     return false;
 }
 static bool allocate(Buffer &b) {
-    if (screen.simulated) {
-        b.pitch=(W+8)*4;
-        b.base=(uint8_t *)calloc(H,b.pitch);
-        return b.base!=NULL;
-    }
-    drm_mode_create_dumb d={};
-    d.width=W; d.height=H; d.bpp=32;
-    if (KMS(CREATE_DUMB,d)<0 || d.pitch<W*4 || d.pitch>16384 ||
-        d.size<d.pitch*H || d.size>64u*1024*1024) return false;
-    drm_mode_map_dumb m={}; m.handle=d.handle;
-    if (KMS(MAP_DUMB,m)<0 || m.offset%4096 || (m.offset>>12)>0xffffffffu) return false;
-    // Bionic mmap takes signed off_t. DRM GEM offsets can start at 4 GiB.
-    b.base=(uint8_t *)__mmap2(NULL,(size_t)d.size,PROT_READ|PROT_WRITE,MAP_SHARED,
-                             screen.fd,(size_t)(m.offset>>12));
-    if (b.base==MAP_FAILED) { NOTE("mmap2 errno=%d",errno); return false; }
-    b.pitch=d.pitch;
+    b.pitch=STRIDE*4;
+    b.fd=screen.simulated ? ashmem_create_region("virtual-scanout",FRAME_BYTES)
+                          : timelm::allocateCached(FRAME_BYTES);
+    if (b.fd<0) { NOTE("allocation failed fd=%d",b.fd); return false; }
+    b.base=(uint8_t *)mmap(NULL,FRAME_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,b.fd,0);
+    if (b.base==MAP_FAILED) { NOTE("mmap errno=%d",errno); return false; }
+    if (screen.simulated) return true;
+    drm_prime_handle prime={};
+    prime.fd=b.fd;
+    if (call(screen.fd,DRM_IOCTL_PRIME_FD_TO_HANDLE,&prime,"PRIME import")<0) return false;
+    // RGBX bytes in memory are XBGR when addressed as little-endian words.
     drm_mode_fb_cmd2 f={};
     f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XBGR8888;
-    f.handles[0]=d.handle; f.pitches[0]=d.pitch;
+    f.handles[0]=prime.handle; f.pitches[0]=b.pitch;
     if (KMS(ADDFB2,f)<0) return false;
     b.id=f.fb_id;
-    NOTE("XBGR8888 fb=%u pitch=%u size=%lu",b.id,b.pitch,(unsigned long)d.size);
+    NOTE("XBGR8888 fb=%u gem=%u pitch=%u",b.id,prime.handle,b.pitch);
     return true;
 }
 static bool modeset(Buffer &b) {
@@ -160,7 +156,9 @@ static bool initScreen() {
 static void draw(const uint32_t *pixels) {
     if (failed || !pixels) return;
     Buffer &b=screen.b[screen.current];
+    if (!screen.simulated && timelm::cpuAccess(b.fd,true)) { failed=true; return; }
     blit(pixels,b);
+    if (!screen.simulated && timelm::cpuAccess(b.fd,false)) { failed=true; return; }
     if (screen.simulated) {
         if (screen.frames<3 && !checkRows((const uint32_t *)pixels,b)) {
             NOTE("FAIL E8.6 virtual pixels"); failed=true; return;

@@ -32,7 +32,7 @@ static int post(framebuffer_device_t *dev, buffer_handle_t handle) {
     private_module_t *m = reinterpret_cast<private_module_t *>(dev->common.module);
     if (private_handle_t::validate(handle)) return -EINVAL;
     const private_handle_t *h = static_cast<const private_handle_t *>(handle);
-    if (h->size < FRAME_BYTES || h->offset || !m->framebuffer) return -EINVAL;
+    if (h->size < WIDTH*HEIGHT*4 || h->offset || !m->framebuffer) return -EINVAL;
     void *src = NULL;
     int err = m->base.lock(&m->base, handle, GRALLOC_USAGE_SW_READ_OFTEN,
                            0, 0, WIDTH, HEIGHT, &src);
