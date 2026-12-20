@@ -1,0 +1,46 @@
+#!/bin/sh
+# Run from the test shell with CM7 property workspace, classpath and Probe APK.
+# Never force a kernel suspend, change a wake source or write the RTC directly.
+set -eu
+pkg=org.cyanogenmod.timelm.check
+report=/data/data/$pkg/files/report
+usb=/sys/class/power_supply/usb/present
+measure() {
+    echo "uptime=$(cut -d' ' -f1 /proc/uptime) usb=$(cat "$usb")"
+    for i in success fail last_failed_dev last_failed_errno last_failed_step; do
+        echo "suspend_$i=$(cat /sys/power/suspend_stats/$i)"
+    done
+    head -6 /sys/power/rpmh_stats/master_stats
+    for i in status capacity current_now voltage_now temp charge_counter; do
+        echo "battery_$i=$(cat /sys/class/power_supply/battery/$i)"
+    done
+    for i in /sys/class/thermal/thermal_zone*; do
+        case "$(cat "$i/type")" in
+            skin-therm-usr|cpu-0-0-usr|gpuss-0-usr) echo "$(cat "$i/type")=$(cat "$i/temp")" ;;
+        esac
+    done
+}
+test -r "$report"
+measure
+echo Waiting
+for i in $(seq 1 480); do
+    [ "$(cat "$usb")" = 0 ] && break
+    sleep 1
+done
+[ "$(cat "$usb")" = 0 ] || exit 2
+sleep 6
+[ "$(cat "$usb")" = 0 ] || exit 2
+measure
+lines=$(wc -l <"$report")
+timeout -k 1 3 sh /system/bin/am startservice -a alarm -n "$pkg/.Probe" >/dev/null 2>&1 &
+for i in $(seq 1 25); do
+    tail -n "+$((lines+1))" "$report" | grep -qx 'RTC_WAKEUP armed' && break
+    sleep 0.1
+done
+tail -n "+$((lines+1))" "$report" | grep -qx 'RTC_WAKEUP armed' || exit 3
+[ "$(cat "$usb")" = 0 ] || exit 2
+app_process /system/bin TimelmScreen standby || echo "Standby incomplete"
+measure
+tail -n "+$((lines+1))" "$report" | grep '^RTC_WAKEUP' || :
+dumpsys SurfaceFlinger | grep -o 'canDraw=.' || :
+echo Finished
