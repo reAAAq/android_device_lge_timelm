@@ -105,6 +105,12 @@ static int flush_batch(int buffer)
 int submit(void) { return flush_batch(-1); }
 
 /* The one-time import ticket carries exactly one handle, never a GL batch. */
+int import_texture(int buffer, const uint32_t *args)
+{
+    return buffer>=0 && submit() && queue(TEXTURE_IMPORT,args,NULL,0) &&
+           flush_batch(buffer) && answer.value;
+}
+
 int import_buffer(int buffer, const uint32_t *args)
 {
     return buffer>=0 && submit() && queue(FRAME_IMPORT,args,NULL,0) &&
