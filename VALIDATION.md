@@ -68,13 +68,13 @@ Only the VM generates test touches.
 | Data | Installed SpareParts through PackageManager. APK digest and app UID survived multiple boots on the scoped ext4 mount | Other filesystem layouts and encrypted storage |
 | Wireless | CM7 WifiService enables the QCA6390, returns scan results and shuts down the supplicant | Association, IP configuration and data transfer |
 | Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
-| Bluetooth | H4 controller version read, hci0 registration, two Binder enable/disable cycles. Adapter reached connectable mode and the UART was released | HCI command 0x0c24 timed out on both cycles. Firmware setup, pairing, transfers and audio remain unverified |
-| Audio | ADSP reaches ONLINE, drivers load | WCD938x SoundWire receive enumeration, ALSA card, routes and HAL |
+| Bluetooth | H4 controller version read, hci0 registration, two Binder enable/disable cycles. Adapter reached connectable mode and the UART was released | HCI command 0x0c24 still times out. Firmware setup, pairing, transfers and audio remain unverified |
+| Audio | Both WCD938x SoundWire endpoints bound. The CM7 HAL streamed silent AudioTrack data at 48 and 44.1 kHz through a 48 kHz mixer. Four Java sessions and two ARM32 ALSA sessions each received DSP configuration and close events | Audible output, full ASM calibration, headphones, microphone and gain verification |
 | Sensors | Real SensorManager events for acceleration, angular velocity, magnetic field, gravity, ambient light and proximity | Accuracy, axis orientation and power characterization |
 | Suspend | Screen and backlight turn off and recover under PowerManager. RTC alarm expires | USB controller rejects deep suspend on the tethered test bench |
 | Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
 | Video | ARM32 Bionic drove Venus directly. The luma fixture passed all 98,304 samples. 120 H.264 frames each at 720p and 1080p matched all 480 software Y and UV plane checksums | Stagefright integration, presentation, seeking, B pictures and additional codecs |
 
 Build the product with a fresh output directory when board options change.
-The checker detects stale vibration, Bluetooth JNI and netd PAN objects.
+The checker detects stale vibration, generic audio, Bluetooth JNI and netd PAN objects.
 See [hardware probes](tests/README.md) for the sample and coverage.
