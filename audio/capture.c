@@ -77,6 +77,7 @@ int timelm_capture_close(struct timelm_input *in)
 struct timelm_input *timelm_capture_open(void)
 {
     int rc = 0;
+    unsigned i;
     struct sndrv_ctl_card_info card = {};
     struct timelm_input *in = calloc(1, sizeof(*in));
     if (!in) return NULL;
@@ -84,7 +85,7 @@ struct timelm_input *timelm_capture_open(void)
     in->ctl = open("/dev/snd/controlC0", O_RDWR);
     if (in->ctl < 0 || ioctl(in->ctl, SNDRV_CTL_IOCTL_CARD_INFO, &card) < 0) rc = -errno;
     else if (strncmp((char *)card.id, "konamtpsndcard", sizeof(card.id))) rc = -ENODEV;
-    for (unsigned i = 0; !rc && i < N; i++) {
+    for (i = 0; !rc && i < N; i++) {
         rc = enable(in, i);
         if (rc) fprintf(stderr, "capture route %u error %d\n", i, rc);
     }
