@@ -1,0 +1,79 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Rename within one offline filesystem. Each phase can be retried after interruption.
+set -eu
+umask 077
+root=${1:?userdata mount}
+action=${2:?check or apply}
+goal=${3:?v1 or v2}
+meta=$root/.timelm-cm7
+dir() { [ -d "$1" ] && [ ! -L "$1" ]; }
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+dir "$root" && dir "$meta" && dir "$meta/data" || exit 1
+[ "$(stat -c %u "$meta")" = 0 ] && [ "$(stat -c %a "$meta")" = 700 ] || exit 1
+[ -f "$meta/format" ] && [ ! -L "$meta/format" ] || exit 1
+state=$(cat "$meta/format")
+phase() {
+    sync
+    absent "$meta/next" || { [ -f "$meta/next" ] && [ ! -L "$meta/next" ] || exit 1; }
+    printf '%s\n' "$1" >"$meta/next"
+    mv -f "$meta/next" "$meta/format"
+    sync
+    state=$1
+}
+move_entries() {
+    for file in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+        absent "$file" && continue
+        name=${file##*/}
+        if [ "$1" = "$root" ]; then
+            case "$name" in .timelm-cm7|lost+found|.timelm-cache) continue;; esac
+        fi
+        absent "$2/$name" || exit 1
+        mv "$file" "$2/$name"
+    done
+}
+case "$state" in
+    timelm-cm7-v1)
+        dir "$meta/cache" && absent "$root/.timelm-cache" && absent "$meta/legacy" || exit 1
+        for name in .timelm-cm7 .timelm-cache lost+found; do absent "$meta/data/$name" || exit 1; done;;
+    timelm-cm7-v2)
+        dir "$meta/legacy" && dir "$root/.timelm-cache" && absent "$meta/cache" || exit 1;;
+    save-host|import-data) [ "$goal" = v2 ] || exit 1;;
+    export-data|restore-host) [ "$goal" = v1 ] || exit 1;;
+    *) exit 1;;
+esac
+case "$goal" in v1|v2) ;; *) exit 1;; esac
+[ "$action" != check ] || { echo "$state -> $goal"; exit 0; }
+[ "$action" = apply ] || exit 1
+[ "$state" != "timelm-cm7-$goal" ] || exit 0
+if [ "$goal" = v2 ]; then
+    if [ "$state" = timelm-cm7-v1 ]; then phase save-host; fi
+    if [ "$state" = save-host ]; then
+        if absent "$meta/legacy"; then mkdir -m 0700 "$meta/legacy"; fi
+        dir "$meta/legacy" || exit 1
+        move_entries "$root" "$meta/legacy"
+        phase import-data
+    fi
+    move_entries "$meta/data" "$root"
+    if absent "$root/.timelm-cache"; then mv "$meta/cache" "$root/.timelm-cache"; fi
+    dir "$root/.timelm-cache" || exit 1
+    chown 1000:1000 "$root"
+    chmod 0771 "$root"
+    phase timelm-cm7-v2
+else
+    if [ "$state" = timelm-cm7-v2 ]; then phase export-data; fi
+    if [ "$state" = export-data ]; then
+        move_entries "$root" "$meta/data"
+        if absent "$meta/cache"; then mv "$root/.timelm-cache" "$meta/cache"; fi
+        dir "$meta/cache" || exit 1
+        phase restore-host
+    fi
+    if ! absent "$meta/legacy"; then
+        dir "$meta/legacy" || exit 1
+        move_entries "$meta/legacy" "$root"
+        rmdir "$meta/legacy"
+    fi
+    chown 0:0 "$root"
+    chmod 0755 "$root"
+    phase timelm-cm7-v1
+fi
