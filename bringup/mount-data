@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Keep CM7 databases and package UIDs out of the new framework's data tree.
+# Keep MIUI databases, package UIDs and Dalvik cache separate from CM7 and CM9.
 set -eu
 umask 077
 host=/run/timelm-volume
@@ -16,14 +16,14 @@ node=/dev/timelm-userdata
 label=$(dd if="$node" bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000')
 case "$label" in TIMELM_CM7|V60UBUNTU) ;; *) exit 1 ;; esac
 mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" "$host"
-root=$host/.timelm-cm9
+root=$host/.timelm-miui-v4
 [ ! -L "$root" ]
 if [ ! -e "$root" ]; then
     mkdir -m 0700 "$root"
-    echo timelm-cm9-v1 >"$root/format"
+    echo timelm-miui-v4-v1 >"$root/format"
 fi
 [ "$(stat -c %u "$root")" = 0 ] && [ ! -L "$root/format" ]
-[ "$(cat "$root/format")" = timelm-cm9-v1 ]
+[ "$(cat "$root/format")" = timelm-miui-v4-v1 ]
 for dir in data cache; do
     [ ! -L "$root/$dir" ]
     [ -d "$root/$dir" ] || mkdir "$root/$dir"
