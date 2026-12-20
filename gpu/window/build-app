@@ -10,19 +10,19 @@ bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --d
     --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
     --ro-bind "$CM7_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
     --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
-    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-eabi-4.4.3/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-linux-androideabi-4.4.x/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
 crt=/home/admin/obj/lib
 sdk=prebuilt/sdk/10/android.jar
 plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
-libgcc=$(arm-eabi-gcc "${plat[@]}" -print-libgcc-file-name)
+libgcc=$(arm-linux-androideabi-gcc "${plat[@]}" -print-libgcc-file-name)
 mkdir -p /tmp/classes /tmp/lib/armeabi-v7a
-arm-eabi-gcc "${plat[@]}" -std=gnu99 -O2 -Wall -Werror -fPIC -fno-short-enums -nostdinc \
- -I/tmp/out -isystem "$(arm-eabi-gcc -print-file-name=include)" -I bionic/libc/include \
+arm-linux-androideabi-gcc "${plat[@]}" -std=gnu99 -O2 -Wall -Werror -fPIC -fno-short-enums -nostdinc \
+ -I/tmp/out -isystem "$(arm-linux-androideabi-gcc -print-file-name=include)" -I bionic/libc/include \
  -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
  -I bionic/libm/include -I bionic/libm/include/arch/arm -I dalvik/libnativehelper/include/nativehelper \
- -I frameworks/base/native/include -I frameworks/base/include -I system/core/include \
- -I frameworks/base/opengl/include -I hardware/libhardware/include -I prebuilt/ndk/android-ndk-r5/platforms/android-9/arch-arm/usr/include \
+ -isystem frameworks/base/native/include -I frameworks/base/include -I system/core/include \
+ -I frameworks/base/opengl/include -I hardware/libhardware/include \
  -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__ \
  -nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined \
  -shared -Wl,-soname,libvista.so /mnt/vista.c -landroid -lEGL -lGLESv2 -lGLESv1_CM -llog -lc -lm "$libgcc" \
