@@ -1,0 +1,239 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <GLES/gl.h>
+#include <stdlib.h>
+#include "transport.h"
+#include "ops.h"
+#include "formats.h"
+
+enum { POSITION=0, NORMAL=1, COLOR=2, TEX=3, ATTR=11, LIMIT=ATTR+16 };
+struct array {
+    const void *ptr;
+    unsigned size, type, normalized, stride, buffer, enabled;
+};
+struct client {
+    struct array array[LIMIT];
+    unsigned vbo, ebo, unit, pack, unpack, error;
+    char *strings[5];
+};
+static struct client states[SLOTS], *state = states;
+void select_state(unsigned id)
+{
+    state = &states[id];
+    if (!state->pack) state->pack = state->unpack = 4;
+}
+void drop_state(unsigned id)
+{
+    for (unsigned i=0; i<5; ++i) free(states[id].strings[i]);
+    memset(&states[id], 0, sizeof(struct client));
+}
+static void fail_gl(GLenum e) { if (!state->error) state->error = e; }
+static void enqueue(uint32_t op, const uint32_t *a, const void *p, size_t size)
+{
+    if (!queue(op,a,p,size)) fail_gl(GL_OUT_OF_MEMORY);
+}
+static void binding(GLenum target, GLuint id)
+{
+    if (target == GL_ARRAY_BUFFER) state->vbo = id;
+    if (target == GL_ELEMENT_ARRAY_BUFFER) state->ebo = id;
+}
+static void alignment(GLenum name, GLint value)
+{
+    if (value != 1 && value != 2 && value != 4 && value != 8) return;
+    if (name == GL_PACK_ALIGNMENT) state->pack = value;
+    if (name == GL_UNPACK_ALIGNMENT) state->unpack = value;
+}
+static void client_unit(GLenum texture)
+{
+    if (texture-GL_TEXTURE0 < 8) state->unit = texture-GL_TEXTURE0;
+}
+static void enable_attrib(GLuint idx, int on)
+{
+    if (idx < 16) state->array[ATTR+idx].enabled = on;
+}
+static void enable_array(GLenum which, int on)
+{
+    switch (which) {
+    case GL_VERTEX_ARRAY: state->array[POSITION].enabled = on; break;
+    case GL_NORMAL_ARRAY: state->array[NORMAL].enabled = on; break;
+    case GL_COLOR_ARRAY: state->array[COLOR].enabled = on; break;
+    case GL_TEXTURE_COORD_ARRAY: state->array[TEX+state->unit].enabled = on; break;
+    }
+}
+
+#include "encode.inc"
+
+GLenum glGetError(void)
+{
+    if (state->error) { unsigned e = state->error; state->error = 0; return e; }
+    uint32_t e = call(GET_VALUES, ARGS(0), NULL, 0);
+    return answer.error ? GL_INVALID_OPERATION : e;
+}
+const GLubyte *glGetString(GLenum name)
+{
+    unsigned idx = name == 0x8b8c ? 4 : name - GL_VENDOR;
+    if (idx > 4) { fail_gl(GL_INVALID_ENUM); return NULL; }
+    if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0))
+        state->strings[idx] = strdup((char *)output);
+    return (const GLubyte *)state->strings[idx];
+}
+
+static unsigned width(unsigned type)
+{
+    switch (type) {
+    case GL_BYTE: case GL_UNSIGNED_BYTE: return 1;
+    case GL_SHORT: case GL_UNSIGNED_SHORT: return 2;
+    case GL_FLOAT: case GL_FIXED: return 4;
+    default: return 0;
+    }
+}
+static void array(unsigned slot, int n, GLenum t, int norm, int stride, const void *p)
+{
+    if (slot >= LIMIT || n < 1 || n > 4 || stride < 0 || !width(t)) {
+        fail_gl(GL_INVALID_VALUE); return;
+    }
+    struct array *v = &state->array[slot];
+    *v = (struct array){p,n,t,norm,stride,state->vbo,v->enabled};
+}
+void glVertexPointer(GLint n, GLenum t, GLsizei s, const void *p) { array(POSITION,n,t,0,s,p); }
+void glColorPointer(GLint n, GLenum t, GLsizei s, const void *p) { array(COLOR,n,t,0,s,p); }
+void glNormalPointer(GLenum t, GLsizei s, const void *p) { array(NORMAL,3,t,0,s,p); }
+void glTexCoordPointer(GLint n, GLenum t, GLsizei s, const void *p)
+{
+    array(TEX+state->unit,n,t,0,s,p);
+}
+void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean norm, GLsizei s, const void *p)
+{
+    if (i >= 16) { fail_gl(GL_INVALID_VALUE); return; }
+    array(ATTR+i,n,t,norm,s,p);
+}
+
+/* Client memory is sampled at draw time. A VBO pointer is a byte offset. */
+static int snapshot(uint32_t vertices)
+{
+    for (unsigned i=0; i<LIMIT; ++i) {
+        const struct array *v = &state->array[i];
+        if (!v->enabled) continue;
+        uint32_t element = v->size*width(v->type);
+        uint64_t bytes = 0;
+        if (!v->buffer) {
+            if (!v->ptr || !vertices || !element) { fail_gl(GL_INVALID_OPERATION); return 0; }
+            bytes = (uint64_t)(vertices-1)*(v->stride ? v->stride : element)+element;
+            if (bytes > REGION-sizeof(struct command)) { fail_gl(GL_OUT_OF_MEMORY); return 0; }
+        }
+        enqueue(ARRAY, ARGS(i, v->size, v->type, v->normalized, v->stride,
+                v->buffer, v->buffer ? (uintptr_t)v->ptr : 0, state->vbo, state->unit), v->ptr, bytes);
+    }
+    return 1;
+}
+void glDrawArrays(GLenum mode, GLint first, GLsizei count)
+{
+    if (first < 0 || count < 0) { fail_gl(GL_INVALID_VALUE); return; }
+    if (count && snapshot((unsigned)first+count)) enqueue(DRAW,ARGS(mode,first,count),NULL,0);
+}
+void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
+{
+    unsigned stride = width(type), max = 0;
+    if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT) ||
+        (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
+    if (!count) return;
+    if (!state->ebo) {
+        if (!indices) { fail_gl(GL_INVALID_VALUE); return; }
+        for (int i=0; i<count; ++i) {
+            unsigned index = 0;
+            memcpy(&index, (const uint8_t *)indices+i*stride, stride);
+            if (index > max) max = index;
+        }
+    }
+    if (snapshot(state->ebo ? 0 : max+1))
+        enqueue(INDEXED, ARGS(mode,count,type,state->ebo,state->ebo ? (uintptr_t)indices : 0),
+                indices, state->ebo ? 0 : count*stride);
+}
+
+void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
+{
+    if (n < 0) { fail_gl(GL_INVALID_VALUE); return; }
+    enqueue(BUFFER,ARGS(t,n,usage,0),p,p ? n : 0);
+}
+void glBufferSubData(GLenum t, GLintptr off, GLsizeiptr n, const void *p)
+{
+    if (off < 0 || n < 0) { fail_gl(GL_INVALID_VALUE); return; }
+    enqueue(BUFFER,ARGS(t,n,off,1),p,n);
+}
+void glTexImage2D(GLenum t, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border,
+                  GLenum f, GLenum type, const void *p)
+{
+    enqueue(UPLOAD,ARGS(t,level,internal,w,h,border,f,type,0,state->unpack),p,
+            p ? image_bytes(w,h,f,type,state->unpack) : 0);
+}
+void glTexSubImage2D(GLenum t, GLint level, GLint x, GLint y, GLsizei w, GLsizei h,
+                     GLenum f, GLenum type, const void *p)
+{
+    enqueue(UPLOAD,ARGS(t,level,x,w,h,y,f,type,1,state->unpack),p,image_bytes(w,h,f,type,state->unpack));
+}
+void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type, void *p)
+{
+    uint32_t n = image_bytes(w,h,f,type,state->pack);
+    if (!p || n > REGION) { fail_gl(GL_INVALID_VALUE); return; }
+    call(READ_PIXELS, ARGS(x,y,w,h,f,type,state->pack),NULL,0);
+    if (answer.bytes != n) { fail_gl(GL_INVALID_OPERATION); return; }
+    memcpy(p, output, n);
+}
+
+void glShaderSource(GLuint shader, GLsizei count, const GLchar **text, const GLint *lengths)
+{
+    if (count < 1 || !text) { fail_gl(GL_INVALID_VALUE); return; }
+    size_t total=0;
+    for (int i=0; i<count; ++i) {
+        size_t n = lengths && lengths[i] >= 0 ? (size_t)lengths[i] : strlen(text[i]);
+        if (n > REGION-sizeof(struct command)-total) { fail_gl(GL_OUT_OF_MEMORY); return; }
+        total += n;
+    }
+    char *src = malloc(total+1);
+    if (!src) { fail_gl(GL_OUT_OF_MEMORY); return; }
+    size_t pos=0;
+    for (int i=0; i<count; ++i) {
+        size_t n = lengths && lengths[i] >= 0 ? (size_t)lengths[i] : strlen(text[i]);
+        memcpy(src+pos, text[i], n);
+        pos += n;
+    }
+    enqueue(SHADER, ARGS(shader), src, total);
+    free(src);
+}
+static void log_text(unsigned kind, GLuint id, GLsizei size, GLsizei *n, GLchar *s)
+{
+    if (size < 0 || (unsigned)size > REGION || (size && !s)) { fail_gl(GL_INVALID_VALUE); return; }
+    call(GET_LOG, ARGS(kind,id,size),NULL,0);
+    if (n) *n = answer.value;
+    if (size && answer.bytes <= (unsigned)size) memcpy(s,output,answer.bytes);
+}
+void glGetProgramInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(0,id,m,n,s); }
+void glGetShaderInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(1,id,m,n,s); }
+void glGetShaderSource(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(2,id,m,n,s); }
+void glBindAttribLocation(GLuint p, GLuint i, const GLchar *s)
+{
+    enqueue(ATTRIBUTE, ARGS(p,i), s, strlen(s)+1);
+}
+GLint glGetAttribLocation(GLuint p, const GLchar *s)
+{
+    return call(GET_LOCATION, ARGS(p,0), s, strlen(s)+1);
+}
+GLint glGetUniformLocation(GLuint p, const GLchar *s)
+{
+    return call(GET_LOCATION, ARGS(p,1), s, strlen(s)+1);
+}
+
+void (*lookup(const char *name))(void)
+{
+    if (!name) return NULL;
+#define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
+#include "lookup.inc"
+    ENTRY(glGetError) ENTRY(glGetString) ENTRY(glVertexPointer) ENTRY(glColorPointer)
+    ENTRY(glNormalPointer) ENTRY(glTexCoordPointer) ENTRY(glVertexAttribPointer)
+    ENTRY(glDrawArrays) ENTRY(glDrawElements) ENTRY(glReadPixels)
+    ENTRY(glTexImage2D) ENTRY(glTexSubImage2D) ENTRY(glBufferData) ENTRY(glBufferSubData)
+    ENTRY(glShaderSource) ENTRY(glGetShaderInfoLog) ENTRY(glGetProgramInfoLog)
+    ENTRY(glGetShaderSource) ENTRY(glBindAttribLocation) ENTRY(glGetAttribLocation)
+    ENTRY(glGetUniformLocation)
+#undef ENTRY
+    return NULL;
+}
