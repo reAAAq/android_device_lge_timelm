@@ -45,7 +45,7 @@ PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
 PRODUCT_COPY_FILES += \
     device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
-PRODUCT_PACKAGES += gralloc.timelm
+PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
 PRODUCT_PACKAGES += timelm-sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/bringup/vold.fstab:system/etc/vold.fstab

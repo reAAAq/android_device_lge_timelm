@@ -108,3 +108,15 @@ $(LOCAL_GENERATED_SOURCES): system/core/sdcard/sdcard.c $(LOCAL_PATH)/Android.mk
 LOCAL_SHARED_LIBRARIES := libc
 include $(BUILD_EXECUTABLE)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := hwcomposer.timelm
+LOCAL_MODULE_TAGS := optional
+LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
+LOCAL_PRELINK_MODULE := false
+LOCAL_SRC_FILES := display/hwcomposer.cpp
+LOCAL_CFLAGS := -Wall -Wno-missing-field-initializers
+LOCAL_SHARED_LIBRARIES := libhardware libEGL libcutils liblog
+include $(BUILD_SHARED_LIBRARY)
+endif
