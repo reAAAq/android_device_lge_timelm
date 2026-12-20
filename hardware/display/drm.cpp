@@ -287,7 +287,7 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
             failed=true;
             return -EIO;
         }
-        if (screen.current<0) {
+        if (!screen.frames) {
             drm_mode_crtc c={}; c.crtc_id=screen.crtc;
             if (KMS(GETCRTC,c)<0 || c.fb_id!=b->id || !c.mode_valid ||
                 c.mode.hdisplay!=W || c.mode.vdisplay!=H) {
@@ -318,7 +318,7 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
         return 0;
     }
     // Keep the D3 bootstrap and VM independent of physical KMS plane support.
-    if (!started || failed || screen.simulated || screen.current<0) return -ENODEV;
+    if (!started || failed || screen.simulated || !screen.frames) return -ENODEV;
     if (op==HOLD) {
         // The framebuffer queue can immediately recycle the former front.
         // Keep a staged overlay on screen or preserve the current FB pixels.
@@ -342,6 +342,9 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     Buffer *target=findBuffer(r->target);
     if (r->target && (!target || target->locked)) return -EINVAL;
     int err=commitDpu(target ? target->id : 0);
-    if (!err && target) screen.current=target-screen.b;
+    // A successful all-overlay commit takes every framebuffer slot off
+    // screen. FramebufferSurface may dequeue the former primary immediately
+    // when client composition resumes. Protect only the actual scanout.
+    if (!err) screen.current=target ? target-screen.b : -1;
     return err;
 }
