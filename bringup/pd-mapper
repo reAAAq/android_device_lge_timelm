@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# pd-mapper looks for mainline remoteproc firmware attributes. On the
+# downstream PIL kernel expose only the directory containing the five JSNs.
+set -eu
+[ ! -e /run/e7-vm ] && [ -e /run/timelm-fw ] || exit 0
+exec >/run/timelm-pd.log 2>&1
+umask 077
+p=/run/timelm-pd
+mkdir -p "$p/bin" "$p/lib/firmware/stock" "$p/sys/class/remoteproc/remoteproc0" "$p/dev"
+cp /lib/timelm/pd-mapper "$p/bin/"
+cp -L /lib/libc.so.6 /lib/ld-linux-aarch64.so.1 /lib/libqrtr.so.1 "$p/lib/"
+echo stock/adsp.mdt >"$p/sys/class/remoteproc/remoteproc0/firmware"
+cp /run/timelm-stock/modem/image/*.jsn "$p/lib/firmware/stock/"
+exec chroot "$p" /bin/pd-mapper
