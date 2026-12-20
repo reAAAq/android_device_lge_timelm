@@ -26,7 +26,10 @@ for module in ['', 'policy', 'services/java', 'cmds/pm',
     add = 'LOCAL_CLASSPATH += vendor/timelm-miui/headers.jar\n'
     text = text.replace(marker, add + marker, 1)
     if not module:
-        text = text.replace('include $(BUILD_DROIDDOC)', add + 'include $(BUILD_DROIDDOC)')
+        # ICS droiddoc drops LOCAL_CLASSPATH when it builds the list of
+        # non-host libraries. Its static inputs are relative to LOCAL_PATH.
+        docs = 'LOCAL_STATIC_JAVA_LIBRARIES += ../../vendor/timelm-miui/headers.jar\n'
+        text = text.replace('include $(BUILD_DROIDDOC)', docs + 'include $(BUILD_DROIDDOC)')
     emit(rel, text)
 
 rc = 'system/core/rootdir/init.rc'
