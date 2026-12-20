@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Out-of-tree, offline after downloading the pinned release.
+set -eu
+base=$(cd "$(dirname "$0")" && pwd)
+export OUT=${OUT:-$base/.out}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+cd "$OUT"
+src=mesa-25.0.7
+if [ ! -f "$src.tar.xz" ]; then
+    wget -O "$src.part" "https://archive.mesa3d.org/$src.tar.xz"
+    mv "$src.part" "$src.tar.xz"
+fi
+echo "592272df3cf01e85e7db300c449df5061092574d099da275d19e97ef0510f8a6  $src.tar.xz" | sha256sum -c -
+if [ ! -d "$src" ]; then tar xf "$src.tar.xz"; fi
+"$base/configure" --reconfigure
+ninja -j"${JOBS:-12}" -C build
+DESTDIR="$OUT/dest" meson install -C build --no-rebuild --strip

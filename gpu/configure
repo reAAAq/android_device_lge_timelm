@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+: "${SYSROOT:?Set SYSROOT to an extracted Debian arm64 development root}"
+sys=$(cd "$SYSROOT" && pwd)
+out=${OUT:-$(dirname "$0")/.out}
+cd "$out"
+cat >arm64.ini <<EOF
+[binaries]
+c = 'aarch64-linux-gnu-gcc'
+cpp = 'aarch64-linux-gnu-g++'
+ar = 'aarch64-linux-gnu-ar'
+strip = 'aarch64-linux-gnu-strip'
+pkg-config = 'pkg-config'
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'armv8-a'
+endian = 'little'
+[properties]
+needs_exe_wrapper = true
+sys_root = '$sys'
+pkg_config_libdir = ['$sys/usr/lib/aarch64-linux-gnu/pkgconfig', '$sys/usr/share/pkgconfig']
+[built-in options]
+c_args = ['--sysroot=$sys']
+cpp_args = ['--sysroot=$sys']
+c_link_args = ['--sysroot=$sys']
+cpp_link_args = ['--sysroot=$sys']
+EOF
+# With only kgsl enabled Mesa 25.0 disables DRI globally, including
+# surfaceless EGL. Also build msm, then require a KGSL fd at runtime.
+meson setup build mesa-25.0.7 --cross-file arm64.ini --prefix=/usr --libdir=lib \
+    --wrap-mode=nofallback --buildtype=release -Db_ndebug=true -Dplatforms=[] -Dglx=disabled \
+    -Dgbm=disabled -Degl=enabled -Dgles1=enabled -Dgles2=enabled \
+    -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl,msm -Dgallium-drivers=zink \
+    -Dllvm=disabled -Dlibunwind=disabled -Dgallium-va=disabled \
+    -Dgallium-vdpau=disabled -Dvalgrind=disabled -Dlmsensors=disabled \
+    -Dbuild-tests=false -Dvideo-codecs=[] "$@"
