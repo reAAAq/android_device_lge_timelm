@@ -19,8 +19,12 @@ with the [EGL loader](../compat/graphics/egl-routing.h).
 
 An app still needs to request hardware acceleration and be able to access
 the render socket. The loader checks the process name for Settings under
-UID 1000. Its worker drops to UID 9999. System server and SurfaceFlinger
-remain on the software driver. ImageWallpaper retains the Canvas path.
+UID 1000. Its worker drops to UID 9999. System server stays on the software
+driver. ImageWallpaper retains the Canvas path. With the runtime packaged,
+`debug.timelm.sf=gpu` selects an independent UID 9999 worker for the exact
+SurfaceFlinger executable. The loader keeps libagl available for virtual
+boots without KGSL or a ready service. Set `debug.timelm.sf=off` before
+starting the compositor for a software comparison.
 The separate `debug.timelm.gpu` override can select an app UID or `apps`
 for direct GL trials independently of HWUI. Leave it unset or `off` during
 HWUI comparisons. Restart the relevant process after changing either value.
@@ -37,10 +41,36 @@ See [the runtime guide](BUILD.md#runtime-design) for the HWC 1.1, mixed
 and client paths. A premultiplied band over the implicit black background
 can count as opaque only when it is disjoint from all lower content.
 This lets the status bar qualify without hiding anything beneath it.
-The DPU backend retains unchanged snapshots across consecutive commits
-when the buffer generation and source geometry match. Changed content
-still incurs a CPU copy. FramebufferSurface reserves three buffers so
-EGL can dequeue before HWC presents the next target.
+FramebufferSurface reserves three RGBX buffers. For client composition,
+the EGL bridge retains each latched Android native buffer until the
+texture changes. It imports a DMA-BUF into a Mesa EGLImage only at draw
+time. The worker logs mode 2 for that import and mode 1 for an upload.
+Ashmem, unsupported formats and rejected imports still need an upload.
+The external texture adaptation covers SurfaceFlinger's ES 1.x path.
+
+Gralloc tags linear GPU window allocations and keeps the single-fd
+private handle layout. Eligible unrotated layers reach KMS via PRIME
+and ADDFB2. The DPU can crop at scanout and assign its VIG scaler to
+one eligible rectangular layer at 0.5x to 2x. Fractional clipping,
+combined transforms and HWC skip flags fall back to client composition.
+A staging bank handles software allocations and RGB rotations.
+
+After a successful flip HWC passes a KGSL release fence to each newly
+displayed direct buffer. The fence stays pending until a later flip
+removes the buffer. Reusing the same live buffer keeps its old fence.
+The product's libsync uses poll and the sync_file merge ABI. Gralloc
+checks both operations at startup and uses staging on failure.
+Consecutive full DPU frames allow one nonblocking atomic update in
+flight. A worker checks the matching flip event and signals outgoing
+fences. Mixed and client handoffs remain blocking.
+
+`debug.timelm.compose` accepts `auto` (default), `stage` (copy layers),
+`sync` (blocking direct scanout) and `client` (force client composition).
+The HWC dump retains the historical `software` counter for client-only
+posts, even when the client is Adreno. Inspect the GLES line as well.
+`direct` counts new PRIME presentations, `released` their retirements,
+`copied` CPU layer snapshots, and `reused` unchanged layers. These
+counters exclude texture uploads and application-side rasterization.
 
 ## Incremental build checks
 
@@ -56,14 +86,14 @@ holds a mixed scene, gralloc copies the current client target to the
 replacement slot and rebinds it below the same overlays. Keep the rotation
 and buffer-lock checks in the [hardware probe procedure](../tests/README.md#hardware-composition-and-rotation).
 
-## Cold boot on LAO rev 1.02
+## Previous HWUI baseline on LAO rev 1.02
 
-The installed runtime is device revision `6672adc` on the same ARM64
+The earlier runtime used device revision `6672adc` on the same ARM64
 kernel, 1080 × 2460 at 480 dpi. Default make, product and filesystem
 checks, ARM64 virtual boot and HWC 1.1 scanout, Recovery dry run and
 partition readback passed. The installed libandroid_runtime, gralloc
 and hwcomposer hashes match the tested libraries after reboot.
-Later commits only change host and device probes and documentation.
+The measurements in this section predate GPU client composition.
 
 ### Same legacy gestures across builds
 

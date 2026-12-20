@@ -98,14 +98,14 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
 - [HWC 1.1](../hardware/display/composer1.cpp) drives the primary display.
   It tries up to four full DPU layers, then a client target with up to
-  three consecutive overlays above it. PixelFlinger draws the remaining
-  layers into one of three RGBX8888 buffers with a stride of 1088. It also
-  handles the virtual panel. The DPU uses runtime DRM IDs and a test-only
-  atomic commit before presentation.
-- HWC waits for input fences. Changed DPU layers are staged into private
-  ION buffers. The CPU copies visible pixels and rotates RGB tiles with
-  ARMv7 NEON for quarter turns. Blocking commits complete before HWC returns
-  with empty release and retire fences. A separate DRM file descriptor
+  three consecutive overlays above it. With the optional runtime, Adreno
+  draws remaining layers into a triple-buffered RGBX target (stride 1088).
+  PixelFlinger handles the virtual panel and software configuration.
+  The DPU uses runtime DRM IDs and test-only atomic validation.
+- HWC waits for input fences. Linear ION buffers can be scanned out
+  directly. See [graphics](GRAPHICS.md#composition) for release fences,
+  cropping, scaling and asynchronous flips. Staged layers still use CPU
+  copies and ARMv7 NEON rotation. A separate DRM file descriptor
   supplies vblank timestamps. Virtual displays and hardware timeouts use
   a timer. Set `debug.timelm.hwc=legacy` before SurfaceFlinger starts to
   select [HWC 0.1](../hardware/display/hwcomposer.cpp) for comparison.
