@@ -69,6 +69,8 @@ struct State {
     Mixer mixer;
     Slot slots[2][MAX_LAYERS];
     Placement plan[MAX_LAYERS];
+    Slice source[MAX_LAYERS];
+    int first;
     int active, bank, pending;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
@@ -86,7 +88,7 @@ static bool problem(const char *where,int err) {
 }
 }
 
-bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
+bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
     State &d=state;
     d.pending=0;
     if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
@@ -95,12 +97,18 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
         d.ready=d.mixer.discover(fd,crtc);
         ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
     }
-    if (!d.ready || (int)list->numHwLayers>d.mixer.count) return false;
-    int n=list->numHwLayers;
-    Slice layers[MAX_LAYERS];
+    const int first=base ? 1 : 0;
+    int n=list->numHwLayers+first;
+    if (!d.ready || n>d.mixer.count) return false;
+    Slice *layers=d.source;
+    d.first=first;
+    if (first) {
+        Placement primary={base,0,0,WIDTH,HEIGHT,1};
+        d.plan[0]=primary;
+    }
     bool rotated=false;
-    for (int i=0;i<n;++i) {
-        const hwc_layer_t &l = list->hwLayers[i];
+    for (int i=first;i<n;++i) {
+        const hwc_layer_t &l = list->hwLayers[i-first];
         if (!describe(l,layers+i)) {
             ++d.rejected;
             if (!l.handle || l.flags) ++d.skip;
@@ -112,12 +120,12 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
         }
         if (layers[i].rotation) rotated=true;
     }
-    if (!planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
+    if (!first && !planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
     Slot *back=d.slots[1-d.bank];
     // A smaller stack no longer needs the old higher-z surfaces. Only
     // release slots in the idle bank, after a completed blocking flip.
     for (int i=n;i<MAX_LAYERS;++i) back[i].drop(fd);
-    for (int i=0;i<n;++i) {
+    for (int i=first;i<n;++i) {
         const Slice &s=layers[i];
         int err=back[i].configure(fd,s);
         if (err) return problem("allocate",err);
@@ -130,27 +138,29 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list) {
     ++d.tests;
     int err=d.mixer.submit(d.plan,n,d.active,true);
     if (err) return problem("test",err);
-    // Finish every fallible import and CPU copy before claiming overlays.
-    // A rejected list is drawn in full by SurfaceFlinger on this frame.
-    for (int i=0;i<n;++i) {
-        Slot &slot=back[i];
-        err=cpuAccess(slot.dma,true);
-        if (err) return problem("begin",err);
-        copySlice(layers[i],slot.base,slot.pitch);
-        err=cpuAccess(slot.dma,false);
-        if (err) return problem("end",err);
-    }
     if (rotated) ++d.rotated;
     d.pending=n;
     return true;
 }
 
-int commitDpu() {
+int commitDpu(unsigned base) {
     State &d=state;
     if (!d.pending) return -EINVAL;
     int count=d.pending;
     d.pending=0;
-    int err=d.mixer.submit(d.plan,count,d.active,false);
+    if (!!base!=!!d.first) return -EINVAL;
+    if (base) d.plan[0].fb=base;
+    // HWC 1.1 supplies acquire fences at set(), after prepare().
+    // Dereference the registered buffers only after waiting on them.
+    int err=0;
+    for (int i=d.first;i<count;++i) {
+        Slot &slot=d.slots[1-d.bank][i];
+        if ((err=cpuAccess(slot.dma,true))) break;
+        copySlice(d.source[i],slot.base,slot.pitch);
+        if ((err=cpuAccess(slot.dma,false))) break;
+    }
+    memset(d.source,0,sizeof(d.source));
+    if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
     if (err) {
         d.fault=true;
         problem("commit",err);

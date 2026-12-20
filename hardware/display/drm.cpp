@@ -304,7 +304,7 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
 }
 
 int timelm::control(const gralloc_module_t *, int op, ...) {
-    if (op!=PLAN && op!=PRESENT && op!=REPORT) return -EINVAL;
+    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX) return -EINVAL;
     va_list args;
     va_start(args,op);
     Request *r=va_arg(args,Request *);
@@ -318,6 +318,11 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     }
     // Keep the D3 bootstrap and VM independent of physical KMS plane support.
     if (!started || failed || screen.simulated || screen.current<0) return -ENODEV;
-    if (op==PLAN) return prepareDpu(screen.fd,screen.crtc,r->list) ? 0 : -EINVAL;
-    return commitDpu();
+    if (op==PLAN || op==MIX)
+        return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0) ? 0 : -EINVAL;
+    Buffer *target=findBuffer(r->target);
+    if (r->target && (!target || target->locked)) return -EINVAL;
+    int err=commitDpu(target ? target->id : 0);
+    if (!err && target) screen.current=target-screen.b;
+    return err;
 }
