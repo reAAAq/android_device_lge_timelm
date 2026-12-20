@@ -1,4 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Reserved for ueventd-based boot. The RAM profile does not coldplug disks.
-/dev/ashmem    0666   root   root
-/dev/binder    0666   root   root
+/dev/card0       0660 root graphics
+/dev/dri/card0   0660 root graphics
+/dev/kgsl-3d0    0660 root graphics
+/dev/ion         0660 root graphics
+/dev/video32     0660 root media
+/dev/video33     0660 root media
+/dev/rtc0        0640 root system
+/dev/pn547       0660 root nfc
+/dev/tspdrv      0660 system system
+/dev/ttyHS0      0660 bluetooth bluetooth
