@@ -1,0 +1,40 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Read-only check of the running device. Report system packages only.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+serial=${1:?pass the timelm adb serial or USB bridge address}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+phone() { adb -s "$serial" shell "$1" | tr -d '\r'; }
+test "$(phone 'getprop ro.product.device')" = timelm
+test "$(phone 'getprop ro.miui.ui.version.name')" = V4
+test "$(phone 'getprop sys.boot_completed')" = 1
+test "$(phone 'getprop dalvik.vm.dexopt-data-only')" = 1
+python3 -B "$here/apps.py" >"$tmp/expected"
+phone 'pm list packages -f -s' | sed -n 's@^package:/system/app/[^=]*=@@p' | sort -u >"$tmp/system"
+comm -23 "$tmp/expected" "$tmp/system" >"$tmp/missing"
+if test -s "$tmp/missing"; then
+    echo 'Missing PatchROM packages'
+    cat "$tmp/missing"
+    exit 1
+fi
+echo "PASS 56 PatchROM packages in $(wc -l <"$tmp/system" | tr -d ' ') system applications"
+phone 'service check miui.shell' | grep -F 'miui.shell: found'
+pids=$(phone 'for p in system_server surfaceflinger com.miui.home com.android.systemui; do pidof "$p"; done')
+test "$(echo "$pids" | grep -Ec '^[0-9]+$')" = 4
+phone 'dumpsys SurfaceFlinger' >"$tmp/sf"
+grep 'timelm ' "$tmp/sf"
+grep -q 'timelm SDE ready=1 .*errors=0 ' "$tmp/sf"
+case $(phone 'getprop ro.sf.lcd_density') in
+    240) size=540x1230 ;;
+    320) size=720x1640 ;;
+    480) size=1080x2460 ;;
+    *) exit 1 ;;
+esac
+grep -q "render=$size .*panel=1080x2460 .*scaleFailed=0" "$tmp/sf"
+if [ "$size" != 1080x2460 ]; then
+    grep -Eq 'scaledPrimary=[1-9][0-9]* ' "$tmp/sf"
+fi
+echo 'PASS launcher, system services and display profile'
