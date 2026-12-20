@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <grp.h>
@@ -78,6 +79,15 @@ static int app_identity(const char *arg)
     long uid = strtol(arg, &end, 10);
     gid_t graphics = 1003;
     if (*end || uid < 10000 || uid > 19999 || geteuid() != 0) return -1;
+    /* Don't retain shell descriptors (including the adb transport) as the app. */
+    DIR *dir=opendir("/proc/self/fd");
+    if (!dir) return -1;
+    struct dirent *entry;
+    while ((entry=readdir(dir))) {
+        int fd=atoi(entry->d_name);
+        if (fd>2 && fd!=dirfd(dir)) close(fd);
+    }
+    closedir(dir);
     if (setgroups(1,&graphics) || setgid(uid) || setuid(uid) ||
         prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0) || chdir("ipc")) return -1;
     return 0;
