@@ -26,7 +26,9 @@ struct Slot {
         fb=0;
     }
     int configure(int fd, const Slice &s) {
-        unsigned fmt=s.bytes==2 ? DRM_FORMAT_RGB565 :
+        // Android RGB565 has blue in the low five bits. The SM8250
+        // SDE format table selects that ordering with BG16.
+        unsigned fmt=s.bytes==2 ? DRM_FORMAT_BGR565 :
             s.blend==HWC_BLENDING_NONE ? DRM_FORMAT_XBGR8888 : DRM_FORMAT_ABGR8888;
         if (fb && width==s.width() && height==s.height() && fmt==format) return 0;
         drop(fd);
