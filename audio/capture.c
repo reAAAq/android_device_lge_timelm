@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /* WCD938x handset AMIC1 to MultiMedia1. Own and restore every control. */
+#include <sys/ioctl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -30,13 +31,13 @@ static const struct setting route[] = {
 struct timelm_input {
     int ctl, pcm;
     unsigned saved;
-    struct sndrv_ctl_elem_value original[N];
+    struct snd_ctl_elem_value original[N];
 };
 static int enable(struct timelm_input *in, unsigned i)
 {
     const struct setting *s = route+i;
-    struct sndrv_ctl_elem_info info = {};
-    struct sndrv_ctl_elem_value v = {};
+    struct snd_ctl_elem_info info = {};
+    struct snd_ctl_elem_value v = {};
     info.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
     strlcpy((char *)info.id.name, s->name, sizeof(info.id.name));
     if (ioctl(in->ctl, SNDRV_CTL_IOCTL_ELEM_INFO, &info) < 0) return -errno;
@@ -78,7 +79,7 @@ struct timelm_input *timelm_capture_open(void)
 {
     int rc = 0;
     unsigned i;
-    struct sndrv_ctl_card_info card = {};
+    struct snd_ctl_card_info card = {};
     struct timelm_input *in = calloc(1, sizeof(*in));
     if (!in) return NULL;
     in->pcm = -1;

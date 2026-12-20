@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /* MultiMedia1 -> primary MI2S. Keep amplifier gains and calibration untouched. */
+#include <sys/ioctl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -14,7 +15,7 @@
 
 static int route_set(int ctl, unsigned int id, int enable)
 {
-    struct sndrv_ctl_elem_value value = {};
+    struct snd_ctl_elem_value value = {};
     value.id.numid = id;
     value.value.integer.value[0] = enable;
     if (ioctl(ctl, SNDRV_CTL_IOCTL_ELEM_WRITE, &value) < 0)
@@ -30,9 +31,9 @@ static int route_set(int ctl, unsigned int id, int enable)
 static int claim_route(struct timelm_output *out)
 {
     static const char name[] = "PRI_MI2S_RX Audio Mixer MultiMedia1";
-    struct sndrv_ctl_card_info card = {};
-    struct sndrv_ctl_elem_info info = {};
-    struct sndrv_ctl_elem_value value = {};
+    struct snd_ctl_card_info card = {};
+    struct snd_ctl_elem_info info = {};
+    struct snd_ctl_elem_value value = {};
     int ctl = out->control;
     if (ioctl(ctl, SNDRV_CTL_IOCTL_CARD_INFO, &card) < 0)
         return -errno;
@@ -56,17 +57,17 @@ static int claim_route(struct timelm_output *out)
     return route_set(ctl, out->route, 1);
 }
 
-static void exact(struct sndrv_pcm_hw_params *hw, int param, unsigned int value)
+static void exact(struct snd_pcm_hw_params *hw, int param, unsigned int value)
 {
-    struct sndrv_interval *i = &hw->intervals[param - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL];
+    struct snd_interval *i = &hw->intervals[param - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL];
     i->min = i->max = value;
     i->integer = 1;
 }
 
 int timelm_pcm_configure(int pcm, unsigned int channels)
 {
-    struct sndrv_pcm_hw_params hw = {};
-    struct sndrv_pcm_sw_params sw = {};
+    struct snd_pcm_hw_params hw = {};
+    struct snd_pcm_sw_params sw = {};
     const unsigned int size = TIMELM_PERIOD * TIMELM_PERIODS;
     unsigned int i;
     for (i = 0; i < sizeof(hw.intervals) / sizeof(hw.intervals[0]); ++i)
