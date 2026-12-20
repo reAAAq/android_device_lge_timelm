@@ -3,6 +3,7 @@
 """Verify the native product before a timelm split boot."""
 import argparse
 import gzip
+import hashlib
 import struct
 from pathlib import Path
 
@@ -73,6 +74,28 @@ def main():
     bluez = product/"obj/SHARED_LIBRARIES/libbluetoothd_intermediates"
     require("timelm-adapter.c" in (bluez/"adapter.P").read_text(), "BlueZ power ordering")
     require((system/"etc/permissions/android.hardware.bluetooth.xml").exists(), "Bluetooth feature")
+    require(ramdisk["bin/timelm-gpu-ready"][1] ==
+            (product/"root/bin/timelm-gpu-ready").read_bytes(), "GPU readiness script")
+    manifest = Path(__file__).resolve().parents[1]/"gpu/.out/apps/SHA256SUMS"
+    gpu = "ro.opengles.version=131072" in props
+    require(gpu == manifest.is_file(), "GPU product and local runtime disagree")
+    require(gpu == (system/"lib/egl/libGLES_timelm.so").exists(), "EGL client selection")
+    if gpu:
+        require((system/"lib/egl/egl.cfg").read_text().splitlines() ==
+                ["0 0 android", "0 1 timelm"], "software fallback and hardware EGL")
+        require(b"socket timelm_gpu seqpacket 0666 root root" in ramdisk["init.timelm.rc"][1],
+                "GPU service socket")
+        require(b"/dev/socket/timelm_gpu" in (system/"lib/egl/libGLES_timelm.so").read_bytes(),
+                "expected the apps build of the EGL client")
+        paths = {"libGLES_timelm.so": "lib/egl/libGLES_timelm.so",
+                 "timelm-ld64": "bin/timelm-ld64"}
+        for line in manifest.read_text().splitlines():
+            digest, name = line.split("  ", 1)
+            target = paths.get(name, "lib64/timelm/" + Path(name).name)
+            require(hashlib.sha256((system/target).read_bytes()).hexdigest() == digest, name)
+        require((system/"bin/timelm-gpu").read_bytes() ==
+                (manifest.parents[2]/"bridge/start-apps").read_bytes(), "GPU launcher")
+        print("PASS per-app EGL, ARM64 runtime and init socket")
     img = product/"system.img"
     require(img.stat().st_size == 1192992768, "raw system_a size")
     with img.open("rb") as f:
