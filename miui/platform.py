@@ -54,3 +54,17 @@ last = ':/system/framework/filterfw.jar\n'
 if original.count(last) != 1:
     raise ValueError('unexpected CM9 boot class path')
 emit(rc, original.replace(last, last.rstrip() + ':/system/framework/timelm-miui.jar\n'))
+
+# The PatchROM xbin directory ends at offset 4092. ICS make_ext4fs
+# reserves a dummy entry but writes its header across the block boundary.
+# Extend the final real entry instead, as add_dentry does between blocks.
+contents = Path('system/extras/ext4_utils/contents.c')
+text = (base / contents).read_text()
+start = text.index('/* include size of the dentry used to pad')
+end = text.index('return len;', start)
+text = text[:start] + text[end:]
+start = text.index('dentry = (struct ext4_dir_entry_2 *)(data + offset);')
+end = text.index('return inode_num;', start)
+if 'dentry->rec_len = len - offset;' not in text[start:end] or end - start > 300:
+    raise ValueError('unexpected make_ext4fs directory padding')
+emit(contents, text[:start] + 'dentry->rec_len += len - offset;\n\n\t' + text[end:])
