@@ -1,0 +1,67 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Root shell on the CM7 timelm engineering image, with Vista installed.
+set -eu
+cd /data/local/tmp/timelm-e105
+pkg=org.cyanogenmod.timelm.gpu
+target=/system/lib/egl
+mounted() { grep -q " $target " /proc/self/mountinfo; }
+stop_daemon() {
+    [ -s pid ] || return 0
+    read -r p <pid
+    if [ -r "/proc/$p/cmdline" ] && tr '\000' ' ' <"/proc/$p/cmdline" | grep -q "$PWD/timelm-gpud"; then
+        kill "$p"
+    fi
+}
+stop_app() {
+    # Gingerbread's am has no force-stop command. Select the exact test process.
+    for proc in /proc/[0-9]*; do
+        [ -r "$proc/cmdline" ] || continue
+        read -r -d '' name <"$proc/cmdline" || continue
+        if [ "$name" = "$pkg" ]; then
+            kill "${proc##*/}" || :
+            /bin/usleep 150000
+        fi
+    done
+}
+case "$1" in
+    stop)
+        if mounted; then
+            [ "$(stat -c %d:%i "$target")" = "$(stat -c %d:%i egl)" ] || exit 1
+            stop_app
+            /bin/umount "$target"
+        fi
+        stop_daemon
+        exit 0 ;;
+    start) ;;
+    *) exit 2 ;;
+esac
+[ "$(getprop ro.product.device)" = timelm ]
+[ "$(getprop ro.build.version.release)" = 2.3.7 ]
+if mounted || [ -e "$target/egl.cfg" ]; then echo "unexpected EGL layout" >&2; exit 1; fi
+uid=$(stat -c %u /data/data/$pkg)
+[ "$uid" -ge 10000 ] && [ "$uid" -lt 20000 ]
+[ ! -S ipc/timelm-gpu.sock ]
+umask 077
+mkdir -p egl ipc
+chmod 755 . egl
+chmod 700 ipc
+chown "$uid:$uid" ipc
+cp "$target/libGLES_android.so" egl/
+cp egl.cfg egl/
+chmod 644 egl/egl.cfg egl/libGLES_android.so
+cp libGLES_timelm_window.so egl/libGLES_timelm.so
+chown "0:$uid" egl/libGLES_timelm.so
+chmod 640 egl/libGLES_timelm.so
+chmod a+r lib*.so.* libvulkan_freedreno.so turnip.json
+chmod 755 ld-linux-aarch64.so.1 timelm-gpud
+stop_app
+/bin/setsid /bin/sh -c 'echo $$ >pid; exec /bin/sh ./serve "$1"' serve "$uid" </dev/null >server.log 2>&1 &
+i=0
+until [ -S ipc/timelm-gpu.sock ]; do
+    i=$((i+1))
+    if [ "$i" -gt 100 ]; then cat server.log; stop_daemon; exit 1; fi
+    /bin/usleep 20000
+done
+/bin/mount -o bind "$PWD/egl" "$target" || { stop_daemon; exit 1; }
+echo "EGL trial ready for uid $uid"
