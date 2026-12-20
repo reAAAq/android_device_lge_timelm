@@ -50,7 +50,8 @@ int main(int argc, char **argv)
     while (now_us()-start<seconds*1000000LL) {
         long long before=now_us();
         if (plane.plane_id) {
-            if (ioctl(fd,DRM_IOCTL_MODE_GETPLANE,&plane)) return 2;
+            plane.count_format_types=0;
+            if (ioctl(fd,DRM_IOCTL_MODE_GETPLANE,&plane)) { perror("GETPLANE"); return 2; }
             c.fb_id=plane.crtc_id==c.crtc_id ? plane.fb_id : 0;
         } else if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&c)<0 || !c.mode_valid || !c.fb_id) return 2;
         long long t=now_us();
