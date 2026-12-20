@@ -11,21 +11,29 @@ public final class TimelmSwipe {
         float x = Integer.parseInt(args[0]), y = Integer.parseInt(args[1]);
         float dx = Integer.parseInt(args[2]) - x, dy = Integer.parseInt(args[3]) - y;
         long start = SystemClock.uptimeMillis();
+        long last = start;
+        long longest = 0;
         for (int i = 0; i <= 16; ++i) {
+            long delay = start + i * 16 - SystemClock.uptimeMillis();
+            if (delay > 0) SystemClock.sleep(delay);
+            long now = SystemClock.uptimeMillis();
+            longest = Math.max(longest, now - last);
+            last = now;
             int action = i == 0 ? MotionEvent.ACTION_DOWN
                     : i == 16 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
             float fraction = Math.min(1f, i / 15f);
-            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+            MotionEvent event = MotionEvent.obtain(start, now, action,
                     x + fraction * dx, y + fraction * dy, i == 16 ? 0f : 1f, 1f, 0, 1f, 1f, 0, 0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
             try {
                 if (!InputManager.getInstance().injectInputEvent(event,
-                        InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH))
+                        i == 16 ? InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH
+                                : InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_RESULT))
                     throw new IllegalStateException("motion rejected");
             } finally {
                 event.recycle();
             }
-            if (i < 16) SystemClock.sleep(16);
         }
+        System.out.println("input duration_ms=" + (last - start) + " max_gap_ms=" + longest);
     }
 }
