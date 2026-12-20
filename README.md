@@ -36,8 +36,10 @@ file. The base `full_timelm-eng` target is also registered for bring-up.
 ## Standalone product scope
 
 - `BoardConfig.mk` selects ARMv7-A with NEON, SMP, the ARM TLS register and
-  the armeabi-v7a / armeabi combination. Camera and audio use generic
-  build options. No proprietary LG hardware modules are included.
+  the armeabi-v7a / armeabi combination. The camera uses the generic build
+  option. AudioFlinger links a device playback library and the CM7 policy
+  manager. The speaker path requires the engineering DSP setup below.
+  No proprietary LG modules or calibration files are included.
 - `root/init.rc` expects an externally provided `/system`, uses tmpfs for
   data and starts servicemanager and Zygote without system_server.
   The diagnostic profile leaves SurfaceFlinger disabled.
