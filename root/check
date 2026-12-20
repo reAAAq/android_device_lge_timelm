@@ -17,7 +17,10 @@ done
 /system/bin/service list |sed -n "1,16p"
 /system/bin/dumpsys window |grep -E 'mCurrentFocus|mFocusedApp|NavigationBar' |tail -6
 cat /data/e84/kms.log |tail -8
-if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger; then
+if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger &&
+   [ "$(getprop ro.sf.lcd_density)" = 480 ] &&
+   grep -qx 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' /data/e84/kms.log &&
+   ! grep -q 'FAIL' /data/e84/kms.log; then
     echo 'PASS timelm boot completed'
 fi
 poweroff -f
