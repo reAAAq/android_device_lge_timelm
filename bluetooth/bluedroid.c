@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+/* Timelm changes for the Linux 4.19 HCI power-on sequence. */
 #define LOG_TAG "bluedroid"
 
 #include <errno.h>
@@ -151,7 +152,7 @@ int bt_enable() {
 
     int ret = -1;
     int hci_sock = -1;
-    int attempt;
+    int attempt, last_error = 0;
 
     if (set_bluetooth_power(1) < 0) goto out;
 
@@ -171,19 +172,27 @@ int bt_enable() {
         if (!ioctl(hci_sock, HCIDEVUP, HCI_DEV_ID)) {
             break;
         }
+        last_error = errno;
+        /* Linux may have completed setup during HCIDEVUP. Treat EALREADY
+         * as success only when the kernel reports an active adapter. */
+        if (last_error == EALREADY && bt_is_enabled() == 1) {
+            LOGI("HCI controller already powered during attach");
+            break;
+        }
         close(hci_sock);
+        hci_sock = -1;
         usleep(10000);  // 10 ms retry delay
     }
     if (attempt == 0) {
-        LOGE("%s: Timeout waiting for HCI device to come up", __FUNCTION__);
-        set_bluetooth_power(0);
+        LOGE("%s: HCIDEVUP timeout, errno=%d", __FUNCTION__, last_error);
+        bt_disable();
         goto out;
     }
 
     LOGI("Starting bluetoothd deamon");
     if (property_set("ctl.start", "bluetoothd") < 0) {
         LOGE("Failed to start bluetoothd");
-        set_bluetooth_power(0);
+        bt_disable();
         goto out;
     }
     sleep(HCID_START_DELAY_SEC);
