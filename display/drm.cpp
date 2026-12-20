@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: Apache-2.0
+// In-process ARM32 KMS sink for timelm. Keep the original software front for diagnostics.
+#include <stdint.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#ifndef __user
+#define __user
+#endif
+#include <drm.h>
+#include <drm_fourcc.h>
+#include "scanout.h"
+
+extern "C" void *__mmap2(void *, size_t, int, int, int, size_t);
+namespace {
+struct Screen {
+    int fd, current;
+    bool simulated, syncOnly;
+    unsigned frames;
+    uint32_t connector, crtc;
+    drm_mode_modeinfo mode;
+    Buffer b[2];
+};
+static Screen screen;
+static FILE *logfile;
+#define NOTE(...) do { if (logfile) { fprintf(logfile, __VA_ARGS__); fputc('\n', logfile); fflush(logfile); } } while(0)
+static int call(int fd, unsigned op, void *p, const char *name) {
+    int r;
+    do { r=ioctl(fd,op,p); } while (r<0 && errno==EINTR);
+    if (r<0) NOTE("ioctl %s errno=%d",name,errno);
+    return r;
+}
+#define KMS(op,arg) call(screen.fd,DRM_IOCTL_MODE_##op,&(arg),#op)
+static bool selectPanel() {
+    drm_mode_card_res r = {};
+    uint32_t con[MAX_IDS], crt[MAX_IDS];
+    r.connector_id_ptr=(uintptr_t)con; r.count_connectors=MAX_IDS;
+    r.crtc_id_ptr=(uintptr_t)crt; r.count_crtcs=MAX_IDS;
+    if (KMS(GETRESOURCES,r)<0 || r.count_connectors>MAX_IDS || r.count_crtcs>32) return false;
+    NOTE("connectors=%u crtcs=%u", r.count_connectors,r.count_crtcs);
+    for (unsigned i=0; i<r.count_connectors; i++) {
+        drm_mode_get_connector c={};
+        drm_mode_modeinfo modes[MAX_IDS];
+        uint32_t enc[MAX_IDS];
+        c.connector_id=con[i];
+        if (KMS(GETCONNECTOR,c)<0 || c.connector_type!=DRM_MODE_CONNECTOR_DSI) continue;
+        c.count_props=0; c.modes_ptr=(uintptr_t)modes; c.count_modes=MAX_IDS;
+        c.encoders_ptr=(uintptr_t)enc; c.count_encoders=MAX_IDS;
+        if (KMS(GETCONNECTOR,c)<0 || c.connector_type!=DRM_MODE_CONNECTOR_DSI ||
+            c.connector_type_id!=1 || c.connection!=1 || c.count_encoders>MAX_IDS ||
+            !c.count_modes || c.count_modes>MAX_IDS) continue;
+        for (unsigned j=0;j<c.count_modes;j++) {
+            drm_mode_modeinfo &m=modes[j];
+            NOTE("DSI-1 %ux%u refresh=%u clock=%u", m.hdisplay,m.vdisplay,m.vrefresh,m.clock);
+            if (m.hdisplay==W && m.vdisplay==H && m.vrefresh==60) screen.mode=m;
+        }
+        if (!screen.mode.clock) continue;
+        for (unsigned j=0; j<c.count_encoders; j++) {
+            drm_mode_get_encoder e={};
+            e.encoder_id=enc[j];
+            if (KMS(GETENCODER,e)<0) continue;
+            for (unsigned k=0;k<r.count_crtcs;k++) {
+                if (!(e.possible_crtcs & (1u<<k))) continue;
+                screen.crtc=crt[k]; screen.connector=c.connector_id;
+                NOTE("DSI-1 connector=%u encoder=%u crtc=%u",screen.connector,e.encoder_id,screen.crtc);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+static bool allocate(Buffer &b) {
+    if (screen.simulated) {
+        b.pitch=(W+8)*4;
+        b.base=(uint8_t *)calloc(H,b.pitch);
+        return b.base!=NULL;
+    }
+    drm_mode_create_dumb d={};
+    d.width=W; d.height=H; d.bpp=32;
+    if (KMS(CREATE_DUMB,d)<0 || d.pitch<W*4 || d.pitch>16384 ||
+        d.size<d.pitch*H || d.size>64u*1024*1024) return false;
+    drm_mode_map_dumb m={}; m.handle=d.handle;
+    if (KMS(MAP_DUMB,m)<0 || m.offset%4096 || (m.offset>>12)>0xffffffffu) return false;
+    // Bionic mmap takes signed off_t. DRM GEM offsets can start at 4 GiB.
+    b.base=(uint8_t *)__mmap2(NULL,(size_t)d.size,PROT_READ|PROT_WRITE,MAP_SHARED,
+                             screen.fd,(size_t)(m.offset>>12));
+    if (b.base==MAP_FAILED) { NOTE("mmap2 errno=%d",errno); return false; }
+    b.pitch=d.pitch;
+    drm_mode_fb_cmd2 f={};
+    f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XRGB8888;
+    f.handles[0]=d.handle; f.pitches[0]=d.pitch;
+    if (KMS(ADDFB2,f)<0) return false;
+    b.id=f.fb_id;
+    NOTE("XRGB8888 fb=%u pitch=%u size=%lu",b.id,b.pitch,(unsigned long)d.size);
+    return true;
+}
+static bool modeset(Buffer &b) {
+    drm_mode_crtc c={};
+    c.set_connectors_ptr=(uintptr_t)&screen.connector; c.count_connectors=1;
+    c.crtc_id=screen.crtc; c.fb_id=b.id; c.mode_valid=1; c.mode=screen.mode;
+    if (KMS(SETCRTC,c)<0) return false;
+    NOTE("SETCRTC ok fb=%u",b.id);
+    return true;
+}
+static bool present(Buffer &b) {
+    if (screen.frames==0 || screen.syncOnly) return modeset(b);
+    drm_mode_crtc_page_flip f={};
+    f.crtc_id=screen.crtc; f.fb_id=b.id; f.flags=DRM_MODE_PAGE_FLIP_EVENT; f.user_data=b.id;
+    if (KMS(PAGE_FLIP,f)<0) {
+        screen.syncOnly=true;
+        return modeset(b);
+    }
+    pollfd p={screen.fd,POLLIN,0};
+    int rc;
+    do { rc=poll(&p,1,700); } while (rc<0 && errno==EINTR);
+    if (rc!=1 || !(p.revents&POLLIN)) { NOTE("flip timeout rc=%d",rc); return false; }
+    drm_event_vblank event={};
+    if (read(screen.fd,&event,sizeof(event))!=sizeof(event) || event.base.type!=DRM_EVENT_FLIP_COMPLETE ||
+        event.user_data!=b.id) { NOTE("unexpected flip event"); return false; }
+    if (screen.frames<10 || screen.frames%30==0)
+        NOTE("FLIP completed frame=%u fb=%u sequence=%u",screen.frames+1,b.id,event.sequence);
+    return true;
+}
+static bool initScreen() {
+    logfile=fopen("/data/e84/kms.log","w");
+    initializeColors();
+    screen.simulated=access("/data/e84/virtual",F_OK)==0;
+    if (!screen.simulated) {
+        screen.fd=open("/dev/dri/card0",O_RDWR|O_CLOEXEC);
+        if (screen.fd<0) { NOTE("open card0 errno=%d",errno); return false; }
+        if (!selectPanel()) return false;
+    }
+    if (!allocate(screen.b[0]) || !allocate(screen.b[1])) return false;
+    if (screen.simulated) {
+        // Early SurfaceFlinger frames may be black or consist only of vertical bars.
+        // Require a two-dimensional pattern before accepting any virtual frames.
+        uint16_t *src=(uint16_t *)malloc(FRAME_BYTES);
+        if (!src) return false;
+        for (int y=0;y<HEIGHT;y++) for (int x=0;x<WIDTH;x++)
+            src[y*WIDTH+x]=(uint16_t)(y*977+x*13);
+        scale(src,screen.b[0]);
+        bool ok=checkScale(src,screen.b[0]);
+        free(src);
+        if (!ok) return false;
+        NOTE("PASS E8.6 coordinate grid 1080x2460");
+    }
+    return true;
+}
+}
+void timelmPost(const void *pixels) {
+    static bool started=false, failed=false;
+    if (failed) return;
+    if (!started && !initScreen()) { NOTE("FAIL E8.6 initialization"); failed=true; return; }
+    started=true;
+    Buffer &b=screen.b[screen.current];
+    scale((const uint16_t *)pixels,b);
+    if (screen.simulated) {
+        if (screen.frames<3 && !checkScale((const uint16_t *)pixels,b)) {
+            NOTE("FAIL E8.6 virtual scale"); failed=true; return;
+        }
+        if (screen.frames==2) NOTE("PASS E8.6 virtual stride and scaling");
+    } else {
+        if (!present(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
+        if (screen.frames<10 || screen.frames%30==0) {
+            if (screen.frames%30==0) {
+                if (!checkScale((const uint16_t *)pixels,b)) {
+                    NOTE("FAIL E8.6 scanout pixels frame=%u",screen.frames+1);
+                    failed=true;
+                    return;
+                }
+                NOTE("SCANOUT frame=%u verified=2656800",screen.frames+1);
+            }
+            drm_mode_crtc c={}; c.crtc_id=screen.crtc;
+            if (KMS(GETCRTC,c)<0 || c.fb_id!=b.id || !c.mode_valid ||
+                c.mode.hdisplay!=W || c.mode.vdisplay!=H) {
+                NOTE("FAIL E8.6 crtc fb=%u",c.fb_id); failed=true; return;
+            }
+            NOTE("GETCRTC frame=%u fb=%u active=1080x2460",screen.frames+1,c.fb_id);
+        }
+    }
+    ++screen.frames;
+    screen.current^=1;
+}
