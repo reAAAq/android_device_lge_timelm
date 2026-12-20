@@ -17,8 +17,26 @@ for n in $(seq 1 10); do
     sleep 1
 done
 for n in $(seq 1 12); do
-    if [ "$(cat "$adsp/state")" = ONLINE ] && [ -r /sys/class/sound/controlC0/dev ]; then
+    if [ "$(cat "$adsp/state")" = ONLINE ] &&
+       [ -r /sys/class/sound/controlC0/dev ] &&
+       [ -r /sys/class/sound/pcmC0D0p/dev ]; then
         cat /proc/asound/cards
+        grep -q konamtpsndcard /proc/asound/cards || exit 1
+        grep -q '^00-00:.*MultiMedia1.*playback' /proc/asound/pcm || exit 1
+        mkdir -p /dev/snd
+        chmod 755 /dev/snd
+        for node in controlC0 pcmC0D0p; do
+            dev=$(cat "/sys/class/sound/$node/dev")
+            path=/dev/snd/$node
+            [ ! -L "$path" ] || exit 1
+            if [ ! -e "$path" ]; then
+                mknod -m 600 "$path" c "${dev%:*}" "${dev#*:}"
+            fi
+            [ -c "$path" ] || exit 1
+            chown 1013:1005 "$path"
+            chmod 600 "$path"
+        done
+        echo "Primary playback ready for mediaserver"
         exit 0
     fi
     sleep 1
