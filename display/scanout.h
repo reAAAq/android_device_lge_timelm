@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "display.h"
 
-enum { W=1080, H=2460, MAX_IDS=64 };
+enum { W=nav::PanelWidth, H=nav::PanelHeight, MAX_IDS=64 };
 struct Buffer {
     uint32_t id, pitch;
     uint8_t *base;
@@ -39,10 +39,10 @@ static void scale(const uint16_t *src, Buffer &b) {
 }
 
 static bool checkScale(const uint16_t *src, const Buffer &b) {
-    for (int y=0; y<H; ++y) {
+    for (int y=0; y<nav::Content; ++y) {
         const uint32_t *p=(const uint32_t *)(b.base+y*b.pitch);
         for (int x=0; x<W; ++x)
-            if (p[x]!=color[src[(y*HEIGHT/H)*WIDTH+x*WIDTH/W]]) return false;
+            if (p[x]!=color[src[(y*HEIGHT/nav::Content)*WIDTH+x*WIDTH/W]]) return false;
     }
     return true;
 }
