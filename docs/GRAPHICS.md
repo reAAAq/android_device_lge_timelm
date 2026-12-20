@@ -56,6 +56,84 @@ holds a mixed scene, gralloc copies the current client target to the
 replacement slot and rebinds it below the same overlays. Keep the rotation
 and buffer-lock checks in the [hardware probe procedure](../tests/README.md#hardware-composition-and-rotation).
 
+## Cold boot on LAO rev 1.02
+
+The installed runtime is device revision `6672adc` on the same ARM64
+kernel, 1080 × 2460 at 480 dpi. Default make, product and filesystem
+checks, ARM64 virtual boot and HWC 1.1 scanout, Recovery dry run and
+partition readback passed. The installed libandroid_runtime, gralloc
+and hwcomposer hashes match the tested libraries after reboot.
+Later commits only change host and device probes and documentation.
+
+### Same legacy gestures across builds
+
+Four pairs of opposing `input swipe` calls over an eight-second capture.
+Observe the CRTC on the original software build and the changing
+translucent workspace plane on the DPU builds. The probe samples
+framebuffer IDs, so the intervals include idle gaps and polling error.
+They do not measure finger-to-panel latency. The Settings comparison uses
+the CRTC primary in both cases.
+
+| Workload | Intervals | p50 ms | p95 ms | Over 25 ms | Mean USB W |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home, original software composition | 205 | 33.81 | 37.42 | 205 | 2.43 |
+| Home, software Views and full DPU | 379 | 16.64 | 16.69 | 12 | 2.12 |
+| Home, HWUI and HWC 0.1 | 393 | 16.63 | 16.67 | 2 | 2.12 |
+| Home, HWUI and HWC 1.1, run 1 | 393 | 16.63 | 16.66 | 1 | 1.92 |
+| Home, HWUI and HWC 1.1, run 2 | 392 | 16.63 | 16.67 | 1 | 2.07 |
+| Settings, original | 221 | 16.10 | 33.72 | 17 | — |
+| Settings, HWUI and HWC 1.1 | 223 | 16.63 | 19.20 | 11 | — |
+
+Both final launcher runs exceeded 25 ms only from probe start to the first
+change. Together they added 786 full DPU commits, 1,235 plane copies
+and 1,909 reuses. Software, mixed, failure and timer counters stayed
+unchanged during these runs. Enabling DPU composition alone accounts for
+most of the change in median home cadence. USB input was sampled 27
+times per run with a full battery and brightness 117. These short
+plugged-in samples cannot establish battery life or energy savings.
+
+### Timed drags and continuous workloads
+
+API 17's shell swipe sends ACTION_UP at the starting coordinates.
+The separate [TimelmSwipe](../tests/framework/TimelmSwipe.java) path
+releases at the destination. An early synchronous injector slept 16 ms
+after dispatch and produced a Settings p95 of 33.29 ms. Its input period
+included app processing. With absolute deadlines each drag lasted 256–257
+ms and no dispatch interval exceeded 17 ms. Keep these runs separate
+from the legacy comparison.
+
+| Workload | Intervals | p50 ms | p95 ms | Over 25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Home, timed drags | 399 | 16.63 | 16.66 | 1 |
+| Settings, timed drags | 393 | 16.63 | 16.67 | 3 |
+| Animated HWUI Canvas | 361 | 16.63 | 16.65 | 0 |
+| Vista GLES 1 | 361 | 16.63 | 16.65 | 0 |
+| Vista GLES 2 | 361 | 16.63 | 16.65 | 0 |
+
+The drag captures were eight seconds each. The other three captures
+were six seconds each after warm-up. Both GL workers mapped KGSL and
+exited with the probe. Canvas logged hardware acceleration. Trebuchet,
+SystemUI and Settings loaded libGLES_timelm and recorded display lists.
+Settings used an unprivileged renderer. Mixed composition was active
+during UI transitions. A 120-event vblank check averaged 16.628 ms
+with no interval over 25 ms.
+
+### Regression coverage
+
+* Twelve Settings rotations on the flashed build preserved process IDs
+  and restored the original rotation preferences. WindowManager
+  acknowledgement took 6–38 ms. Of 42 primary changes, 12 identified a
+  software target. None of these reached the near-black threshold.
+  The probe cannot score the appearance of a composed panel.
+* Three notification shade cycles, screen sleep, wake and the normal
+  unlock drag succeeded. No new EGL buffer-lock errors or crashes were
+  seen during the cold-boot checks.
+* RGB565 and RGBX8888 software tests and the accelerated 32-bit test each
+  matched seven colors and sixteen gray levels at the DPU input.
+* The application bridge still relies on a single active rendering
+  thread per client. Concurrent GL contexts, long-term memory pressure
+  and compatibility across arbitrary applications remain unverified.
+
 ## Original software baseline
 
 The remaining measurements in this section describe the J-series build.

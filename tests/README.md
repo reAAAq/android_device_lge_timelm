@@ -53,6 +53,12 @@ tree to the same directory on the device. Make the binaries executable.
 Focus the portrait Trebuchet workspace. From that directory run
 `sh launcher-bench run1`. Wait for the foreground and plane checks to
 pass. Pull run1.cad and run1.pwr to the host alongside one another.
+Use `sh launcher-bench run2 drag` with the API 17 jar in that same directory
+to send a paced 256 ms drag that lifts at its destination. Inspect the
+printed input timing and keep the two workloads separate. For Settings
+use four pairs of vertical TimelmSwipe calls with endpoints
+`530 1760 530 480` and `530 490 530 1760`, sampling the primary for
+eight seconds.
 
 Run `python3 tests/display/report.py run1.cad` in the device tree. The
 report includes the first nonzero interval and any pauses between swipes.

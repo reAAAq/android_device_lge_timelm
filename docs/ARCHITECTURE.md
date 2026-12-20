@@ -17,8 +17,8 @@ checkout. The image layout is defined by [device.mk](../device.mk) and
 ## Android 4.2.2
 
 The platform provides the input clock selection and multi-user FUSE service.
-[compat/graphics](../compat/graphics) scopes the optional app driver to
-the EGL loader. [hardware/bluetooth](../hardware/bluetooth) provides the
+[compat/graphics](../compat/graphics) coordinates per-process HWUI selection
+with the EGL loader. [hardware/bluetooth](../hardware/bluetooth) provides the
 Bluedroid vendor interface and native GENI clock vote.
 The original CM7-only image helpers are retained in [tools/legacy](../tools/legacy).
 
