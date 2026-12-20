@@ -111,7 +111,7 @@ LOCAL_PRELINK_MODULE := false
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_PATH := $(TARGET_OUT_SHARED_LIBRARIES)/hw
 LOCAL_C_INCLUDES := hardware/libhardware/modules/gralloc $(LOCAL_PATH)/display/drm $(LOCAL_PATH)
-LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp \
+LOCAL_SRC_FILES := display/framebuffer.cpp display/drm.cpp display/kms.cpp \
     ../../../hardware/libhardware/modules/gralloc/mapper.cpp
 # Retain the platform allocator and handle ABI. Only app GPU imports need
 # a padded backing store. Fail the build if the Gingerbread hook changes.

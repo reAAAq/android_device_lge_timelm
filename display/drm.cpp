@@ -17,6 +17,7 @@
 #include <drm.h>
 #include <drm_fourcc.h>
 #include "scanout.h"
+#include "kms.h"
 #include "../navigation/bar.h"
 #include <pthread.h>
 #include <sys/socket.h>
@@ -34,6 +35,9 @@ struct Screen {
     Buffer b[2];
 };
 static Screen screen;
+static timelm::Mixer mixer;
+static Buffer content[2];
+static bool prepared, accelerated, active;
 static nav::Bar bar;
 static int painted[2]={-1,-1};
 static int pressed=nav::Hidden;
@@ -169,10 +173,63 @@ static bool initScreen() {
     }
     return true;
 }
+// Gingerbread has no HWC callbacks. Keep its complete RGB565 scene on
+// the VIG primary and crop the navigation strip from the XRGB back buffer.
+// The single-plane boot path stays available for unsupported hardware.
+static int compose(int bank, bool test) {
+    timelm::Placement stack[2]={
+        {content[bank].id,0,0,W,nav::Content,0,WIDTH,HEIGHT},
+        {screen.b[bank].id,0,nav::Content,W,nav::BarHeight,
+         nav::Content,W,nav::BarHeight}
+    };
+    return mixer.submit(stack,2,active ? 2 : 1,test);
+}
+
+static bool prepareMixer() {
+    if (!mixer.discover(screen.fd,screen.crtc)) return false;
+    for (int i=0;i<2;++i) {
+        if (!allocate(content[i],true)) return false;
+        int err=compose(i,true);
+        if (err) { NOTE("SDE test rejected %d",err); return false; }
+    }
+    return true;
+}
+
+static bool showContent(const uint16_t *pixels) {
+    Buffer &dst=content[screen.current];
+    if (dst.pitch==WIDTH*2) memcpy(dst.base,pixels,FRAME_BYTES);
+    else for (int y=0;y<HEIGHT;++y)
+        memcpy(dst.base+y*dst.pitch,pixels+y*WIDTH,WIDTH*2);
+    __asm__ __volatile__("dmb ishst" ::: "memory");
+    int err=compose(screen.current,false);
+    if (err) {
+        NOTE("SDE commit rejected %d",err);
+        accelerated=false;
+        return false;
+    }
+    if (!active) NOTE("SDE active primary=%u %dx%d -> %dx%d navigation=%u %dx%d",
+        mixer.planes[0].id,WIDTH,HEIGHT,W,nav::Content,mixer.planes[1].id,W,nav::BarHeight);
+    active=true;
+    return true;
+}
+
+static bool showSoftware(Buffer &b) {
+    if (!active) return present(b);
+    // Disable the auxiliary plane and restore full resolution together.
+    timelm::Placement scene={b.id,0,0,W,H,0,W,H};
+    if (mixer.submit(&scene,1,2,false)) return false;
+    active=false;
+    return true;
+}
+
 static void draw(const uint16_t *pixels) {
     if (failed || !pixels) return;
     Buffer &b=screen.b[screen.current];
-    scale(pixels,b);
+    if (!screen.simulated && !prepared && screen.frames>=10 && pressed!=nav::Hidden) {
+        prepared=true;
+        accelerated=prepareMixer();
+        if (!accelerated) NOTE("SDE unavailable, keeping software scaling");
+    }
     if (painted[screen.current]!=pressed) {
         bar.draw(b.base,b.pitch,pressed);
         painted[screen.current]=pressed;
@@ -183,13 +240,19 @@ static void draw(const uint16_t *pixels) {
         if (pressed!=nav::Hidden && screen.frames<500)
             NOTE("navigation state=%d y=%d height=%d verified",pressed,nav::Content,nav::BarHeight);
     }
+    if (accelerated && showContent(pixels)) {
+        ++screen.frames;
+        screen.current^=1;
+        return;
+    }
+    scale(pixels,b);
     if (screen.simulated) {
         if (screen.frames<3 && !checkScale((const uint16_t *)pixels,b)) {
             NOTE("FAIL E8.6 virtual scale"); failed=true; return;
         }
         if (screen.frames==2) NOTE("PASS E8.6 virtual stride and scaling");
     } else {
-        if (!present(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
+        if (!showSoftware(b)) { NOTE("FAIL E8.6 present"); failed=true; return; }
         if (screen.frames<10) {
             if (screen.frames==0) {
                 if (!checkScale((const uint16_t *)pixels,b)) {
