@@ -28,6 +28,49 @@ static const GLfloat xy[] = {-1,-1, 1,-1, -1,1};
 static const GLubyte rgb[] = {255,0,0,255, 0,255,0,255, 0,0,255,255};
 
 #if ES == 1
+/* Exercise Gingerbread's sprite path and a common CM7 texture format. */
+static int draw_tex(void)
+{
+    const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+    PFNGLDRAWTEXIOESPROC draw_tex_i =
+        (PFNGLDRAWTEXIOESPROC)eglGetProcAddress("glDrawTexiOES");
+    if (!ext || !strstr(ext, "GL_OES_draw_texture") || !draw_tex_i) {
+        fprintf(stderr, "No GL_OES_draw_texture\n");
+        return 1;
+    }
+    const GLushort texels[] = {0xf800, 0x07e0, 0x001f, 0xffff};
+    const GLint crop[] = {0, 0, 2, 2};
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_CROP_RECT_OES, crop);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 2, 2, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, texels);
+    glEnable(GL_TEXTURE_2D);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    glClear(GL_COLOR_BUFFER_BIT);
+    draw_tex_i(0, 0, 0, SIDE, SIDE);
+    check_gl("glDrawTexiOES");
+    uint8_t pixels[FRAME] = {0};
+    glReadPixels(0, 0, SIDE, SIDE, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    check_gl("read RGB565 quadrants");
+    glDisable(GL_TEXTURE_2D);
+    glDeleteTextures(1, &tex);
+    const uint8_t colors[][4] = {
+        {255,0,0,255}, {0,255,0,255}, {0,0,255,255}, {255,255,255,255},
+    };
+    unsigned bad = 0;
+    for (int y = 0; y < SIDE; ++y) {
+        for (int x = 0; x < SIDE; ++x) {
+            int q = 2 * (y >= SIDE/2) + (x >= SIDE/2);
+            bad += memcmp(pixels + 4 * (y*SIDE + x), colors[q], 4) != 0;
+        }
+    }
+    printf("GL_OES_draw_texture RGB565 pixels=%d bad_pixels=%u\n", SIDE*SIDE, bad);
+    return bad != 0;
+}
+
 static void draw(void)
 {
     glMatrixMode(GL_PROJECTION);
@@ -143,6 +186,9 @@ int main(void)
     glReadPixels(0, 0, SIDE, SIDE, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     check_gl("readback");
     int result = verify_pixels(ES == 1 ? "Fixed function" : "GLSL ES 100", pixels);
+#if ES == 1
+    result |= draw_tex();
+#endif
     EGL_OK(eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
     EGL_OK(eglDestroyContext(d, ctx));
     EGL_OK(eglDestroySurface(d, s));
