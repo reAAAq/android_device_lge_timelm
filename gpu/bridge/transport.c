@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/uio.h>
+#include <sys/mman.h>
+#include <sys/time.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <unistd.h>
+#include <stdio.h>
+#include "transport.h"
+#include "ops.h"
+
+static int fd = -1;
+static uint8_t *input;
+static uint32_t used, serial;
+struct answer answer;
+uint8_t *output;
+
+void close_channel(void)
+{
+    if (fd >= 0) close(fd);
+    if (input) munmap(input, 2*REGION);
+    input = output = NULL;
+    fd = -1;
+    used = serial = 0;
+}
+
+int open_channel(void)
+{
+    if (fd >= 0) return 1;
+    struct sockaddr_un addr = {.sun_family = AF_UNIX, .sun_path = ENDPOINT};
+    struct timeval timeout = {15, 0};
+    fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+    if (fd < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) ||
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
+        connect(fd, (void *)&addr, sizeof(addr))) goto fail;
+    uint32_t hello[2];
+    union { struct cmsghdr align; char data[CMSG_SPACE(sizeof(int))]; } aux;
+    struct iovec iov = {hello, sizeof(hello)};
+    struct msghdr msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = aux.data;
+    msg.msg_controllen = sizeof(aux);
+    int n = recvmsg(fd, &msg, 0);
+    if (n < 0) goto fail;
+    struct cmsghdr *c = CMSG_FIRSTHDR(&msg);
+    if (!c || c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS ||
+        c->cmsg_len != CMSG_LEN(sizeof(int))) goto fail;
+    int mem;
+    memcpy(&mem, CMSG_DATA(c), sizeof(mem));
+    if (n != sizeof(hello) || hello[0] != WIRE_VERSION || hello[1] != REGION) {
+        close(mem);
+        goto fail;
+    }
+    input = mmap(NULL, REGION*2, PROT_READ|PROT_WRITE, MAP_SHARED, mem, 0);
+    close(mem);
+    if (input == MAP_FAILED) { input = NULL; goto fail; }
+    output = input + REGION;
+    return 1;
+fail:
+    close_channel();
+    return 0;
+}
+
+int submit(void)
+{
+    if (fd < 0) return 0;
+    if (!used) return 1;
+    struct ticket t = {++serial, used};
+    ssize_t n;
+    do n = send(fd, &t, sizeof(t), MSG_NOSIGNAL); while (n < 0 && errno == EINTR);
+    if (n == sizeof(t)) {
+        do n = recv(fd, &answer, sizeof(answer), 0); while (n < 0 && errno == EINTR);
+        if (n == sizeof(answer) && answer.serial == serial && answer.bytes <= REGION) {
+            used = 0;
+            return 1;
+        }
+    }
+    fprintf(stderr, "timelm-gpu: lost worker at batch %u\n", serial);
+    close_channel();
+    return 0;
+}
+
+int queue(uint32_t op, const uint32_t *args, const void *data, size_t bytes)
+{
+    if (fd < 0 || bytes > REGION-sizeof(struct command) || (bytes && !data)) return 0;
+    uint32_t total = sizeof(struct command) + align8(bytes);
+    if (REGION-used < total && !submit()) return 0;
+    struct command *c = (void *)(input+used);
+    c->op = op;
+    c->bytes = bytes;
+    memcpy(c->a, args, sizeof(c->a));
+    if (bytes) memcpy(c+1, data, bytes);
+    used += total;
+    return 1;
+}
+
+uint32_t call(uint32_t op, const uint32_t *args, const void *data, size_t bytes)
+{
+    if (queue(op, args, data, bytes) && submit()) return answer.value;
+    memset(&answer, 0, sizeof(answer));
+    answer.error = 0x3002; /* EGL_BAD_ACCESS */
+    return 0;
+}
