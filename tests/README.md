@@ -24,6 +24,26 @@ inquiry. It checks A2DP connection states before starting and prints
 no Bluetooth device identifiers. Allow the H4 service to finish shutdown
 before checking rfkill and the disappearance of hci0.
 
+## Display cadence
+
+Build the read-only AArch64 probe with a Linux cross compiler from the
+device tree. It reads the active CRTC every 1.7 ms plus scheduling and
+ioctl time. Capture on tmpfs to avoid streaming delays.
+
+```sh
+aarch64-linux-gnu-gcc -O2 -static -Idisplay/drm tests/display-cadence.c -o /tmp/cadence
+adb push /tmp/cadence /run/cadence
+adb shell 'chmod 700 /run/cadence && /run/cadence 10 >/run/cadence.tsv'
+adb pull /run/cadence.tsv
+```
+
+Each `F` row gives elapsed microseconds, interval, framebuffer ID, longest
+poll gap since the previous transition and ioctl time. Discard the initial
+state and the delay before the first actual flip. Compare the same continuous
+motion on both builds. An idle scene can legitimately stop flipping. This
+measures observed display updates, with polling uncertainty, independent
+of the app's render counter.
+
 ## Historical CM7 procedures
 
 The remaining notes describe the older engineering image. See
