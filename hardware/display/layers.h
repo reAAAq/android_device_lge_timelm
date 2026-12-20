@@ -11,6 +11,7 @@ struct Source {
     const void *pixels;
     int width, height, stride, format;
     uint64_t generation;
+    int dma; // borrowed from the registered handle, -1 for ashmem
 };
 
 // The CM9 private handle carries no format, dimensions or pitch. Keep this

@@ -182,8 +182,15 @@ int commitDpu(unsigned base) {
         Slot &slot=d.slots[d.next[i]][i];
         ++d.copied;
         if ((err=cpuAccess(slot.dma,true))) break;
-        copySlice(d.source[i],slot.base,slot.pitch);
-        if ((err=cpuAccess(slot.dma,false))) break;
+        int dma=d.source[i].dma;
+        if (dma>=0) err=cpuAccess(dma,true);
+        if (!err) {
+            copySlice(d.source[i],slot.base,slot.pitch);
+            if (dma>=0) err=cpuAccess(dma,false);
+        }
+        int end=cpuAccess(slot.dma,false);
+        if (!err) err=end;
+        if (err) break;
     }
 
     if (!err) err=d.mixer.submit(d.plan,count,d.active,false);

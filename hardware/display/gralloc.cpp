@@ -10,6 +10,9 @@
 #include "scanout.h"
 #include "layers.h"
 #include "dpu.h"
+#include "ion.h"
+
+enum { TIMELM_DMA = 2 };
 #include "../../gpu/window/layout.h"
 
 // Use the platform mapper and the same single-fd private_handle_t ABI
@@ -51,9 +54,11 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     }
     if (row > (INT_MAX - PAGE_SIZE) / (unsigned)h) return -EINVAL;
     size_t bytes = roundUpToPageSize(row * h);
-    int fd = ashmem_create_region("gralloc-buffer", bytes);
+    int fd = (usage & TIMELM_LINEAR_USAGE) ? timelm::allocateCached(bytes) : -1;
+    bool dma = fd>=0;
+    if (!dma) fd = ashmem_create_region("gralloc-buffer", bytes);
     if (fd < 0) return -errno;
-    private_handle_t *handle = new private_handle_t(fd, bytes, 0);
+    private_handle_t *handle = new private_handle_t(fd, bytes, dma ? TIMELM_DMA : 0);
     int err = mapBuffer(reinterpret_cast<gralloc_module_t *>(dev->common.module), handle);
     if (err) {
         close(fd);
@@ -63,7 +68,7 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     *stride = row / bpp;
     if (usage & GRALLOC_USAGE_HW_TEXTURE) {
         const timelm::Source src = {reinterpret_cast<void *>(handle->base),
-                                    w, visibleHeight, *stride, format};
+                                    w, visibleHeight, *stride, format, 0, dma ? fd : -1};
         timelm::rememberLayer(handle, src);
     }
     *out = handle;
@@ -96,12 +101,21 @@ static int lockBuffer(const gralloc_module_t *m, buffer_handle_t h, int usage,
                       int x, int y, int w, int height, void **addr) {
     if (!addr || private_handle_t::validate(h)) return -EINVAL;
     if (isScanout(h)) return lockScanout(h, usage, addr);
-    return gralloc_lock(m, h, usage, x, y, w, height, addr);
+    int err=gralloc_lock(m, h, usage, x, y, w, height, addr);
+    const private_handle_t *p=static_cast<const private_handle_t *>(h);
+    if (!err && (p->flags & TIMELM_DMA)) {
+        err=timelm::cpuAccess(p->fd,true);
+        if (err) gralloc_unlock(m,h);
+    }
+    return err;
 }
 static int unlockBuffer(const gralloc_module_t *m, buffer_handle_t h) {
     if (private_handle_t::validate(h)) return -EINVAL;
     if (isScanout(h)) return unlockScanout(h);
-    return gralloc_unlock(m, h);
+    const private_handle_t *p=static_cast<const private_handle_t *>(h);
+    int err=(p->flags & TIMELM_DMA) ? timelm::cpuAccess(p->fd,false) : 0;
+    int result=gralloc_unlock(m,h);
+    return err ? err : result;
 }
 static int closeAllocator(hw_device_t *dev) { free(dev); return 0; }
 static int openDevice(const hw_module_t *m, const char *name, hw_device_t **out) {
