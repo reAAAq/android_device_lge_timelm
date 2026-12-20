@@ -1,7 +1,9 @@
 # LG V60 ThinQ (timelm) · CyanogenMod 10.1.3
 
 Android 4.2.2 (API 17) for the LG V60 ThinQ (SM8250). The product runs ARMv7
-userspace on the external ARM64 kernel. The HWC 0.1 hardware composer and gralloc drive the 1080 × 2460 panel.
+userspace on the external ARM64 kernel. The hardware composer uses HWC 1.1
+to drive the 1080 × 2460 panel. The GPU build enables accelerated Views for
+eligible processes. See the [graphics guide](docs/GRAPHICS.md).
 
 | Task | Guide |
 | --- | --- |

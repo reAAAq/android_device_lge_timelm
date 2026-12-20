@@ -26,14 +26,12 @@ opening a camera, sending radio requests or reading device identifiers.
 Use `TimelmBluetooth inquiry` only with the adapter idle. The probe cancels
 its own inquiry and restores the original power state.
 
-## Results on LAO rev 1.02
+## Initial J0–J5 results on LAO rev 1.02
 
 System revision `2a590b1` on branch `android-4.2.2/cm10.1` uses the
 unchanged CM9 kernel. The first full build was followed by default make
-runs after device fixes. The subsequent test and documentation commits
-do not supply files to the system or boot image. Results below cover
-the bring-up series. The detailed [graphics report](GRAPHICS.md) records
-the exact build and measurement method for the display comparison.
+runs after device fixes. These results describe the initial bring-up. See the [graphics report](GRAPHICS.md)
+for later HWUI builds and the display comparison.
 
 | Stage | Verified | Remaining limits |
 | --- | --- | --- |

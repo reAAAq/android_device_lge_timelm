@@ -1,6 +1,51 @@
-# CM10.1 display paths on timelm
+# CM10.1 graphics on timelm
 
-## Who renders a frame
+## Current rendering policy
+
+The product builds Android 4.2.2 libhwui and its JNI bindings. A device
+[javac wrapper](../compat/graphics/hwui-javac) adds the selection logic to
+a temporary copy of GLES20Canvas during compilation. This changes the
+generated framework on the device. The platform checkout stays clean.
+The decision is local to each app after the Zygote fork. Keep it in sync
+with the [EGL loader](../compat/graphics/egl-routing.h).
+
+| `debug.timelm.hwui` | Eligible processes |
+| --- | --- |
+| `off` | Software Canvas, default when no GPU runtime is packaged |
+| Numeric app UID | That app UID in 10000–19999 |
+| `home` | Trebuchet |
+| `ui` | Trebuchet, SystemUI and Settings |
+| `apps` | UIDs 10000–19999 and Settings, default with the GPU runtime |
+
+An app still needs to request hardware acceleration and be able to access
+the render socket. The loader checks the process name for Settings under
+UID 1000. Its worker drops to UID 9999. System server and SurfaceFlinger
+remain on the software driver. ImageWallpaper retains the Canvas path.
+The separate `debug.timelm.gpu` override can select an app UID or `apps`
+for direct GL trials independently of HWUI. Leave it unset or `off` during
+HWUI comparisons. Restart the relevant process after changing either value.
+
+The ARMv7 EGL client forwards commands to an ARM64 worker running Mesa
+Zink and Turnip on Adreno 650. Window resize invalidates old buffer imports.
+The worker waits for a KHR fence before KGSL cache handoff, falling back
+to glFinish. This wait still serializes handoff. Only the implemented
+extensions are exposed to HWUI. Windows use full redraws.
+
+## Composition
+
+See [the runtime guide](BUILD.md#runtime-design) for the HWC 1.1, mixed
+and client paths. A premultiplied band over the implicit black background
+can count as opaque only when it is disjoint from all lower content.
+This lets the status bar qualify without hiding anything beneath it.
+The DPU backend retains unchanged snapshots across consecutive commits
+when the buffer generation and source geometry match. Changed content
+still incurs a CPU copy. FramebufferSurface reserves three buffers so
+EGL can dequeue before HWC presents the next target.
+
+## Original software baseline
+
+The remaining measurements in this section describe the J-series build.
+### Who renders a frame
 
 * The product builds without HWUI. The view hierarchy runs in the application
   and the ordinary Canvas rasterizes on the CPU. A manifest requesting hardware
@@ -18,7 +63,7 @@
   frame. The worker uses `glFinish` before handing back a native frame.
   This still serializes the producer and consumer.
 
-## How it reaches the panel
+### How it reaches the panel
 
 SurfaceFlinger consumes application buffers from BufferQueue. The
 [HWC 0.1 module](../hardware/display/hwcomposer.cpp) either promotes the
@@ -35,7 +80,7 @@ whole stack or returns every layer to the framebuffer path.
   the same 1080 x 2460 panel. The API 0.1 adapter uses the 60 Hz VSyncThread.
   The nominal refresh budget is 16.67 ms.
 
-## Reproduction
+### Reproduction
 
 At the Android root, run `device/lge/timelm/tests/app/build canvas`.
 Install `out/timelm-canvas.apk`. Leave the navigation
@@ -61,7 +106,7 @@ framebuffer IDs. Exclude its first observation, which lacks a preceding frame.
 This measures observed scanout changes. It cannot measure input latency, count
 identical refreshes or distinguish pauses in a gesture from a dropped frame.
 
-## On-device measurements
+### On-device measurements
 
 Measured on LAO rev 1.02 using system build `3e17b1c`, with the default 480 dpi
 and the original kernel. The launcher and Settings trials used four pairs of
@@ -108,7 +153,7 @@ The ES 2 worker mapped Mesa Gallium and the freedreno Vulkan ICD and held
 exited each time and the parent returned to five open descriptors. This is
 a short lifecycle check.
 
-## HWUI feasibility
+### HWUI feasibility
 
 A separate output overlay compiled `libhwui` and `libandroid_runtime` with
 `USE_OPENGL_RENDERER=true`. Force a rebuild of the three JNI objects for
@@ -129,17 +174,3 @@ RGBA8888 window configuration. With the default software driver, neither
 request matched. With the test UID routed to libGLES_timelm, a normal
 window matched and a preserved-swap window did not. HardwareRenderer has
 a full-frame retry for this case. Canvas remained software in both runs.
-
-## Recommended order
-
-1. Handle a premultiplied band over the implicit black backdrop only when
-   there is no lower content behind the band. Keep the coverage check for
-   overlaps, holes and animations. Compare the status bar with software
-   reference pixels and repeat launcher, lock screen, shade and rotation tests.
-2. Test HWUI first with the ordinary app UID and full redraws. Validate
-   fonts, alpha, FBOs, texture upload and context recreation. Then test
-   Trebuchet. A UID-only gate cannot cover shared system UIDs safely.
-   Keep a software fallback for processes without a working ES 2 driver.
-3. Measure worker waits and staging cost before replacing synchronous
-   finishes with fences. Evaluate HWC 1.1 for mixed composition, display
-   VSYNC and explicit ownership of buffers without changing the panel mode.

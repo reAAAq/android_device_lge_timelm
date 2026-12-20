@@ -96,26 +96,24 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
   Trebuchet own their normal platform functions. The 1080 × 2460 panel
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
-- SurfaceFlinger loads the board's [HWC 0.1 HAL](../hardware/display/hwcomposer.cpp).
-  It submits up to four rectangular, unscaled layers through gralloc's
-  existing DRM master. The Qualcomm DPU mixes opaque and premultiplied
-  layers in a single atomic commit after a test-only pass. Plane IDs,
-  properties and availability come from the kernel at runtime.
-- HWC 0.1 has no release fences. Each plane uses a pair of private ION
-  buffers so the producer can reuse its input after presentation.
-  The CPU copies visible pixels and rotates RGB tiles with ARMv7 NEON
-  for quarter turns. This path still incurs memory traffic.
-- If the complete stack cannot use the DPU, PixelFlinger draws into
-  two cached RGBX8888 ION buffers with a stride of 1088. Gralloc restores
-  the full-screen primary and disables unused planes in one transaction.
-  Large quarter-turned RGB565 layers take this path for performance.
-  The virtual display also uses the software path and checks row padding.
+- [HWC 1.1](../hardware/display/composer1.cpp) drives the primary display.
+  It tries up to four full DPU layers, then a client target with up to
+  three consecutive overlays above it. PixelFlinger draws the remaining
+  layers into one of three RGBX8888 buffers with a stride of 1088. It also
+  handles the virtual panel. The DPU uses runtime DRM IDs and a test-only
+  atomic commit before presentation.
+- HWC waits for input fences. Changed DPU layers are staged into private
+  ION buffers. The CPU copies visible pixels and rotates RGB tiles with
+  ARMv7 NEON for quarter turns. Blocking commits complete before HWC returns
+  with empty release and retire fences. A separate DRM file descriptor
+  supplies vblank timestamps. Virtual displays and hardware timeouts use
+  a timer. Set `debug.timelm.hwc=legacy` before SurfaceFlinger starts to
+  select [HWC 0.1](../hardware/display/hwcomposer.cpp) for comparison.
 - The legacy rotation effect requires a framebuffer object that PixelFlinger
   cannot supply. The rotation resources switch directly to the first
   redrawn layout. [HWC](../hardware/display/rotation.h) recognizes the full-screen
   synthetic top layer during relayout and keeps the last scanout in
-  place. This avoids sampling a missing texture. HWC 0.1 provides no
-  layer names, so the match uses the layer geometry and flags. Matching
+  place. This avoids sampling a missing texture. The match uses geometry and flags. Matching
   requests received after 350 ms resume ordinary presentation.
 - Ordinary app layers still use ashmem and the board mapper. The EGL bridge
   flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
@@ -125,11 +123,9 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 - The ext4 userdata partition hosts `.timelm-cm10.1/data` and
   `.timelm-cm10.1/cache`. The platform FUSE service exports
   `/data/media` at `/mnt/shell/emulated`. Zygote maps storage per user.
-- The framework uses software rendering. HWC can still use the DPU.
-  The optional EGL driver waits for acquire fences before importing buffers.
-  Set `debug.timelm.gpu` to an application UID for one client or `apps`
-  to target eligible application UIDs. The default is `off`. Restart the
-  test process after changes. The driver selection is made at first EGL use.
+- The product builds libhwui. With the optional GPU runtime installed,
+  [HWUI and EGL](GRAPHICS.md) select the same eligible processes. The
+  selection is cached. Restart the affected app after changing the policy.
 - [USB debugging](../tools/usb-adb.py) uses one ADB connection over SSH on
   the USB NCM link. Supply the matching private key and verified host-key
   file. The listener binds to localhost. Recovery has its own USB ADB.
