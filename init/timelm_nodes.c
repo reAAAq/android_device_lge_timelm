@@ -84,6 +84,8 @@ int main(void)
         binder_node())
         return 1;
     publish_keys();
+    const char *bl = "/sys/class/backlight/panel0-backlight/brightness";
+    if (!chown(bl, 1000, 1000)) chmod(bl, 0660);
     int fd = open("/dev/.coldboot_done", O_CREAT | O_WRONLY, 0600);
     if (fd < 0)
         return 1;
