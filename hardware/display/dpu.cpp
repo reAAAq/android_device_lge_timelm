@@ -81,7 +81,8 @@ struct State {
         hwc_rect_t crop;
         int rotation, blend;
     } shown[MAX_LAYERS];
-    unsigned reused, copied;
+    unsigned reused, copied, scaled, scaleRejected;
+    bool resizing;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
     unsigned skip, region, geometry, coverage;
@@ -130,7 +131,11 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
         }
         if (layers[i].rotation) rotated=true;
     }
-    for (int i=first;i<n;++i) if (layers[i].scaled()) return false;
+    d.resizing=false;
+    for (int i=first;i<n;++i) if (layers[i].scaled()) {
+        if (d.resizing) { ++d.scaleRejected; return false; }
+        d.resizing=true;
+    }
     if (!first && !planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
 
     // A smaller stack no longer needs the old higher-z surfaces. Only
@@ -155,6 +160,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
     }
     ++d.tests;
     int err=d.mixer.submit(d.plan,n,d.active,true);
+    if (err && d.resizing) { ++d.scaleRejected; return false; }
     if (err) return problem("test",err);
     if (rotated) ++d.rotated;
     d.pending=n;
@@ -198,6 +204,7 @@ int commitDpu(unsigned base) {
     memset(d.source,0,sizeof(d.source));
     memcpy(d.visible,d.plan,count*sizeof(Placement));
     d.active=count;
+    if (d.resizing) ++d.scaled;
     ++d.frames;
     return 0;
 }
@@ -234,11 +241,11 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u\n"
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,
+        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
