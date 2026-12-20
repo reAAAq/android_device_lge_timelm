@@ -14,7 +14,7 @@ if [ ! -f "$src.tar.xz" ]; then
 fi
 echo "592272df3cf01e85e7db300c449df5061092574d099da275d19e97ef0510f8a6  $src.tar.xz" | sha256sum -c -
 if [ ! -d "$src" ]; then tar xf "$src.tar.xz"; fi
-for fix in "$base/zink-kgsl.patch" "$base/window/ashmem.patch"; do
+for fix in "$base/zink-kgsl.patch" "$base/window/ashmem.patch" "$base/window/zink-sync.patch"; do
     if ! patch -d "$src" -p1 -R --dry-run -sf -F0 < "$fix" >/dev/null; then
         patch -d "$src" -p1 -f -F0 < "$fix"
     fi

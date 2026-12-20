@@ -1,0 +1,18 @@
+--- a/src/gallium/drivers/zink/zink_resource.c
++++ b/src/gallium/drivers/zink/zink_resource.c
+@@ -1699,6 +1699,15 @@
+       _mesa_hash_table_init(&res->surface_cache, NULL, NULL, equals_ivci);
+       simple_mtx_init(&res->surface_mtx, mtx_plain);
+    }
++   /* Only a timelm native import has a live target here. CM7 transfers
++    * ownership with lockBuffer, glFinish and KGSL cache maintenance.
++    * ashmem has no dma-buf reservation object or sync_file ioctls. */
++   extern int timelm_native_target(int w, int h, int *pitch)
++      __attribute__((weak, visibility("default")));
++   int native_pitch;
++   if (whandle && whandle->type == WINSYS_HANDLE_TYPE_FD && timelm_native_target &&
++       timelm_native_target(templ->width0, templ->height0, &native_pitch) >= 0)
++      res->obj->exportable = false;
+    if (res->obj->exportable)
+       res->base.b.bind |= ZINK_BIND_DMABUF;
+    return &res->base.b;
