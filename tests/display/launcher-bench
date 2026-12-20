@@ -1,0 +1,38 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run from the directory containing the native probes with home visible.
+# Track the alpha-blended launcher plane rather than the stationary bars.
+set -eu
+case "$1" in ""|*[!A-Za-z0-9_-]*) exit 1 ;; esac
+tag=$1
+export CLASSPATH="$PWD/board9.jar"
+swipe() { app_process /system/bin TimelmSwipe "$@"; }
+home() {
+    dumpsys window | /bin/busybox grep -iEq 'mCurrentFocus=Window.*(trebuchet|com.miui.home)/'
+}
+dpi=$(getprop ro.sf.lcd_density)
+case "$dpi" in 240|320|480) ;; *) exit 2 ;; esac
+stats() {
+    dumpsys SurfaceFlinger | grep '  timelm '
+    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|trebuchet$|^com.miui.home$|timelm-ld64$/ {print $2}');do
+        /bin/busybox awk '{print $1,$2,$14+$15}' "/proc/$p/stat" || :
+    done
+}
+home || { echo 'Focus the launcher workspace first' >&2; exit 2; }
+plane=$(./display-planes | /bin/busybox awk '/CRTC_W=1080 .*zpos=1 blend_op=2/ {
+    split($1,id,"="); print id[2]; exit }')
+[ -n "$plane" ] || { echo 'No translucent workspace plane' >&2; exit 3; }
+stats
+sh usb-samples 27 >"$tag.pwr" & s=$!
+./display-cadence 8 "$plane" >"$tag.cad" & p=$!
+for i in 1 2 3 4;do
+    swipe "$((300*dpi/160))" "$((410*dpi/160))" "$((44*dpi/160))" "$((410*dpi/160))"
+    swipe "$((44*dpi/160))" "$((410*dpi/160))" "$((300*dpi/160))" "$((410*dpi/160))"
+done
+wait "$p"
+stats
+wait "$s"
+home || { echo 'Invalid run, foreground changed' >&2; exit 4; }
+tail -1 "$tag.cad"
+head -1 "$tag.pwr"
+echo "PASS launcher plane $plane"
