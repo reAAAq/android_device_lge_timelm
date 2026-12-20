@@ -7,7 +7,12 @@ exec >/dev/console 2>&1
 for i in $(seq 1 90); do
     sleep 4
     echo "timelm check $i: $(pidof servicemanager) $(pidof surfaceflinger) $(pidof zygote) $(pidof system_server) $(getprop sys.boot_completed)"
-    [ "$(getprop sys.boot_completed)" != 1 ] || { sleep 10; break; }
+    if [ "$(getprop sys.boot_completed)" = 1 ]; then
+        server=$(pidof system_server)
+        # Boot completion precedes the MIUI service and widget broadcasts.
+        sleep 25
+        break
+    fi
     if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
@@ -27,11 +32,14 @@ case "$(getprop ro.sf.lcd_density)" in
 esac
 if [ "$(getprop ro.miui.ui.version.name)" = V4 ]; then
     service check miui.shell
-    if ! service check miui.shell | grep -q ': found' ||
+    if [ -z "$server" ] || [ "$server" != "$(pidof system_server)" ] ||
+       ! service check miui.shell | grep -q ': found' ||
        ! pidof com.miui.home ||
-       tr '\000' '\n' </run/main.log | grep -Eq 'Waiting for service miui.shell|prepare back up failed' ||
+       ! find /data/data/com.miui.home/app_clock_bak -type f -size +0c | grep -q clock_ ||
+       tr '\000' '\n' </run/main.log | grep -Eq 'Waiting for service miui.shell|prepare back up failed|Fatal signal|FATAL EXCEPTION' ||
        tr '\000' '\n' </run/system.log | grep -q 'ANR in com.miui.home'; then
         echo 'FAIL MIUI Home or shell service'
+        tr '\000' '\n' </run/main.log | grep -E -A6 'Fatal signal|FATAL EXCEPTION|JNI ERROR' | tail -30
         poweroff -f
         exit 1
     fi
