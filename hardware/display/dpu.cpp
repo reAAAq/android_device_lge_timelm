@@ -9,6 +9,7 @@
 #include "dpu.h"
 #include "kms.h"
 #include "ion.h"
+#include "release.h"
 
 namespace timelm {
 namespace {
@@ -67,6 +68,7 @@ struct Slot {
 
 struct State {
     Mixer mixer;
+    ReleaseSource release;
     Slot slots[2][MAX_LAYERS];
     Placement plan[MAX_LAYERS], visible[MAX_LAYERS];
     Slice source[MAX_LAYERS];
@@ -99,13 +101,14 @@ static bool problem(const char *where,int err) {
 }
 }
 
-bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
+bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bool fences) {
     State &d=state;
     d.pending=0;
     if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
     if (!d.probed) {
         d.probed=true;
         d.ready=d.mixer.discover(fd,crtc);
+        if (d.ready && fences) d.release.start();
         ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
     }
     const int first=base ? 1 : 0;
@@ -167,7 +170,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
     return true;
 }
 
-int commitDpu(unsigned base) {
+int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
     State &d=state;
     if (!d.pending) return -EINVAL;
     int count=d.pending;
@@ -248,11 +251,11 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u\n"
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,
+        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
@@ -263,6 +266,7 @@ bool dpuActive() { return state.active!=0; }
 void shutdownDpu() {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         state.slots[i][j].drop(state.mixer.fd);
+    state.release.stop();
     memset(&state,0,sizeof(state));
 }
 }

@@ -10,7 +10,7 @@ LOCAL_SRC_FILES := hardware/display/framebuffer.cpp hardware/display/drm.cpp \
     ../../../hardware/libhardware/modules/gralloc/mapper.cpp
 LOCAL_CFLAGS := -fno-strict-aliasing -Wno-missing-field-initializers -DLOG_TAG=\"TimelmFB\" -Wall
 LOCAL_ARM_MODE := arm
-LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++
+LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++ libsync
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)

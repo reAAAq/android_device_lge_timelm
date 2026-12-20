@@ -156,7 +156,7 @@ static bool plan(Composer *c,List *l,int n,int count) {
     hwc_layer_list_t *layers=reinterpret_cast<hwc_layer_list_t *>(raw.data);
     layers->numHwLayers=count;
     for (int i=0;i<count;++i) copyLayer(layers->hwLayers[i],l->hwLayers[n-count+i]);
-    Request r={layers,NULL,0,NULL};
+    Request r={layers,NULL,0,NULL,&l->hwLayers[n-count]};
     if (c->gralloc->perform(c->gralloc,count==n ? PLAN : MIX,&r)) return false;
     for (int i=n-count;i<n;++i) l->hwLayers[i].compositionType=HWC_OVERLAY;
     c->promoted=count;
@@ -204,7 +204,7 @@ static int present(Device *dev,size_t displays,List **lists) {
     for (size_t i=0;lists && i<displays;++i) {
         List *l=lists[i];
         if (!l) continue;
-        // Blocking commits and staging complete all reads before return.
+        // Only release descriptors for successfully submitted planes escape.
         l->retireFenceFd=-1;
         for (size_t k=0;k<l->numHwLayers;++k) {
             hwc_layer_1_t &a=l->hwLayers[k];
@@ -224,7 +224,7 @@ static int present(Device *dev,size_t displays,List **lists) {
     int n=l->numHwLayers-1;
     buffer_handle_t fb=l->hwLayers[n].handle;
     if (!err && c->promoted) {
-        Request r={NULL,NULL,0,c->mixed ? fb : NULL};
+        Request r={NULL,NULL,0,c->mixed ? fb : NULL,&l->hwLayers[n-c->promoted]};
         err=c->gralloc->perform(c->gralloc,PRESENT,&r);
         if (!err) android_atomic_inc(c->mixed ? &c->blends : &c->overlays);
         c->freeze=0;
