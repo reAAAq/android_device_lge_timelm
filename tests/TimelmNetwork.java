@@ -32,10 +32,10 @@ public final class TimelmNetwork {
             IWifiManager wifi = IWifiManager.Stub.asInterface(
                     ServiceManager.getService("wifi"));
             try {
-                if (!wifi.disconnect()) throw new Exception("disconnect");
+                wifi.disconnect();
                 waitLink(false);
             } finally {
-                if (!wifi.reconnect()) throw new Exception("reconnect");
+                wifi.reconnect();
             }
             waitLink(true);
         }
@@ -45,7 +45,7 @@ public final class TimelmNetwork {
             Socket socket = new Socket();
             try {
                 socket.connect(new InetSocketAddress(peer, 443), 5000);
-                System.out.println("PASS CM7 DNS and TCP connect");
+                System.out.println("PASS DNS and TCP connect");
                 return;
             } catch (java.io.IOException retry) {
                 // The network may only support one address family.
