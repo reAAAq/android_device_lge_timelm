@@ -4,7 +4,7 @@
 
 The reference environment uses CyanogenMod `gb-release-7.2`, Java 6,
 Make 3.81, Python 2.7 and ARM GCC 4.4.3. The selected product is
-`cyanogen_timelm-eng`. Run the commands in [README.md](README.md)
+`cyanogen_timelm-eng`. Run the commands in [README.md](BUILD.md)
 from the source root with a fresh output directory.
 
 The host checker compares the newc ramdisk against the built init binary,
@@ -78,7 +78,7 @@ Keyguard. Only the VM generates test touches.
 
 Build the product with a fresh output directory when board options change.
 The checker detects stale vibration, generic audio, Bluetooth JNI and netd PAN objects.
-See [hardware probes](tests/README.md) for the sample and coverage.
+See [hardware probes](../tests/README.md) for the sample and coverage.
 
 ### Power source classification
 
@@ -101,7 +101,7 @@ The engineering image built from `d73700f` passed the default full make,
 product checks, split VM boot, package signature and rollback checks.
 Recovery verified the source and target on the handset. The phone booted
 Android 2.3.7 with the original CM7 SurfaceFlinger and a separate
-application renderer. The [build guide](gpu/INTEGRATION.md) covers staging.
+application renderer. The [build guide](../gpu/INTEGRATION.md) covers staging.
 
 The active primary scaled 720 × 1544 to 1080 × 2316. A separate plane
 covered the remaining 1080 × 144 pixels at y = 2316. The driver used BG16

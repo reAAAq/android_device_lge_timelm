@@ -2,7 +2,7 @@
 
 ## Build
 
-Build the [base product](../README.md) once for its Gingerbread CRT
+Build the [base product](../docs/BUILD.md) once for its Gingerbread CRT
 objects and libraries. On the Linux host, build [Mesa](README.md) through
 `./pack` and keep OUT and SYSROOT exported. Set CM7, CM7_PRODUCT and
 CM7_ROOTFS as in the [bridge instructions](bridge/README.md#build).
@@ -21,7 +21,7 @@ installed binaries with the manifest and checks the EGL configuration
 and GLES version. To return to a software-only product, move the staging
 directory out of the tree and use a fresh product output directory.
 
-Follow the [split boot procedure](../README.md#phone-status-bar-and-device-navigation).
+Follow the [split boot procedure](../docs/BUILD.md#phone-status-bar-and-device-navigation).
 The device adapter includes the init services only when the runtime is
 staged. The VM skips KGSL. A successful VM boot establishes software
 fallback and startup, while Adreno and DPU require the handset.
@@ -52,7 +52,7 @@ unpacker. The actual 16-bit pixels in RAM remain unchanged. After initial
 blocking setup, the HAL requests a flip event and waits before reusing
 the retired buffers. If asynchronous submission fails it retries blocking.
 
-See the [V60 results](../VALIDATION.md#application-gles-and-two-plane-scanout).
+See the [V60 results](../docs/VALIDATION.md#application-gles-and-two-plane-scanout).
 
 ## Handset checks
 
