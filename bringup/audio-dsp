@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Bring up the audio DSP without opening a capture or playback path.
+set -eu
+[ -f /run/timelm-audio-modules ] || exit 0
+umask 077
+exec >/run/timelm-audio.log 2>&1
+adsp=/sys/bus/msm_subsys/devices/subsys2
+[ "$(cat "$adsp/name")" = adsp ] && [ -s /lib/firmware/adsp.mdt ] || exit 1
+for n in $(seq 1 10); do
+    if /lib/timelm/qrtr-lookup | grep -Eq '^[ ]*64 +1 +1 '; then
+        echo "PD locator ready"
+        sleep 1
+        echo 1 >/sys/kernel/boot_adsp/boot
+        break
+    fi
+    sleep 1
+done
+for n in $(seq 1 12); do
+    if [ "$(cat "$adsp/state")" = ONLINE ] && [ -r /sys/class/sound/controlC0/dev ]; then
+        cat /proc/asound/cards
+        exit 0
+    fi
+    sleep 1
+done
+cat "$adsp/state" /proc/asound/cards
+exit 1

@@ -1,0 +1,8 @@
+
+service timelm_audio /bin/sh /system/bin/timelm-audio-dsp
+    user root
+    disabled
+    oneshot
+
+on property:init.svc.timelm_pd=running
+    start timelm_audio
