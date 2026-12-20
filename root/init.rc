@@ -26,6 +26,8 @@ on post-fs
     mkdir /data/anr 0775 system system
 
 on boot
+    # Match CM7 InetAddress.getLocalHost() to /system/etc/hosts.
+    hostname localhost
     start servicemanager
 
 service servicemanager /system/bin/servicemanager

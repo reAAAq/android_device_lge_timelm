@@ -33,6 +33,9 @@ def edit(name, before, after, count=1):
     path.write_text(text.replace(before,after))
 
 
+# The split fixture creates its own init.rc. Use the same hostname as CM7.
+edit('e7/init.rc', 'on boot\n    start e7', 'on boot\n    hostname localhost\n    start e7')
+
 # Keep the original Binder pixel probe. Build it against the device geometry
 # and let the full CM7 make provide both production ELF files.
 compiler = harness/'e84/compile'
