@@ -31,7 +31,7 @@ device tree. It reads the active CRTC every 1.7 ms plus scheduling and
 ioctl time. Capture on tmpfs to avoid streaming delays.
 
 ```sh
-aarch64-linux-gnu-gcc -O2 -static -Ihardware/display/drm tests/display-cadence.c -o /tmp/cadence
+aarch64-linux-gnu-gcc -O2 -static -Ihardware/display/drm tests/display/display-cadence.c -o /tmp/cadence
 adb push /tmp/cadence /run/cadence
 adb shell 'chmod 700 /run/cadence && /run/cadence 10 >/run/cadence.tsv'
 adb pull /run/cadence.tsv
@@ -51,7 +51,7 @@ the engineering shell and the current boot's DRM devices.
 
 ```sh
 for name in planes rotation; do
-    aarch64-linux-gnu-gcc -O2 -static -Ihardware/display/drm tests/display-$name.c -o /tmp/$name
+    aarch64-linux-gnu-gcc -O2 -static -Ihardware/display/drm tests/display/display-$name.c -o /tmp/$name
     adb push /tmp/$name /run/$name
 done
 adb shell 'chmod 700 /run/planes /run/rotation'
@@ -79,9 +79,9 @@ run these commands from the device directory. The APK uses the platform
 test key and stays outside the product.
 
 ```sh
-./tests/palette/build
+./tests/display/palette/build
 aarch64-linux-gnu-gcc -Wall -Werror -O2 -static -Ihardware/display/drm \
-    tests/display-palette.c -o "$OUT/palette/compare"
+    tests/display/display-palette.c -o "$OUT/palette/compare"
 ```
 
 Transfer the palette directory to the adb host. From that directory, use

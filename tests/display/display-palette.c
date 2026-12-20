@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Compare only the marked swatches of tests/palette on the portrait primary. */
+/* Compare only the marked swatches of tests/display/palette on the portrait primary. */
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
