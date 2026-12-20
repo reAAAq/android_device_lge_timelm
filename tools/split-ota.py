@@ -39,9 +39,16 @@ def package(out, checks, tools, target):
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('release', type=Path, help='verified make-trial --split release')
-p.add_argument('source', type=Path, help='directory with boot.img, system.img and partitions.sha256')
+p.add_argument('source', type=Path, help='directory with boot.img, system.img, layout and partitions.sha256')
 p.add_argument('prefix', type=Path)
 args = p.parse_args()
+# A downgrade to another split build must retain the direct userdata layout.
+layout_file = args.source/'layout'
+if not layout_file.is_file():
+    p.error('Record the installed data layout (v1 or v2) in source/layout')
+previous = layout_file.read_text().strip()
+if previous not in ('v1', 'v2'):
+    p.error('Unknown source data layout')
 recovery = Path(__file__).resolve().parents[1]/'recovery'
 tools = {'system-map': args.release/'system-map', 'migrate-data': recovery/'migrate-data'}
 checks = {name: digest(path) for name, path in tools.items()}
@@ -63,4 +70,4 @@ package(str(args.prefix)+'.zip', dict(checks, layout='v2'), tools, new)
 for name in old:
     a, b = name+'-source', name+'-target'
     checks[a], checks[b] = checks[b], checks[a]
-package(str(args.prefix)+'_back.zip', dict(checks, layout='v1'), tools, old)
+package(str(args.prefix)+'_back.zip', dict(checks, layout=previous), tools, old)

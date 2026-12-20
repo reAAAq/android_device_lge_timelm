@@ -58,6 +58,7 @@ volume() {
     mount -t ext4 -o "$1,nosuid,nodev,noexec" "$data" "$work/volume"
     mounted=1
     sh "$work/migrate-data" "$work/volume" "$2" "$goal"
+    current=$(cat "$work/volume/.timelm-cm7/format")
     umount "$work/volume"
     mounted=0
 }
@@ -104,8 +105,13 @@ if [ "$oldsys" != "$newsys" ] && ! write_image "$work/system" "$sys" "$newsys"; 
     fail 'System write failed. Original restored.'
 fi
 metadata
-ui 'Migrating offline userdata and activating boot_a'
-volume rw apply
+if [ "$current" != "timelm-cm7-$goal" ]; then
+    ui 'Migrating offline userdata'
+    volume rw apply
+else
+    ui 'Preserving current userdata layout'
+fi
+ui 'Activating boot_a'
 if [ "$oldboot" != "$newboot" ] && ! write_image "$work/boot" "$boot" "$newboot"; then
     write_image "$work/boot.orig" "$boot" "$oldboot" || fail 'Manual boot restore required'
     write_image "$work/system.orig" "$sys" "$oldsys" || fail 'Manual system restore required'
