@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -35,7 +36,25 @@ static const struct plane *lookup(int fd, unsigned id)
     return NULL;
 }
 
-int main(void)
+// Sample only the seven marked swatches in tests/palette/Palette.java.
+// Both values here precede the DPU's format unpacker.
+static int palette(int fd, unsigned id, const volatile uint16_t *src)
+{
+    const struct plane *fb=lookup(fd,id);
+    if (!fb || fb->bpp!=16) return 1;
+    const uint16_t colors[]={0xf800,0x07e0,0x001f,0xffe0,0x07ff,0xf81f,0xffff};
+    int status=0;
+    for (int i=0;i<7;i++) {
+        int x=498,y=96+193*i;
+        uint16_t a=src[y*720+x];
+        uint16_t b=((const volatile uint16_t *)(fb->base+y*fb->pitch))[x];
+        printf("%d expected=%04x front=%04x primary=%04x\n",i+1,colors[i],a,b);
+        if (a!=colors[i] || b!=a) status=2;
+    }
+    return status;
+}
+
+int main(int argc, char **argv)
 {
     int fd=open("/dev/dri/card0",O_RDONLY|O_CLOEXEC);
     int ram=open("/data/e84/front.rgb565",O_RDONLY|O_CLOEXEC);
@@ -53,6 +72,8 @@ int main(void)
         crtc.crtc_id=0;
     }
     if (!crtc.crtc_id) return 1;
+    if (argc==2 && !strcmp(argv[1],"--palette")) return palette(fd,crtc.fb_id,src);
+    if (argc!=1) return 1;
     unsigned maxram=0,maxkms=0,flashes=0,flips=0,last=crtc.fb_id;
     for (unsigned n=0;n<750;n++) {
         if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&crtc)<0 || !crtc.fb_id) return 1;
