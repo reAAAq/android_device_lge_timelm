@@ -46,7 +46,7 @@ public final class TimelmAudio {
         play(48000);
         SystemClock.sleep(4500);
         play(44100);
-        System.out.println("PASS CM7 AudioTrack streaming");
+        System.out.println("PASS AudioTrack streaming");
         System.exit(0);
     }
 }
