@@ -71,6 +71,15 @@ def check_packages():
     resources = aapt('resources', 'framework/framework-miui-res.apk')
     require('id=6 packageCount=1 name=miui' in resources, 'MIUI resource namespace')
     config = aapt('--values', 'resources', 'framework/framework-res.apk')
+    # AAPT can leave a resource ID with no value after filtering density
+    # buckets. A reference in a style still compiles in that case.
+    for package, table in [('android', config), ('miui', resources)]:
+        missing = re.findall(r'INVALID TYPE CONFIG FOR RESOURCE (0x\w+)', table)
+        require(not missing, f'{package} resources without values {missing}')
+    for name in ['ab_tab_bg', 'ab_tab_divider', 'dialog_button_bottom_holo_light',
+                 'dialog_button_bottom_holo_dark']:
+        require(re.search(r'resource \w+ android:drawable/' + name + r':', config),
+                'missing MIUI drawable ' + name)
     icons = re.search(r'resource \w+ android:array/config_statusBarIcons: <bag>(.*?)\n +resource ', config, re.S)
     require(icons and all(s in icons[1] for s in ('"privacy_mode"', '"call_record"')), 'MIUI status slots')
     require(not (system / 'framework/headers.jar').exists(), 'compile-only signatures in system')
