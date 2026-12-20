@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import android.bluetooth.BluetoothProfile;
 import android.bluetooth.IBluetooth;
 import android.bluetooth.IBluetoothA2dp;
 import android.os.ServiceManager;
@@ -14,13 +15,15 @@ public final class TimelmDiscovery {
         } while (SystemClock.elapsedRealtime() < end);
         return false;
     }
-    public static void main(String[] args) throws Exception {
+    static void run() throws Exception {
         IBluetooth bt = IBluetooth.Stub.asInterface(ServiceManager.getService("bluetooth"));
         IBluetoothA2dp audio = IBluetoothA2dp.Stub.asInterface(
                 ServiceManager.getService("bluetooth_a2dp"));
         if (bt == null || !bt.isEnabled() || bt.isDiscovering() || audio == null)
             throw new IllegalStateException("Expected enabled idle adapter and A2DP service");
-        int count = audio.getNonDisconnectedSinks().length;
+        int[] busy = { BluetoothProfile.STATE_CONNECTING, BluetoothProfile.STATE_CONNECTED,
+                       BluetoothProfile.STATE_DISCONNECTING };
+        int count = audio.getDevicesMatchingConnectionStates(busy).size();
         System.out.println("A2DP active sinks=" + count);
         if (count != 0 || !bt.startDiscovery())
             throw new IllegalStateException("Inquiry unavailable");
@@ -33,6 +36,12 @@ public final class TimelmDiscovery {
         }
         boolean stopped = await(bt, false);
         System.out.println("Discovery started=" + started + " stopped=" + stopped);
-        System.exit(started && stopped && bt.isEnabled() ? 0 : 1);
+        if (!started || !stopped || !bt.isEnabled())
+            throw new IllegalStateException("Inquiry state mismatch");
+    }
+
+    public static void main(String[] args) throws Exception {
+        run();
+        System.exit(0);
     }
 }
