@@ -11,3 +11,8 @@ $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM
 
 # Product property overrides do not trigger regeneration on this build system.
 $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
+
+# Keep the framework checkout untouched. Scope the driver policy to Loader.o.
+timelm_egl_loader := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libEGL_intermediates/EGL/Loader.o
+$(timelm_egl_loader): $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
+$(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
