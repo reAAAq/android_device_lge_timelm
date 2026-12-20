@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Keep the phone layout while allowing full-resolution widget previews. -->
+    <bool name="config_largeHeap">true</bool>
+</resources>
