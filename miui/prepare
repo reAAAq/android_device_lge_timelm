@@ -13,7 +13,7 @@ test "$(git -C "$base" rev-parse HEAD)" = 3e8e93a28cf4ab2d13c22c2a6637c8b92f8cf5
 git -C "$base" diff --quiet HEAD --
 "$here/sync"
 export PYTHONDONTWRITEBYTECODE=1
-python3 "$here/merge.py"
-python3 "$here/extensions.py"
-python3 "$here/platform.py"
-python3 "$here/assets.py"
+python3 "$here/base/merge.py"
+python3 "$here/base/extensions.py"
+python3 "$here/base/platform.py"
+python3 "$here/base/assets.py"

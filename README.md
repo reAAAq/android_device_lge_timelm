@@ -13,8 +13,8 @@ on the existing userdata volume.
   `ics` projects in [sources.lock](miui/sources.lock). The CM9 platform
   and this device checkout are both read-only inside the build.
 - **M1** merges 117 Java sources and one AIDL interface into a private
-  overlay. The [merge rules](miui/merge.py) check the expected conflict
-  counts. [Extension selection](miui/extensions.py) retains the additional
+  overlay. The [merge rules](miui/base/merge.py) check the expected conflict
+  counts. [Extension selection](miui/base/extensions.py) retains the additional
   396 framework, 322 policy and 15 service classes supplied only as DEX.
   Javac sees generated signatures. Dalvik loads the real implementations
   in `timelm-miui.jar` on the boot class path. The runtime lets
