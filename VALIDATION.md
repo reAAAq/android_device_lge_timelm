@@ -37,9 +37,8 @@ image read-only on /system and provides RAM logs. The product's own init,
 servicemanager and Zygote are the processes under test. Neither a device
 kernel nor private phone data is included in this repository.
 
-The next hardware milestone is a timed RAM boot using the independently
-built files. Full system_server startup, storage, display, input and
-vendor devices remain outside this build target's validation scope.
+This target stops at Zygote. The engineering image starts system_server,
+storage, display and input in a separate boot harness.
 
 ### Reference results
 
@@ -54,3 +53,27 @@ The test guest still logs two legacy setreuid errno warnings during
 preloading. The RAM profile omits /acct. Resource preloading is disabled
 in the CM7 framework. This test does not validate app UID changes, GPU,
 or a boot on the V60.
+
+## Engineering boots on timelm rev 1.02
+
+The tests below use a separate arm64 4.19 kernel with 32-bit Binder,
+a premerged board DTB, the installed device firmware and a timed return
+to recovery. A physical boot may resume the launcher behind Keyguard.
+Only the VM generates test touches.
+
+| Subsystem | Tested | Outstanding |
+| --- | --- | --- |
+| Display and input | CM7 boot animation, software SurfaceFlinger, aligned touchscreen and three navigation keys. InputReader sees qpnp_pon and gpio-keys | Verify each physical switch with an operator |
+| Power | BatteryService reports USB, temperature and charge. Brightness changes and restores. VibratorService enables and disables the DW7800 amplifier | Physical feedback, calibration and sustained load |
+| Data | Installed SpareParts through PackageManager. APK digest and app UID survived multiple boots on the scoped ext4 mount | Other filesystem layouts and encrypted storage |
+| Wireless | CM7 WifiService enables the QCA6390, returns scan results and shuts down the supplicant | Association, IP configuration and data transfer |
+| Debug | CM7 ADB shell, push and pull through an SSH-key gated USB NCM session | Native USB ADB endpoints |
+| Audio | ADSP reaches ONLINE, drivers load | WCD938x SoundWire receive enumeration, ALSA card, routes and HAL |
+| Sensors | Real SensorManager events for acceleration, angular velocity, magnetic field, gravity, ambient light and proximity | Accuracy, axis orientation and power characterization |
+| Suspend | Screen and backlight turn off and recover under PowerManager. RTC alarm expires | USB controller rejects deep suspend on the tethered test bench |
+| Graphics | ARM32 KGSL context creation and teardown | Hardware GLES and accelerated composition |
+| Video | ARM32 Bionic submits a synthetic H.264 access unit to Venus. All 98,304 NV12 luma samples passed | Stagefright integration, playback and additional codecs |
+
+Build the product with a fresh output directory when board options change.
+The checker detects stale vibration, Bluetooth JNI and netd PAN objects.
+See [hardware probes](tests/README.md) for the sample and coverage.
