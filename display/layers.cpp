@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "layers.h"
+#include "transpose.h"
 
 namespace timelm {
 static bool inside(const hwc_rect_t &r, int width, int height) {
@@ -97,11 +98,26 @@ static void rotate(const Slice &s, T *dst, unsigned pitch) {
         src+=(h-1)*step+w-1; dx=-1; dy=-step;
     }
     for (int by=0;by<h;by+=32) for (int bx=0;bx<w;bx+=32) {
-        int end=bx+32<w ? bx+32 : w;
-        for (int y=by;y<by+32 && y<h;++y) {
+        int right=bx+32<w ? bx+32 : w;
+        int bottom=by+32<h ? by+32 : h;
+        int tail=bx, rows=by;
+#if defined(__arm__) && defined(__ARM_NEON__)
+        if (dy==1 || dy==-1) {
+            const int block=16/sizeof(T);
+            rows=by+(bottom-by)/block*block;
+            tail=bx+(right-bx)/block*block;
+            for (int y=by;y<rows;y+=block) {
+                int first=y+(dy<0 ? block-1 : 0);
+                for (int x=bx;x<tail;x+=block)
+                    transpose(src+first*dy+x*dx,dx*(int)sizeof(T),
+                              dst+first*pitch+x,dy*(int)pitch*(int)sizeof(T));
+            }
+        }
+#endif
+        for (int y=by;y<bottom;++y) {
             const T *row=src+y*dy;
             T *out=dst+y*pitch;
-            for (int x=bx;x<end;++x) out[x]=row[x*dx];
+            for (int x=(y<rows ? tail : bx);x<right;++x) out[x]=row[x*dx];
         }
     }
 }
