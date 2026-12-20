@@ -24,3 +24,8 @@ $(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_
 timelm_doc_check := $(call doc-timestamp-for,doc-comment-check)
 $(timelm_doc_check): $(TARGET_DEVICE_DIR)/compat/droiddoc/javadoc
 $(timelm_doc_check): export PATH := $(abspath $(TARGET_DEVICE_DIR)/compat/droiddoc):$(PATH)
+
+# Only the SystemUI javac input list is eligible for the Canvas selection.
+timelm_systemui := $(call intermediates-dir-for,APPS,SystemUI,,COMMON)/classes-full-debug.jar
+$(timelm_systemui): $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
+$(timelm_systemui): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
