@@ -8,6 +8,7 @@
 #include <cutils/atomic.h>
 #include <cutils/log.h>
 #include "dpu.h"
+#include "layers.h"
 #include <cutils/properties.h>
 #include "rotation.h"
 
