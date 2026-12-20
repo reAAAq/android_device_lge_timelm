@@ -70,6 +70,45 @@ with the two numeric HW_FB framebuffer IDs above. Turn the phone from
 portrait to each landscape orientation and back during the ten seconds.
 Check the orientation in SurfaceFlinger and confirm the final planes.
 
+## Hardware color checks
+
+Set CM9 to the platform tree, CM9_OUT to its complete build output and
+CM9_ROOTFS to the Java 6 build root. Set OUT to an absolute staging
+directory outside the source files. On the Linux host with bubblewrap,
+run these commands from the device directory. The APK uses the platform
+test key and stays outside the product.
+
+```sh
+./tests/palette/build
+aarch64-linux-gnu-gcc -Wall -Werror -O2 -static -Idisplay/drm \
+    tests/display-palette.c -o "$OUT/palette/compare"
+```
+
+Transfer the palette directory to the adb host. From that directory, use
+the engineering shell with the screen unlocked and no previous copy of
+the test package installed.
+
+```sh
+adb push compare /run/compare
+adb push TimelmPalette.apk /data/local/tmp/TimelmPalette.apk
+adb shell 'chmod 700 /run/compare && chmod 644 /data/local/tmp/TimelmPalette.apk && pm install /data/local/tmp/TimelmPalette.apk'
+adb shell 'am start -S -W -n org.cyanogenmod.timelm.palette/.Palette --ei bits 16'
+adb shell 'dumpsys window | grep mCurrentFocus | grep -q timelm.palette && /run/compare 16'
+```
+
+Wait for the animation to finish before reading the primary. The test
+requires a 1080 × 2316 DPU plane and a separate navigation strip. Repeat
+the last two commands with 32 for RGBX8888. Each run compares seven exact
+swatches and 16 shades of gray. RGB565 allows one five-bit quantization
+step on gray. The probe reads the input to the DPU. Check the visible
+colors against the labels and compare the launcher and status bar too.
+
+```sh
+adb shell 'input keyevent 3'
+adb shell 'pm uninstall org.cyanogenmod.timelm.palette'
+adb shell 'rm -f /run/compare /data/local/tmp/TimelmPalette.apk'
+```
+
 Each row records monotonic time in ms, the primary framebuffer ID and
 the number of dark sample points. A value of -1 marks a plane outside
 the two full-screen software buffers. A near-black state requires at
