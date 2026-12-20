@@ -19,6 +19,7 @@ struct timelm_output {
     int pcm;
     int afe;
     unsigned int route;
+    unsigned int underruns;
 };
 
 /* Exclusive, single-writer interface. All errors return negative errno. */

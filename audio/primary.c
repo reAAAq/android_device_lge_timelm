@@ -149,12 +149,22 @@ int timelm_open(struct timelm_output *out)
 ssize_t timelm_write(struct timelm_output *out, const void *data, size_t bytes)
 {
     size_t done = 0;
+    int retried = 0;
     if (bytes % TIMELM_FRAME || bytes > INT_MAX)
         return -EINVAL;
     while (done < bytes) {
         ssize_t n = write(out->pcm, (const char *)data + done, bytes - done);
         if (n < 0 && errno == EINTR)
             continue;
+        /* The first DSP start can outlast the ring. Keep the AFE and
+         * mixer paths alive and refill only the unconsumed portion. */
+        if (n < 0 && errno == EPIPE && !retried) {
+            if (ioctl(out->pcm, SNDRV_PCM_IOCTL_PREPARE, 0) < 0)
+                return -errno;
+            retried = 1;
+            ++out->underruns;
+            continue;
+        }
         if (n <= 0)
             return n < 0 ? -errno : -EIO;
         done += n;

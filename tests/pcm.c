@@ -13,7 +13,7 @@ static int cycle(void)
 {
     static const char zero[TIMELM_PERIOD * TIMELM_FRAME];
     struct sndrv_pcm_status status = {0};
-    struct timelm_output out;
+    struct timelm_output out = {0};
     unsigned long previous = 0;
     unsigned int i;
     int rc = timelm_open(&out);

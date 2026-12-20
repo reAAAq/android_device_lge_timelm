@@ -32,6 +32,7 @@ public:
                       failures(0), opens(0), lastError(0) {
         out.pcm = out.control = out.afe = -1;
         out.route = 0;
+        out.underruns = 0;
     }
     ~PrimaryStream() { standby(); }
     uint32_t sampleRate() const { return TIMELM_RATE; }
@@ -99,8 +100,8 @@ public:
         Mutex::Autolock guard(lock);
         char text[192];
         snprintf(text, sizeof(text),
-                 "timelm primary: route=%u active=%d opens=%u writes=%u errors=%u last=%d\n",
-                 route, out.pcm >= 0, opens, writes, failures, lastError);
+                 "timelm primary: route=%u active=%d opens=%u writes=%u errors=%u last=%d underruns=%u\n",
+                 route, out.pcm >= 0, opens, writes, failures, lastError, out.underruns);
         return ::write(fd, text, strlen(text)) < 0 ? -errno : NO_ERROR;
     }
 };
