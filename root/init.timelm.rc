@@ -103,4 +103,4 @@ on property:init.svc.wpa_supplicant=stopped
     stop wifi_watch
 
 service sdcard /system/bin/timelm-sdcard /data/media 1023 1023
-    class late_start
+    class main
