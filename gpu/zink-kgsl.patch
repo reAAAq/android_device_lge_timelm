@@ -1,0 +1,15 @@
+Use Mesa's no-fd Kopper path when Zink is explicitly selected but the KGSL
+GPU has no DRM render node. The EGL device is a placeholder. Zink chooses
+the Vulkan physical device, so do not set LIBGL_ALWAYS_SOFTWARE.
+
+--- a/src/egl/drivers/dri2/platform_surfaceless.c
++++ b/src/egl/drivers/dri2/platform_surfaceless.c
+@@ -373,6 +373,6 @@
+    driver_loaded = surfaceless_probe_device(disp, disp->Options.ForceSoftware,
+                                             disp->Options.Zink);
+-   if (!driver_loaded && disp->Options.ForceSoftware) {
+-      _eglLog(_EGL_DEBUG, "Falling back to surfaceless swrast without DRM.");
++   if (!driver_loaded && (disp->Options.ForceSoftware || disp->Options.Zink)) {
++      _eglLog(_EGL_DEBUG, "Probing surfaceless driver without a DRM fd.");
+       driver_loaded = surfaceless_probe_device_sw(disp);
+    }
