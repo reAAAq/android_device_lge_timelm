@@ -6,23 +6,29 @@
 #include <unistd.h>
 #include "../bridge/transport.h"
 #include "window.h"
+#include "layout.h"
 
 static struct target {
     ANativeWindow *win;
     int width, height, active;
     unsigned posted;
-    int direct, padded, acquired, format, alloc_width, alloc_height;
+    int direct, acquired, format, stride;
     android_native_buffer_t *buffers[FRAME_SLOTS];
 } targets[SLOTS];
 static const gralloc_module_t *mapper;
 static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
+#ifdef TIMELM_APPS
+#define PROBE_USAGE (usage | TIMELM_LINEAR_USAGE)
+#else
+#define PROBE_USAGE usage
+#endif
 
-/* CM7 caches the previous orientation in Surface::query() until dequeue. */
+/* Gingerbread caches Surface::query dimensions until a new dequeue. */
 int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 {
     android_native_buffer_t *b=NULL;
     if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
-        !w->cancelBuffer || native_window_set_usage(w,usage) ||
+        !w->cancelBuffer || native_window_set_usage(w,PROBE_USAGE) ||
         w->dequeueBuffer(w,&b) || !b) return 0;
     *width=b->width;
     *height=b->height;
@@ -31,27 +37,6 @@ int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 }
 
 int has_window(unsigned id) { return id<SLOTS && targets[id].win!=NULL; }
-/* Layer::lockPageFlip latches a resize only when the buffer dimensions
- * exactly equal the requested layer size. Latch once before padding pitch. */
-static int latch_size(ANativeWindow *w, int width, int height, int format, int bpp)
-{
-    android_native_buffer_t *b=NULL;
-    if (w->dequeueBuffer(w,&b) || !b) return 0;
-    void *pixels=NULL;
-    if (b->width!=width || b->height!=height || b->stride<width ||
-        b->format!=format || w->lockBuffer(w,b) ||
-        mapper->lock(mapper,b->handle,usage,0,0,width,height,&pixels)) {
-        w->cancelBuffer(w,b);
-        return 0;
-    }
-    memset(pixels,0,(size_t)b->stride*height*bpp);
-    if (mapper->unlock(mapper,b->handle)) {
-        w->cancelBuffer(w,b);
-        return 0;
-    }
-    return !w->queueBuffer(w,b);
-}
-
 int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
 {
     if (!id || id>=SLOTS || targets[id].win || !win ||
@@ -63,26 +48,26 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
     }
     struct target *t=&targets[id];
     *t=(struct target){.width=w,.height=h,.acquired=-1};
+#ifdef TIMELM_APPS
+    t->direct=1;
+    if (native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
+#else
     t->direct=!access("/data/local/tmp/timelm-e105/direct",F_OK);
-    /* Opt in on a fresh Surface. Gingerbread queues can grow but not shrink. */
     if (t->direct && !access("/data/local/tmp/timelm-e105/triple",F_OK) &&
         native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
+#endif
     android_native_rect_t crop={0,0,w,h};
     if (native_window_set_crop(win,&crop)) return 0;
+    if (!t->direct && (uint64_t)w*h*4>REGION) return 0;
     if (t->direct) {
-        /* CM7 gralloc packs rows. A6xx requires 64-byte pitch and four-row
-         * blocks, even when the status bar leaves a non-aligned height. */
+        /* Layer::lockPageFlip requires the exact requested size. Keep
+         * the window at its real size and let gralloc align the storage. */
         int bpp=format==HAL_PIXEL_FORMAT_RGB_565 ? 2 : 4;
         if (format!=HAL_PIXEL_FORMAT_RGBA_8888 && format!=HAL_PIXEL_FORMAT_RGBX_8888 &&
             format!=HAL_PIXEL_FORMAT_RGB_565) return 0;
         t->format=format;
-        int mask=64/bpp-1;
-        t->alloc_width=(w+mask)&~mask;
-        t->alloc_height=(h+3)&~3;
-        if ((uint64_t)t->alloc_width*t->alloc_height*bpp>REGION) return 0;
-        t->padded=t->alloc_width!=w || t->alloc_height!=h;
-        if (t->padded && (!latch_size(win,w,h,format,bpp) ||
-            native_window_set_buffers_geometry(win,t->alloc_width,t->alloc_height,format))) return 0;
+        t->stride=linear_stride(w,bpp);
+        if ((uint64_t)t->stride*linear_rows(h)*bpp>MAX_IMPORT) return 0;
     }
     win->common.incRef(&win->common);
     t->win=win;
@@ -94,7 +79,7 @@ int bind_window(unsigned id, int active)
     ANativeWindow *w=targets[id].win;
     if (active) {
         if (native_window_connect(w,NATIVE_WINDOW_API_EGL)) return 0;
-        if (native_window_set_usage(w,usage)) {
+        if (native_window_set_usage(w,usage | (direct_window(id) ? TIMELM_LINEAR_USAGE : 0))) {
             native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
             return 0;
         }
@@ -115,7 +100,6 @@ void release_window(unsigned id)
     ANativeWindow *w=targets[id].win;
     bind_window(id,0);
     struct target *t=&targets[id];
-    if (t->padded) native_window_set_buffers_geometry(w,0,0,0);
     for (int i=0;i<FRAME_SLOTS;i++) {
         android_native_buffer_t *b=t->buffers[i];
         if (b) b->common.decRef(&b->common);
@@ -137,8 +121,8 @@ int begin_window(unsigned id)
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
         const native_handle_t *handle=b->handle;
-        if (slot==FRAME_SLOTS || b->width!=t->alloc_width ||
-            b->height!=t->alloc_height || b->format!=t->format ||
+        if (slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height ||
+            b->stride!=t->stride || b->format!=t->format ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
             w->lockBuffer(w,b) ||
