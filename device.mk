@@ -57,3 +57,11 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/bringup/mount-system:root/bin/timelm-mount-system \
     device/lge/timelm/bringup/mount-data:root/bin/timelm-data \
     device/lge/timelm/bringup/adb-session:system/bin/timelm-adb-session
+
+TIMELM_SERVICES := clock bluetooth audio-dsp audio-modules sensors
+PRODUCT_COPY_FILES += $(foreach svc,$(TIMELM_SERVICES),\
+    device/lge/timelm/bringup/$(svc):system/bin/timelm-$(svc))
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/bringup/pd-mapper:system/bin/timelm-pd \
+    device/lge/timelm/bringup/mount-firmware:system/bin/timelm-firmware \
+    device/lge/timelm/bringup/audio.load:system/etc/timelm-audio.load

@@ -32,3 +32,10 @@ for f in /system/etc/*; do
     [ -e "/etc/${f##*/}" ] || ln -s "$f" /etc/
 done
 echo '<5>timelm: system data cache and Binder ready' >/dev/kmsg
+if [ ! -e /run/e7-vm ]; then
+    /bin/sh /system/bin/timelm-clock restore || echo 'clock restore failed'
+    /bin/sh /system/bin/timelm-firmware || echo 'firmware unavailable'
+    /bin/sh /system/bin/timelm-audio-modules || echo 'audio modules unavailable'
+    /bin/sh /system/bin/timelm-bluetooth || echo 'UART unavailable'
+    /bin/sh /system/bin/timelm-public || echo 'media unavailable'
+fi

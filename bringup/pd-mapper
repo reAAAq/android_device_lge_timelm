@@ -1,4 +1,5 @@
 #!/bin/sh
+export PATH=/bin:/sbin:/system/bin
 # SPDX-License-Identifier: Apache-2.0
 # pd-mapper looks for mainline remoteproc firmware attributes. On the
 # downstream PIL kernel expose only the directory containing the five JSNs.

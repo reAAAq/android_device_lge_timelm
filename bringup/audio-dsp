@@ -1,4 +1,5 @@
 #!/bin/sh
+export PATH=/bin:/sbin:/system/bin
 # SPDX-License-Identifier: Apache-2.0
 # Bring up the audio DSP without opening a capture or playback path.
 set -eu

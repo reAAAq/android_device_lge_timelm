@@ -22,3 +22,41 @@ service timelm_check /bin/sh /bin/timelm-check
     class core
     user root
     oneshot
+
+service timelm_clock /bin/sh /system/bin/timelm-clock watch
+    class main
+    user root
+    oneshot
+
+service qrtr_ns /lib/timelm/qrtr-ns -f
+    class main
+    user root
+    oneshot
+
+service timelm_pd /bin/sh /system/bin/timelm-pd
+    user root
+    disabled
+    oneshot
+
+service timelm_sensors /bin/sh /system/bin/timelm-sensors
+    user root
+    disabled
+    oneshot
+
+service timelm_audio /bin/sh /system/bin/timelm-audio-dsp
+    user root
+    disabled
+    oneshot
+
+on property:init.svc.qrtr_ns=running
+    start timelm_pd
+
+on property:init.svc.timelm_pd=running
+    start timelm_sensors
+    start timelm_audio
+
+service hciattach /lib/timelm/geni-h4 -n /dev/ttyHS0 any 115200 flow
+    user bluetooth
+    group bluetooth net_bt_admin
+    disabled
+    oneshot
