@@ -37,10 +37,24 @@ cp /lib/timelm/timelm-sdsp snsroot/rpcd
 chmod 0700 snsroot/rpcd
 [ "$(cat /sys/bus/msm_subsys/devices/subsys7/name)" = slpi ]
 echo 1 >/sys/kernel/boot_slpi/boot
+# ONLINE can precede the SDSP rpmsg probe. Require its actual driver
+# binding before starting the registry daemon, independently of ADSP.
+rpc=/sys/bus/rpmsg/drivers/qcom,msm_fastrpc_rpmsg
+channel=$rpc/qcom,glink:dsps.fastrpcglink-apps-dsp.-1.-1
 for n in $(seq 1 60); do
-    if [ "$(cat /sys/bus/msm_subsys/devices/subsys7/state)" = ONLINE ]; then
+    if [ -d "$channel" ] && [ "$(cat /sys/bus/msm_subsys/devices/subsys7/state)" = ONLINE ]; then
         echo 'SLPI online'
-        exec chroot /run/snsroot /rpcd -R / -f /adsprpc -d sdsp -s
+        echo 'SDSP FastRPC bound'
+        # sysfs links may be visible during probe. Only retry attachment,
+        # never repeat mounts or restart the whole sensor subsystem.
+        for attempt in 1 2 3; do
+            if chroot /run/snsroot /rpcd -R / -f /adsprpc -d sdsp -s; then
+                exit 0
+            fi
+            echo "SDSP daemon failed (attempt $attempt)"
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep .25
+        done
     fi
     sleep .1
 done
