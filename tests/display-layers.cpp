@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../display/layers.h"
+#include "../display/rotation.h"
 
 static timelm::Source input;
 bool timelm::lookupLayer(buffer_handle_t h, Source *out) {
@@ -49,7 +50,33 @@ static void check(int rotation) {
     l.sourceCrop.left=-1; assert(!describe(l,&s));
 }
 
+static void checkSnapshot() {
+    hwc_layer_t l[3]={};
+    hwc_rect_t panel={0,0,WIDTH,HEIGHT};
+    l[0].handle=(buffer_handle_t)&input;
+    l[1].flags=HWC_SKIP_LAYER;
+    l[1].blending=HWC_BLENDING_PREMULT;
+    l[1].displayFrame=l[1].sourceCrop=panel;
+    l[1].visibleRegionScreen.rects=&panel;
+    l[1].visibleRegionScreen.numRects=1;
+    assert(timelm::snapshotOnTop(l,2));
+    l[1].transform=HWC_TRANSFORM_ROT_270;
+    assert(timelm::snapshotOnTop(l,2));
+    l[2]=l[0];
+    assert(!timelm::snapshotOnTop(l,3));
+    assert(!timelm::snapshotOnTop(l+1,1));
+    l[1].handle=l[0].handle;
+    assert(!timelm::snapshotOnTop(l,2));
+    l[1].handle=NULL;
+    --panel.bottom;
+    assert(!timelm::snapshotOnTop(l,2));
+    ++panel.bottom;
+    l[1].visibleRegionScreen.numRects=0;
+    assert(!timelm::snapshotOnTop(l,2));
+}
+
 int main() {
+    checkSnapshot();
     int angles[]={0,HWC_TRANSFORM_ROT_90,HWC_TRANSFORM_ROT_180,HWC_TRANSFORM_ROT_270};
     for (int i=0;i<4;++i) { check<uint16_t>(angles[i]); check<uint32_t>(angles[i]); }
     timelm::Slice s[3]={};
