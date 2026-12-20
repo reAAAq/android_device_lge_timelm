@@ -39,7 +39,7 @@ for mode in window apps; do
     if [ "$mode" = apps ]; then extra=(-DTIMELM_APPS); fi
     cc32 -DTIMELM_WINDOW "${extra[@]}" -shared -Wl,-Bsymbolic -Wl,-soname,libGLES_timelm.so \
         /mnt/bridge/{transport,egl-client,gl-client}.c /mnt/window/window.c \
-        -lhardware -llog -landroid -lETC1 -lc -lm "$libgcc" -o "/tmp/out/libGLES_timelm_$mode.so"
+        -lhardware -lsync -llog -landroid -lETC1 -lc -lm "$libgcc" -o "/tmp/out/libGLES_timelm_$mode.so"
 done
 probe() {
     local name=$1; shift

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <errno.h>
 #include <hardware/gralloc.h>
-#include <ui/android_native_buffer.h>
+#include <system/window.h>
+#include <sync/sync.h>
 #include <android/log.h>
 #include <unistd.h>
 #include "../bridge/transport.h"
@@ -23,17 +24,32 @@ static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
 #define PROBE_USAGE usage
 #endif
 
+/* A failed wait must return the unsignalled fence to BufferQueue. */
+static int acquire(ANativeWindow *w, android_native_buffer_t **out)
+{
+    int fd=-1;
+    if (w->dequeueBuffer(w,out,&fd)) return -1;
+    if (fd>=0) {
+        if (sync_wait(fd,3000)) {
+            w->cancelBuffer(w,*out,fd);
+            return -1;
+        }
+        close(fd);
+    }
+    return 0;
+}
+
 /* Dequeue to observe the current dimensions across rotation. */
 int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 {
     android_native_buffer_t *b=NULL;
     if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
         !w->cancelBuffer || native_window_set_usage(w,PROBE_USAGE) ||
-        w->dequeueBuffer(w,&b) || !b) return 0;
+        acquire(w,&b) || !b) return 0;
     *width=b->width;
     *height=b->height;
     *format=b->format;
-    return !w->cancelBuffer(w,b);
+    return !w->cancelBuffer(w,b,-1);
 }
 
 int has_window(unsigned id) { return id<SLOTS && targets[id].win!=NULL; }
@@ -50,7 +66,9 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
     *t=(struct target){.width=w,.height=h,.acquired=-1};
 #ifdef TIMELM_APPS
     t->direct=1;
-    if (native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
+    int minimum=0;
+    if (win->query(win,NATIVE_WINDOW_MIN_UNDEQUEUED_BUFFERS,&minimum) ||
+        minimum>=FRAME_SLOTS || native_window_set_buffer_count(win,FRAME_SLOTS)) return 0;
 #else
     t->direct=!access("/data/local/tmp/timelm-e105/direct",F_OK);
     if (t->direct && !access("/data/local/tmp/timelm-e105/triple",F_OK) &&
@@ -76,18 +94,16 @@ int bind_window(unsigned id, int active)
     if (!has_window(id) || targets[id].active==active) return 1;
     ANativeWindow *w=targets[id].win;
     if (active) {
-        if (native_window_connect(w,NATIVE_WINDOW_API_EGL)) return 0;
+        /* libEGL owns connect/disconnect for the entire surface lifetime. */
         if (native_window_set_usage(w,usage | (direct_window(id) ? TIMELM_LINEAR_USAGE : 0))) {
-            native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
             return 0;
         }
     } else {
         struct target *t=&targets[id];
         if (t->acquired>=0) {
-            w->cancelBuffer(w,t->buffers[t->acquired]);
+            w->cancelBuffer(w,t->buffers[t->acquired],-1);
             t->acquired=-1;
         }
-        native_window_disconnect(w,NATIVE_WINDOW_API_EGL);
     }
     targets[id].active=active;
     return 1;
@@ -115,7 +131,7 @@ int begin_window(unsigned id)
     ANativeWindow *w=t->win;
     if (t->acquired<0) {
         android_native_buffer_t *b=NULL;
-        if (!t->active || w->dequeueBuffer(w,&b) || !b) return 0;
+        if (!t->active || acquire(w,&b) || !b) return 0;
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
         const native_handle_t *handle=b->handle;
@@ -123,12 +139,11 @@ int begin_window(unsigned id)
             b->stride!=t->stride || b->format!=t->format ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
-            w->lockBuffer(w,b) ||
             (!t->buffers[slot] && !import_buffer(handle->data[0],ARGS(id,slot,b->stride)))) {
             __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow",
                 "native import rejected %dx%d stride=%d format=%d slot=%d",
                 b->width,b->height,b->stride,b->format,slot);
-            w->cancelBuffer(w,b);
+            w->cancelBuffer(w,b,-1);
             return 0;
         }
         if (!t->buffers[slot]) {
@@ -147,7 +162,8 @@ int present_window(unsigned id)
     if (slot<0 || !call(FRAME_DONE,ARGS(id,slot),NULL,0)) return 0;
     android_native_buffer_t *b=t->buffers[slot];
     int stride=b->stride;
-    if (t->win->queueBuffer(t->win,b)) return 0;
+    /* FRAME_DONE includes glFinish on the worker. No pending writer. */
+    if (t->win->queueBuffer(t->win,b,-1)) return 0;
     t->acquired=-1;
     if (++t->posted==1 || !(t->posted%300))
         __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d",
@@ -179,9 +195,9 @@ int post_window(unsigned id, const unsigned char *rgba, unsigned bytes)
     ANativeWindow *w=t->win;
     android_native_buffer_t *b=NULL;
     if (!t->active || bytes!=4u*t->width*t->height ||
-        w->dequeueBuffer(w,&b) || !b) return 0;
+        acquire(w,&b) || !b) return 0;
     int err=-EINVAL;
-    if (b->width==t->width && b->height==t->height && !w->lockBuffer(w,b)) {
+    if (b->width==t->width && b->height==t->height) {
         void *pixels=NULL;
         err=mapper->lock(mapper,b->handle,usage,0,0,b->width,b->height,&pixels);
         if (!err) {
@@ -192,11 +208,11 @@ int post_window(unsigned id, const unsigned char *rgba, unsigned bytes)
     if (err) {
         __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow","reject %dx%d vs %dx%d format=%d err=%d",
                             b->width,b->height,t->width,t->height,b->format,err);
-        w->cancelBuffer(w,b);
+        w->cancelBuffer(w,b,-1);
         return 0;
     }
     int format=b->format, stride=b->stride;
-    if (w->queueBuffer(w,b)) return 0;
+    if (w->queueBuffer(w,b,-1)) return 0;
     if (++t->posted==1 || !(t->posted%300))
         __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","posted=%u %dx%d stride=%d format=%d",
                             t->posted,t->width,t->height,stride,format);
