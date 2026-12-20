@@ -12,6 +12,7 @@ struct Plane {
 struct Placement {
     uint32_t fb;
     int x, y, width, height, blend;
+    int srcW, srcH, srcX, srcY;
 };
 struct Mixer {
     int fd;
@@ -20,8 +21,7 @@ struct Mixer {
     int count;
 
     bool discover(int card, uint32_t controller);
-    int submit(const Placement *stack, int n, int previous, bool test,
-               bool nativeBuffer=false) const;
+    int submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie=0, bool nativeBuffer=false) const;
 };
 }
 #endif
