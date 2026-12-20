@@ -2,20 +2,25 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 cd "$(dirname "$0")"
-bin="${OUT:?set the absolute output path}/palette"
+case "${1:-palette}" in
+    palette) name=Palette ;;
+    canvas) name=CanvasProbe; cd ../canvas ;;
+    *) exit 2 ;;
+esac
+bin="${OUT:?set the absolute output path}/${1:-palette}"
 mkdir -p "$bin"
 bwrap --unshare-all --die-with-parent --ro-bind "$CM9_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$CM9" /src --ro-bind "$PWD" /mnt \
     --ro-bind "$CM9_OUT/host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
     --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
-    --setenv PATH /usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin /bin/bash -s -- "$name" <<'BUILD'
 set -eu
 sdk=prebuilt/sdk/15/android.jar
 mkdir -p /tmp/classes
-javac -encoding UTF-8 -target 1.6 -source 1.6 -bootclasspath "$sdk" -d /tmp/classes /mnt/Palette.java
+javac -encoding UTF-8 -target 1.6 -source 1.6 -bootclasspath "$sdk" -d /tmp/classes "/mnt/$1.java"
 java -Xmx256m -jar /tmp/host/framework/dx.jar --dex --output=/tmp/classes.dex /tmp/classes
 /tmp/host/bin/aapt package -f -M /mnt/AndroidManifest.xml -I "$sdk" -F /tmp/test.apk
 (cd /tmp && zip -q test.apk classes.dex)
 key=build/target/product/security/testkey
-java -jar /tmp/host/framework/signapk.jar "$key.x509.pem" "$key.pk8" /tmp/test.apk /tmp/out/TimelmPalette.apk
+java -jar /tmp/host/framework/signapk.jar "$key.x509.pem" "$key.pk8" /tmp/test.apk "/tmp/out/Timelm$1.apk"
 BUILD
