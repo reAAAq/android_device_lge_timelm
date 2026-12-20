@@ -39,6 +39,11 @@ if [ "$size" != 1080x2460 ]; then
 fi
 echo 'PASS launcher, system services and display profile'
 if [ "$(phone 'getprop debug.timelm.sf')" = gpu ]; then
+    test "$(phone 'getprop ro.config.disable_hw_accel')" != true
+    phone 'dumpsys activity processes' >"$tmp/processes"
+    awk '/packageList=/ { ui=($0 ~ /com[.]android[.]systemui/); seen+=ui }
+        ui && /crashing=true|notResponding=true/ { failed=1 }
+        END { exit (!seen || failed) }' "$tmp/processes"
     sf=$(phone 'pidof surfaceflinger')
     [[ "$sf" =~ ^[0-9]+$ ]]
     phone "grep -F /system/lib/egl/libGLES_timelm.so /proc/$sf/maps" >"$tmp/driver"
