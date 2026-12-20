@@ -3,6 +3,8 @@
 // under the peer UID may parse a request, map a buffer or initialize Mesa.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <poll.h>
+#include <sys/signalfd.h>
 #include <grp.h>
 #include <signal.h>
 #include <stdio.h>
@@ -22,8 +24,6 @@ static int alloc_slot(uid_t uid)
 {
     int used = 0, available = -1;
     for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (slots[i].pid && waitpid(slots[i].pid, NULL, WNOHANG) == slots[i].pid)
-            slots[i].pid = 0;
         if (!slots[i].pid) available = i;
         else if (slots[i].uid == uid) used++;
     }
@@ -42,11 +42,17 @@ static int worker(int client, uid_t uid, pid_t parent, int (*run)(int))
     return run(client);
 }
 
-static void child_exit(int sig) { (void)sig; }
+static void reap(void)
+{
+    pid_t pid;
+    while ((pid = waitpid(-1, NULL, WNOHANG)) > 0)
+        for (int i = 0; i < MAX_CLIENTS; i++)
+            if (slots[i].pid == pid) slots[i].pid = 0;
+}
 
 int serve_apps(int server, int (*run)(int))
 {
-    struct sockaddr_un path;
+    struct sockaddr_un path = {0};
     socklen_t n = sizeof(path);
     int kind = 0;
     socklen_t len = sizeof(kind);
@@ -59,15 +65,27 @@ int serve_apps(int server, int (*run)(int))
     if (server != 3 && dup2(server, 3) < 0) return 1;
     server = 3;
     closefrom(4);
-    struct sigaction sa = { .sa_handler = child_exit, .sa_flags = SA_NOCLDSTOP };
-    if (sigaction(SIGCHLD, &sa, NULL)) return 1;
+    sigset_t mask, old;
+    sigemptyset(&mask);
+    sigaddset(&mask, SIGCHLD);
+    if (sigprocmask(SIG_BLOCK, &mask, &old)) return 1;
+    int exits = signalfd(-1, &mask, SFD_CLOEXEC | SFD_NONBLOCK);
+    if (exits < 0) return 1;
+    struct pollfd events[] = {{server, POLLIN, 0}, {exits, POLLIN, 0}};
     const pid_t parent = getpid();
     puts("timelm GPU ready");
     for (;;) {
-        // Also reap after the last app closes, with no new incoming clients.
-        for (int i = 0; i < MAX_CLIENTS; i++)
-            if (slots[i].pid && waitpid(slots[i].pid, NULL, WNOHANG) == slots[i].pid)
-                slots[i].pid = 0;
+        if (poll(events, 2, -1) < 0) {
+            if (errno == EINTR) continue;
+            return 1;
+        }
+        if (events[1].revents & POLLIN) {
+            struct signalfd_siginfo info;
+            if (read(exits, &info, sizeof(info)) != sizeof(info)) return 1;
+            reap();
+        }
+        if (events[0].revents & (POLLERR | POLLHUP | POLLNVAL)) return 1;
+        if (!(events[0].revents & POLLIN)) continue;
         int client = accept4(server, NULL, NULL, SOCK_CLOEXEC);
         if (client < 0) {
             if (errno == EINTR) continue;
@@ -82,7 +100,8 @@ int serve_apps(int server, int (*run)(int))
                 pid_t pid = fork();
                 if (!pid) {
                     close(server);
-                    signal(SIGCHLD, SIG_DFL);
+                    close(exits);
+                    if (sigprocmask(SIG_SETMASK, &old, NULL)) _exit(1);
                     _exit(worker(client, peer.uid, parent, run));
                 }
                 if (pid > 0) slots[i] = (struct slot){pid, peer.uid};
