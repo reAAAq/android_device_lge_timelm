@@ -1,0 +1,125 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <EGL/egl.h>
+#include <stdio.h>
+#include "worker.h"
+#include "../kgsl.h"
+
+static EGLDisplay display;
+static EGLContext contexts[SLOTS];
+static EGLSurface surfaces[SLOTS];
+static EGLConfig configs[SLOTS];
+extern int graphics(const struct command *, const uint8_t *, uint8_t *, struct answer *);
+
+static uint32_t handle(void **slots, void *value)
+{
+    if (!value) return 0;
+    for (unsigned i = 1; i < SLOTS; i++) if (slots[i] == value) return i;
+    for (unsigned i = 1; i < SLOTS; i++) if (!slots[i]) { slots[i] = value; return i; }
+    return 0;
+}
+
+void finish_session(void)
+{
+    if (display) {
+        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        eglTerminate(display);
+        eglReleaseThread();
+        display = EGL_NO_DISPLAY;
+    }
+}
+
+int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
+{
+    const uint32_t *a = cmd->a;
+    const EGLint *attrs = (const void *)data;
+    EGLint value = 0, count = 0;
+    r->value = r->bytes = r->error = 0;
+    if (cmd->op >= ARRAY)
+        return eglGetCurrentContext() && graphics(cmd, data, out, r);
+    if (cmd->op != INIT && !display) return 0;
+    if (cmd->op == CONFIGS || cmd->op == PBUFFER || cmd->op == CONTEXT) {
+        if (!cmd->bytes || cmd->bytes > 516 || cmd->bytes%8 != 4 ||
+            attrs[cmd->bytes/4-1] != EGL_NONE) return 0;
+    }
+    switch (cmd->op) {
+    case INIT: {
+        EGLint major, minor;
+        display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (display && eglInitialize(display, &major, &minor)) {
+            r->value = (major<<16) | minor;
+            require_kgsl();
+        }
+        break;
+    }
+    case BIND_API:
+        r->value = eglBindAPI(a[0]);
+        break;
+    case CONFIGS: {
+        EGLConfig found[SLOTS-1];
+        if (a[0] >= SLOTS) return 0;
+        if (!eglChooseConfig(display, attrs, a[0] ? found : NULL, a[0], &count)) break;
+        if (count >= SLOTS) count = SLOTS-1;
+        for (int i = 0; a[0] && i < count; ++i) {
+            uint32_t id = handle(configs, found[i]);
+            if (!id) return 0;
+            memcpy(out + i*4, &id, 4);
+            r->bytes += 4;
+        }
+        r->value = count+1;
+        break;
+    }
+    case CONFIG_ATTR:
+    case CTX_ATTR:
+    case SURFACE_ATTR:
+        if (a[0] >= SLOTS) return 0;
+        if (cmd->op == CONFIG_ATTR) r->value = eglGetConfigAttrib(display, configs[a[0]], a[1], &value);
+        if (cmd->op == CTX_ATTR) r->value = eglQueryContext(display, contexts[a[0]], a[1], &value);
+        if (cmd->op == SURFACE_ATTR) r->value = eglQuerySurface(display, surfaces[a[0]], a[1], &value);
+        memcpy(out, &value, 4);
+        r->bytes = 4;
+        break;
+    case CONTEXT:
+        if (a[0] >= SLOTS || a[1] >= SLOTS || (a[1] && !contexts[a[1]])) return 0;
+        r->value = handle(contexts, eglCreateContext(display, configs[a[0]], contexts[a[1]], attrs));
+        break;
+    case PBUFFER:
+        if (a[0] >= SLOTS) return 0;
+        r->value = handle(surfaces, eglCreatePbufferSurface(display, configs[a[0]], attrs));
+        break;
+    case CURRENT:
+        if (a[0] >= SLOTS || a[1] >= SLOTS || a[2] >= SLOTS ||
+            (a[0] && !surfaces[a[0]]) || (a[1] && !surfaces[a[1]]) ||
+            (a[2] && !contexts[a[2]])) return 0;
+        r->value = eglMakeCurrent(display, surfaces[a[0]], surfaces[a[1]], contexts[a[2]]);
+        break;
+    case DESTROY_CTX:
+        if (a[0] >= SLOTS) return 0;
+        if ((r->value = eglDestroyContext(display, contexts[a[0]]))) contexts[a[0]] = NULL;
+        break;
+    case DESTROY_SURF:
+        if (a[0] >= SLOTS) return 0;
+        if ((r->value = eglDestroySurface(display, surfaces[a[0]]))) surfaces[a[0]] = NULL;
+        break;
+    case SWAP:
+        if (a[0] >= SLOTS) return 0;
+        r->value = eglSwapBuffers(display, surfaces[a[0]]);
+        break;
+    case QUERY_STRING: {
+        const char *s = eglQueryString(display, a[0]);
+        if (s && strlen(s) < REGION) {
+            r->bytes = strlen(s)+1;
+            memcpy(out, s, r->bytes);
+            r->value = 1;
+        }
+        break;
+    }
+    case WAIT_CLIENT: r->value = eglWaitClient(); break;
+    case TERM:
+        finish_session();
+        r->value = 1;
+        break;
+    default: return 0;
+    }
+    if (!r->value) r->error = eglGetError();
+    return 1;
+}
