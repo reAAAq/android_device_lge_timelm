@@ -93,10 +93,17 @@ static int init(const bt_vendor_callbacks_t *cb, unsigned char *address)
 
 static int op(bt_vendor_opcode_t code, void *param)
 {
+    /* bte_main_disable() calls cleanup() before set_power(OFF).
+     * The final power-down needs no callback or live UART. */
+    if (code == BT_VND_OP_POWER_CTRL) {
+        if (!param) return -1;
+        int state = *(int *)param;
+        if (state == BT_VND_PWR_OFF) return power(0);
+        if (state == BT_VND_PWR_ON && callbacks) return power(1);
+        return -1;
+    }
     if (!callbacks) return -1;
     switch (code) {
-    case BT_VND_OP_POWER_CTRL:
-        return power(*(int *)param == BT_VND_PWR_ON);
     case BT_VND_OP_USERIAL_OPEN:
         return open_uart(param);
     case BT_VND_OP_USERIAL_CLOSE:
