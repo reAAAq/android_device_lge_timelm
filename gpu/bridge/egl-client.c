@@ -2,6 +2,7 @@
 /* One rendering thread and one local display per client process. */
 #include <EGL/egl.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "transport.h"
 #ifdef TIMELM_WINDOW
 #include "../window/window.h"
@@ -34,6 +35,11 @@ static uint32_t request(EGLDisplay d, uint32_t op, const uint32_t *args, const E
 EGLint eglGetError(void) { EGLint e = error; error = EGL_SUCCESS; return e; }
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 {
+#ifdef TIMELM_APPS
+    // SurfaceFlinger, the boot animation and other system UIDs use libagl.
+    uid_t uid = getuid();
+    if (uid < 10000 || uid > 19999 || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
+#endif
     return id == EGL_DEFAULT_DISPLAY ? DISPLAY : EGL_NO_DISPLAY;
 }
 EGLBoolean eglInitialize(EGLDisplay d, EGLint *major, EGLint *minor)
@@ -140,7 +146,10 @@ EGLSurface eglCreateWindowSurface(EGLDisplay d, EGLConfig c, EGLNativeWindowType
     if (attrs && *attrs!=EGL_NONE) { error=EGL_BAD_ATTRIBUTE; return EGL_NO_SURFACE; }
     int w, h, format;
     if (!window_geometry(win,&w,&h,&format)) { error=EGL_BAD_NATIVE_WINDOW; return EGL_NO_SURFACE; }
-    if (w<1 || h<1 || (uint64_t)w*h*4>REGION) { error=EGL_BAD_ALLOC; return EGL_NO_SURFACE; }
+    if (w<1 || h<1 || w>4096 || h>4096 || (uint64_t)w*h*4>MAX_IMPORT) {
+        error=EGL_BAD_ALLOC;
+        return EGL_NO_SURFACE;
+    }
     const EGLint size[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
     EGLSurface p=eglCreatePbufferSurface(d,c,size);
     if (p && !attach_window(ID(p),win,w,h,format)) {
