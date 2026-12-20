@@ -36,5 +36,6 @@ probe() {
 }
 probe cm7-es1 -DES=1 /mnt/gles.c
 probe cm7-es2 -DES=2 /mnt/gles.c
+probe cm7-load /mnt/bridge/load.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
