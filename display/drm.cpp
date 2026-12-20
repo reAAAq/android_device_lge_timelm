@@ -38,6 +38,8 @@ static Screen screen;
 static timelm::Mixer mixer;
 static Buffer content[2];
 static bool prepared, accelerated, active;
+static uint32_t pendingFlip;
+static bool blocking;
 static nav::Bar bar;
 static int painted[2]={-1,-1};
 static int pressed=nav::Hidden;
@@ -176,13 +178,33 @@ static bool initScreen() {
 // Gingerbread has no HWC callbacks. Keep its complete RGB565 scene on
 // the VIG primary and crop the navigation strip from the XRGB back buffer.
 // The single-plane boot path stays available for unsupported hardware.
-static int compose(int bank, bool test) {
+static int compose(int bank, bool test, uint32_t cookie=0) {
     timelm::Placement stack[2]={
         {content[bank].id,0,0,W,nav::Content,0,WIDTH,HEIGHT},
         {screen.b[bank].id,0,nav::Content,W,nav::BarHeight,
          nav::Content,W,nav::BarHeight}
     };
-    return mixer.submit(stack,2,active ? 2 : 1,test);
+    return mixer.submit(stack,2,active ? 2 : 1,test,cookie);
+}
+
+// Let SurfaceFlinger build the next scene while the panel scans out.
+// Both the RGB565 and navigation buffers must retire before either is written.
+static bool retireFlip() {
+    if (!pendingFlip) return true;
+    pollfd p={screen.fd,POLLIN,0};
+    int rc;
+    do { rc=poll(&p,1,150); } while (rc<0 && errno==EINTR);
+    drm_event_vblank e={};
+    bool ok=rc==1 && (p.revents&POLLIN) &&
+            read(screen.fd,&e,sizeof(e))==sizeof(e) &&
+            e.base.type==DRM_EVENT_FLIP_COMPLETE && e.user_data==pendingFlip;
+    pendingFlip=0;
+    if (ok) return true;
+    // A blocking commit to the same CRTC serializes with any outstanding
+    // update. Reassert the submitted bank without touching its pixels.
+    blocking=true;
+    NOTE("SDE flip event missing, synchronizing");
+    return !compose(screen.current^1,false);
 }
 
 static bool prepareMixer() {
@@ -201,7 +223,14 @@ static bool showContent(const uint16_t *pixels) {
     else for (int y=0;y<HEIGHT;++y)
         memcpy(dst.base+y*dst.pitch,pixels+y*WIDTH,WIDTH*2);
     __asm__ __volatile__("dmb ishst" ::: "memory");
-    int err=compose(screen.current,false);
+    uint32_t cookie=active && !blocking ? dst.id : 0;
+    int err=compose(screen.current,false,cookie);
+    if (err && cookie) {
+        NOTE("SDE async rejected %d, retrying blocking",err);
+        blocking=true;
+        cookie=0;
+        err=compose(screen.current,false);
+    }
     if (err) {
         NOTE("SDE commit rejected %d",err);
         accelerated=false;
@@ -209,6 +238,7 @@ static bool showContent(const uint16_t *pixels) {
     }
     if (!active) NOTE("SDE active primary=%u %dx%d -> %dx%d navigation=%u %dx%d",
         mixer.planes[0].id,WIDTH,HEIGHT,W,nav::Content,mixer.planes[1].id,W,nav::BarHeight);
+    pendingFlip=cookie;
     active=true;
     return true;
 }
@@ -224,6 +254,7 @@ static bool showSoftware(Buffer &b) {
 
 static void draw(const uint16_t *pixels) {
     if (failed || !pixels) return;
+    if (!retireFlip()) { NOTE("FAIL SDE retire"); failed=true; return; }
     Buffer &b=screen.b[screen.current];
     if (!screen.simulated && !prepared && screen.frames>=10 && pressed!=nav::Hidden) {
         prepared=true;
