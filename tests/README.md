@@ -111,3 +111,17 @@ audio/primary.c and audio/afe.c against CM7 Bionic and the headers in
 external/alsa-lib/include. Run cm7-pcm only after AudioFlinger is idle.
 It checks two one-second silent sessions and restores the mixer control.
 Neither test verifies audible output, gain, distortion or capture.
+
+## Package manager client
+
+The engineering ramdisk installs commands/pm as /system/bin/pm and retains
+the CM7 pm.jar. A small entry point calls the original Pm.main, then exits
+the client after it returns. Without this step, pm path printed its result
+and waited in a futex until terminated. The stock command still reports
+some package errors in text. Check the install result and resulting APK
+in addition to the client exit status.
+
+Use a test application installed under /data/app. Record its digest and
+UID from /data/system/packages.list. Reinstall the same APK with pm install
+-r, query the resulting path, then repeat the checks after a reboot. A
+different numeric suffix on the APK is normal after replacement.
