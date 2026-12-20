@@ -26,7 +26,7 @@ class PrimaryStream : public AudioStreamOut {
         if (rc < 0) {
             lastError = rc;
             ++failures;
-            LOGE("Cannot release primary output (%d)", rc);
+            ALOGE("Cannot release primary output (%d)", rc);
         }
     }
 public:
@@ -58,7 +58,7 @@ public:
         }
         if (!rc) rc = timelm_write(&out, buffer, bytes);
         if (rc < 0) {
-            if (rc != lastError) LOGE("Primary playback failed (%d)", rc);
+            if (rc != lastError) ALOGE("Primary playback failed (%d)", rc);
             lastError = rc;
             ++failures;
             stop();

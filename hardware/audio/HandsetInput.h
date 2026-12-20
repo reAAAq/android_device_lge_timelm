@@ -13,7 +13,7 @@ class HandsetInput : public AudioStreamIn {
     bool muted, routed;
     const unsigned rate;
     void stop() {
-        if (timelm_capture_close(capture)) LOGE("Cannot restore handset controls");
+        if (timelm_capture_close(capture)) ALOGE("Cannot restore handset controls");
         capture = NULL;
     }
 public:
