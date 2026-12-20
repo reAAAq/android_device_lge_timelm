@@ -16,6 +16,9 @@ case "$fd$size" in *[!0-9]*|'') exit 1;; esac
 exec 7<"/proc/$sys/fd/$fd"
 export ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_CACHE=/cache
 export EXTERNAL_STORAGE=$(read_var EXTERNAL_STORAGE)
+export ANDROID_STORAGE=$(read_var ANDROID_STORAGE)
+export EMULATED_STORAGE_SOURCE=$(read_var EMULATED_STORAGE_SOURCE)
+export EMULATED_STORAGE_TARGET=$(read_var EMULATED_STORAGE_TARGET)
 export ANDROID_PROPERTY_WORKSPACE=7,$size BOOTCLASSPATH
 export LD_LIBRARY_PATH=/system/lib PATH=/system/bin:/bin:/sbin
 exec /system/bin/timelm-adbd
