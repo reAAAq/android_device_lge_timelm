@@ -91,7 +91,13 @@ def main():
     require(gpu == (system/"lib/egl/libGLES_timelm.so").exists(), "EGL client selection")
     require("ro.config.disable_hw_accel=true" not in props, "HWUI globally disabled")
     require((system/"lib/libhwui.so").is_file(), "hardware renderer")
-    require(b"libhwui.so" in (system/"lib/libandroid_runtime.so").read_bytes(), "HWUI JNI")
+    runtime = (system/"lib/libandroid_runtime.so").read_bytes()
+    require(b"libhwui.so" in runtime and b"uirenderer" in runtime, "HWUI JNI objects")
+    for resource in (b"EP8SkBitmap", b"EP6SkPath", b"EPNS0_10SkiaShaderE", b"EPNS0_15SkiaColorFilterE"):
+        require(b"ResourceCache10destructor" + resource in runtime,
+                "missing HWUI resource destructor " + resource.decode())
+    require(b"ResourceCache7recycleEP8SkBitmap" in runtime, "HWUI bitmap recycling")
+    require(b"debug.timelm.hwui" in (system/"lib/libEGL.so").read_bytes(), "HWUI routing")
     if gpu:
         require("debug.timelm.hwui=apps" in props and "debug.timelm.sf=gpu" in props, "GPU policy")
         require(b"debug.timelm.sf" in (system/"lib/libEGL.so").read_bytes(), "EGL compositor selection")
