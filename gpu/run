@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run under /bin/sh on the V60. Keep Bionic and Android's EGL untouched.
+set -eu
+cd "$(dirname "$0")"
+base=$PWD
+umask 077
+ulimit -c 0
+export HOME="$base" TMPDIR="$base" XDG_RUNTIME_DIR="$base"
+export VK_DRIVER_FILES="$base/turnip.json"
+export MESA_SHADER_CACHE_DISABLE=true
+export EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=zink
+case "${1:-}" in
+    identify) ;;
+    *) echo "expected identify" >&2; exit 2 ;;
+esac
+exec "$base/ld-linux-aarch64.so.1" --inhibit-cache --library-path "$base" "$base/$1"

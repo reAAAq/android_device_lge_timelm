@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Bundle private runtime files for the local device only.
+set -eu
+base=$(cd "$(dirname "$0")" && pwd)
+sys=$(cd "${SYSROOT:?set SYSROOT}" && pwd)
+cd "${OUT:-$base/.out}"
+mkdir -p payload
+lib="$sys/usr/lib/aarch64-linux-gnu"
+for f in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libdrm.so.2 libexpat.so.1 \
+         libstdc++.so.6 libgcc_s.so.1 libz.so.1 libzstd.so.1 libvulkan.so.1 \
+         libudev.so.1 libcap.so.2; do
+    cp -L "$lib/$f" payload/
+done
+chmod 755 payload/ld-linux-aarch64.so.1
+cp -L dest/usr/lib/libvulkan_freedreno.so payload/
+sed 's@/usr/lib/libvulkan_freedreno.so@libvulkan_freedreno.so@' \
+    dest/usr/share/vulkan/icd.d/freedreno_icd.*.json >payload/turnip.json
+cp "$base/run" "$base/inventory" payload/
+cc() {
+    aarch64-linux-gnu-gcc --sysroot="$sys" -std=gnu11 -Wall -Wextra -Werror -O2 "$@"
+}
+cc -o payload/identify "$base/identify.c" -lvulkan
+tar -C payload -czf timelm-e10.tar.gz .
