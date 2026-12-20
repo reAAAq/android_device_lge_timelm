@@ -12,9 +12,10 @@ fd=${prop%,*}
 size=${prop#*,}
 case "$fd$size" in *[!0-9]*|'') exit 1;; esac
 [ -n "$BOOTCLASSPATH" ] && [ "$fd,$size" = "$prop" ] || exit 1
-# Gingerbread reads properties via the workspace inherited from init.
+# Bionic reads properties via the workspace inherited from init.
 exec 7<"/proc/$sys/fd/$fd"
 export ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_CACHE=/cache
+export EXTERNAL_STORAGE=$(read_var EXTERNAL_STORAGE)
 export ANDROID_PROPERTY_WORKSPACE=7,$size BOOTCLASSPATH
 export LD_LIBRARY_PATH=/system/lib PATH=/system/bin:/bin:/sbin
 exec /system/bin/timelm-adbd

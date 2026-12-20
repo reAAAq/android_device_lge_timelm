@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bridge a host adb to a single CM7 transport over key-only USB NCM."""
+"""Bridge a host adb to a single Android transport over key-only USB NCM."""
 import argparse
 from pathlib import Path
 import socket
