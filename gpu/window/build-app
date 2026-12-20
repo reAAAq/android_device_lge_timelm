@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+cd "$(dirname "$0")"
+bin="$OUT/window"
+mkdir -p "$bin"
+python3 -c 'import json,sys;print("static const char scene[]="+json.dumps(sys.stdin.read())+";")' \
+    <app/scene.frag > "$bin/scene.h"
+bwrap --unshare-all --die-with-parent --ro-bind "$CM7_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM7" /src --ro-bind "$CM7_PRODUCT" /home/admin --ro-bind "$PWD/app" /mnt \
+    --ro-bind "$CM7_PRODUCT/../../../host/linux-x86" /tmp/host --bind "$bin" /tmp/out \
+    --clearenv --setenv LC_ALL C --chdir /src --setenv LD_LIBRARY_PATH /tmp/host/lib \
+    --setenv PATH /src/prebuilt/linux-x86/toolchain/arm-eabi-4.4.3/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+set -eu
+crt=/home/admin/obj/lib
+sdk=prebuilt/sdk/10/android.jar
+plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
+libgcc=$(arm-eabi-gcc "${plat[@]}" -print-libgcc-file-name)
+mkdir -p /tmp/classes /tmp/lib/armeabi-v7a
+arm-eabi-gcc "${plat[@]}" -std=gnu99 -O2 -Wall -Werror -fPIC -fno-short-enums -nostdinc \
+ -I/tmp/out -isystem "$(arm-eabi-gcc -print-file-name=include)" -I bionic/libc/include \
+ -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
+ -I bionic/libm/include -I bionic/libm/include/arch/arm -I dalvik/libnativehelper/include/nativehelper \
+ -I frameworks/base/native/include -I frameworks/base/include -I system/core/include \
+ -I frameworks/base/opengl/include -I hardware/libhardware/include -I prebuilt/ndk/android-ndk-r5/platforms/android-9/arch-arm/usr/include \
+ -include system/core/include/arch/linux-arm/AndroidConfig.h -DANDROID_SMP=1 -DANDROID -D__ANDROID__ \
+ -nostdlib -Wl,--fix-cortex-a8 -Wl,-z,noexecstack -L"$crt" -Wl,-rpath-link="$crt" -Wl,--no-undefined \
+ -shared -Wl,-soname,libvista.so /mnt/vista.c -landroid -lEGL -lGLESv2 -lGLESv1_CM -llog -lc -lm "$libgcc" \
+ -o /tmp/lib/armeabi-v7a/libvista.so
+javac -encoding UTF-8 -target 1.6 -source 1.6 -bootclasspath "$sdk" -d /tmp/classes /mnt/Vista.java
+java -Xmx256m -jar /tmp/host/framework/dx.jar --dex --output=/tmp/classes.dex /tmp/classes
+/tmp/host/bin/aapt package -f -M /mnt/AndroidManifest.xml -I "$sdk" -F /tmp/test.apk
+(cd /tmp && zip -q test.apk classes.dex lib/armeabi-v7a/libvista.so)
+key=build/target/product/security/testkey
+java -jar /tmp/host/framework/signapk.jar "$key.x509.pem" "$key.pk8" /tmp/test.apk /tmp/out/TimelmVista.apk
+cp /tmp/lib/armeabi-v7a/libvista.so /tmp/out/
+BUILD
+readelf -d "$bin/libvista.so" | grep NEEDED
+if readelf -d "$bin/libvista.so" | grep -q 'libGLES_timelm'; then exit 1; fi
