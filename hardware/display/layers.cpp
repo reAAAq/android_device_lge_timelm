@@ -10,7 +10,7 @@ static bool inside(const hwc_rect_t &r, int width, int height) {
            r.right>r.left && r.bottom>r.top;
 }
 
-// Only rectangular, unscaled layers can be promoted. Never consume a
+// Only rectangular layers can be promoted. Never consume a
 // transparent hole or coordinates beyond the actual gralloc allocation.
 bool describe(const hwc_layer_t &l, Slice *s) {
     if (!l.handle || l.flags || l.visibleRegionScreen.numRects!=1 ||
@@ -31,13 +31,20 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     const hwc_rect_t &c=l.sourceCrop;
     int w=c.right-c.left, h=c.bottom-c.top;
     bool swap=l.transform & HWC_TRANSFORM_ROT_90;
-    if ((int64_t)f.right-f.left!=(swap ? h : w) ||
-        (int64_t)f.bottom-f.top!=(swap ? w : h) ||
-        !inside(v,WIDTH,HEIGHT) || v.left<f.left || v.top<f.top ||
+    if (!inside(v,WIDTH,HEIGHT) || v.left<f.left || v.top<f.top ||
         v.right>f.right || v.bottom>f.bottom) return false;
     s->blend=l.blending;
     s->rotation=l.transform;
     s->frame=v;
+    if ((int64_t)f.right-f.left!=(swap ? h : w) ||
+        (int64_t)f.bottom-f.top!=(swap ? w : h)) {
+        // Clipping a scaled rectangle needs fractional source coordinates.
+        // Delegate those layers and combined transforms to the GPU.
+        if (l.transform || memcmp(&v,&f,sizeof(v))) return false;
+        s->crop=c;
+        return w<=2*s->width() && h<=2*s->height() &&
+               s->width()<=2*w && s->height()<=2*h;
+    }
     int x=v.left-f.left, y=v.top-f.top, dx=s->width(), dy=s->height();
     int left=x, top=y;
     switch (l.transform) {
@@ -147,7 +154,7 @@ void copySlice(const Slice &s, void *dst, unsigned pitch) {
     const uint8_t *src=(const uint8_t *)s.src.pixels;
     src+=(s.crop.top*s.src.stride+s.crop.left)*s.bytes;
     int row=s.src.stride*s.bytes;
-    for (int y=0;y<s.height();++y)
-        memcpy((uint8_t *)dst+y*pitch,src+y*row,s.width()*s.bytes);
+    for (int y=0;y<s.bufferHeight();++y)
+        memcpy((uint8_t *)dst+y*pitch,src+y*row,s.bufferWidth()*s.bytes);
 }
 }

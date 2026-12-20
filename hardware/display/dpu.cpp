@@ -30,10 +30,10 @@ struct Slot {
         // SDE format table selects that ordering with BG16.
         unsigned fmt=s.bytes==2 ? DRM_FORMAT_BGR565 :
             s.blend==HWC_BLENDING_NONE ? DRM_FORMAT_XBGR8888 : DRM_FORMAT_ABGR8888;
-        if (fb && width==s.width() && height==s.height() && fmt==format) return 0;
+        if (fb && width==s.bufferWidth() && height==s.bufferHeight() && fmt==format) return 0;
         drop(fd);
-        width=s.width();
-        height=s.height();
+        width=s.bufferWidth();
+        height=s.bufferHeight();
         format=fmt;
         pitch=(width*s.bytes+63)&~63;
         bytes=pitch*height;
@@ -130,6 +130,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
         }
         if (layers[i].rotation) rotated=true;
     }
+    for (int i=first;i<n;++i) if (layers[i].scaled()) return false;
     if (!first && !planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
 
     // A smaller stack no longer needs the old higher-z surfaces. Only
@@ -149,6 +150,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
         p.fb=slot.fb;
         p.x=s.frame.left; p.y=s.frame.top;
         p.width=s.width(); p.height=s.height();
+        p.srcW=s.bufferWidth(); p.srcH=s.bufferHeight();
         p.blend=s.blend==HWC_BLENDING_NONE ? 1 : 2;
     }
     ++d.tests;

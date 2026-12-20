@@ -12,6 +12,7 @@ struct Plane {
 struct Placement {
     uint32_t fb;
     int x, y, width, height, blend;
+    int srcW, srcH;
 };
 struct Mixer {
     int fd;

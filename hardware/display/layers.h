@@ -23,6 +23,9 @@ struct Slice {
     Source src;
     hwc_rect_t crop, frame;
     int rotation, blend, bytes;
+    int bufferWidth() const { return rotation ? width() : crop.right-crop.left; }
+    int bufferHeight() const { return rotation ? height() : crop.bottom-crop.top; }
+    bool scaled() const { return bufferWidth()!=width() || bufferHeight()!=height(); }
     int width() const { return frame.right-frame.left; }
     int height() const { return frame.bottom-frame.top; }
 };

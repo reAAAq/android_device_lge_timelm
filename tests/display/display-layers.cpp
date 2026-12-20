@@ -47,6 +47,17 @@ static void check(int rotation) {
     l.flags=HWC_SKIP_LAYER; assert(!describe(l,&s)); l.flags=0;
     l.visibleRegionScreen.numRects=2; assert(!describe(l,&s)); l.visibleRegionScreen.numRects=1;
     ++l.displayFrame.right; assert(!describe(l,&s)); --l.displayFrame.right;
+    if (!rotation) {
+        l.displayFrame=visible;
+        visible.right=l.displayFrame.right=w*3/2;
+        visible.bottom=l.displayFrame.bottom=h/2;
+        assert(describe(l,&s) && s.scaled() && s.bufferWidth()==w && s.bufferHeight()==h);
+        memset(dst,0,sizeof(dst));
+        copySlice(s,dst,sizeof(dst[0]));
+        assert(dst[h-1][w-1]==src[crop.bottom-1][crop.right-1] && !dst[h-1][w]);
+        visible.right=l.displayFrame.right=2*w+1;
+        assert(!describe(l,&s));
+    }
     l.sourceCrop.left=-1; assert(!describe(l,&s));
 }
 
