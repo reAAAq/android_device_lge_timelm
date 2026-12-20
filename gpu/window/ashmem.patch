@@ -14,7 +14,7 @@
  static struct dri_image *
  surfaceless_alloc_image(struct dri2_egl_display *dri2_dpy,
                          struct dri2_egl_surface *dri2_surf)
-@@ -141,8 +147,27 @@
+@@ -141,8 +147,29 @@
     if (dri2_surf->visual == PIPE_FORMAT_NONE)
        goto cleanup_surface;
 
@@ -26,7 +26,9 @@
 +      if (fd >= 0) {
 +         unsigned error = 0;
 +         dri2_surf->front = dri2_from_dma_bufs(
-+            dri2_dpy->dri_screen_render_gpu, w, h, DRM_FORMAT_ABGR8888,
++            dri2_dpy->dri_screen_render_gpu, w, h,
++            dri2_surf->visual == PIPE_FORMAT_B5G6R5_UNORM ?
++               DRM_FORMAT_RGB565 : DRM_FORMAT_ABGR8888,
 +            DRM_FORMAT_MOD_LINEAR, &fd, 1, &pitch, &offset,
 +            0, 0, 0, 0, 0, &error, NULL);
 +         if (!dri2_surf->front) {

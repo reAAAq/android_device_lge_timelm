@@ -11,14 +11,14 @@ static struct target {
     ANativeWindow *win;
     int width, height, active;
     unsigned posted;
-    int direct, padded, acquired;
+    int direct, padded, acquired, format, alloc_width, alloc_height;
     android_native_buffer_t *buffers[FRAME_SLOTS];
 } targets[SLOTS];
 static const gralloc_module_t *mapper;
 static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
 
 /* CM7 caches the previous orientation in Surface::query() until dequeue. */
-int window_geometry(ANativeWindow *w, int *width, int *height)
+int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 {
     android_native_buffer_t *b=NULL;
     if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
@@ -26,24 +26,25 @@ int window_geometry(ANativeWindow *w, int *width, int *height)
         w->dequeueBuffer(w,&b) || !b) return 0;
     *width=b->width;
     *height=b->height;
+    *format=b->format;
     return !w->cancelBuffer(w,b);
 }
 
 int has_window(unsigned id) { return id<SLOTS && targets[id].win!=NULL; }
 /* Layer::lockPageFlip latches a resize only when the buffer dimensions
  * exactly equal the requested layer size. Latch once before padding pitch. */
-static int latch_size(ANativeWindow *w, int width, int height)
+static int latch_size(ANativeWindow *w, int width, int height, int format, int bpp)
 {
     android_native_buffer_t *b=NULL;
     if (w->dequeueBuffer(w,&b) || !b) return 0;
     void *pixels=NULL;
     if (b->width!=width || b->height!=height || b->stride<width ||
-        b->format!=HAL_PIXEL_FORMAT_RGBA_8888 || w->lockBuffer(w,b) ||
+        b->format!=format || w->lockBuffer(w,b) ||
         mapper->lock(mapper,b->handle,usage,0,0,width,height,&pixels)) {
         w->cancelBuffer(w,b);
         return 0;
     }
-    memset(pixels,0,(size_t)b->stride*height*4);
+    memset(pixels,0,(size_t)b->stride*height*bpp);
     if (mapper->unlock(mapper,b->handle)) {
         w->cancelBuffer(w,b);
         return 0;
@@ -51,7 +52,7 @@ static int latch_size(ANativeWindow *w, int width, int height)
     return !w->queueBuffer(w,b);
 }
 
-int attach_window(unsigned id, ANativeWindow *win, int w, int h)
+int attach_window(unsigned id, ANativeWindow *win, int w, int h, int format)
 {
     if (!id || id>=SLOTS || targets[id].win || !win ||
         win->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC) return 0;
@@ -69,13 +70,19 @@ int attach_window(unsigned id, ANativeWindow *win, int w, int h)
     android_native_rect_t crop={0,0,w,h};
     if (native_window_set_crop(win,&crop)) return 0;
     if (t->direct) {
-        /* A6xx linear RGBA needs 64-byte pitch. CM7 gralloc allocates
-         * tightly packed rows. Crop the extra columns in the consumer. */
-        int stride=(w+15)&~15;
-        if (h%4 || (uint64_t)stride*h*4>REGION) return 0;
-        t->padded=stride!=w;
-        if (t->padded && (!latch_size(win,w,h) ||
-            native_window_set_buffers_geometry(win,stride,h,HAL_PIXEL_FORMAT_RGBA_8888))) return 0;
+        /* CM7 gralloc packs rows. A6xx requires 64-byte pitch and four-row
+         * blocks, even when the status bar leaves a non-aligned height. */
+        int bpp=format==HAL_PIXEL_FORMAT_RGB_565 ? 2 : 4;
+        if (format!=HAL_PIXEL_FORMAT_RGBA_8888 && format!=HAL_PIXEL_FORMAT_RGBX_8888 &&
+            format!=HAL_PIXEL_FORMAT_RGB_565) return 0;
+        t->format=format;
+        int mask=64/bpp-1;
+        t->alloc_width=(w+mask)&~mask;
+        t->alloc_height=(h+3)&~3;
+        if ((uint64_t)t->alloc_width*t->alloc_height*bpp>REGION) return 0;
+        t->padded=t->alloc_width!=w || t->alloc_height!=h;
+        if (t->padded && (!latch_size(win,w,h,format,bpp) ||
+            native_window_set_buffers_geometry(win,t->alloc_width,t->alloc_height,format))) return 0;
     }
     win->common.incRef(&win->common);
     t->win=win;
@@ -130,8 +137,8 @@ int begin_window(unsigned id)
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
         const native_handle_t *handle=b->handle;
-        if (slot==FRAME_SLOTS || b->width!=(t->padded ? ((t->width+15)&~15) : t->width) ||
-            b->height!=t->height || b->format!=HAL_PIXEL_FORMAT_RGBA_8888 ||
+        if (slot==FRAME_SLOTS || b->width!=t->alloc_width ||
+            b->height!=t->alloc_height || b->format!=t->format ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[2] || handle->data[4] ||
             w->lockBuffer(w,b) ||

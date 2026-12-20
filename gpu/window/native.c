@@ -59,13 +59,19 @@ void free_frame(struct native_frame *f, EGLDisplay display)
 int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
                  int fd, int w, int h, int stride)
 {
-    if (f->surface || fd<0 || w<1 || h<1 || stride<w || stride>4096 ||
-        (stride%16) || (h%4) || (uint64_t)stride*h*4>REGION) return 0;
+    EGLint red=0, green=0, blue=0;
+    if (!eglGetConfigAttrib(display,config,EGL_RED_SIZE,&red) ||
+        !eglGetConfigAttrib(display,config,EGL_GREEN_SIZE,&green) ||
+        !eglGetConfigAttrib(display,config,EGL_BLUE_SIZE,&blue)) return 0;
+    int bpp=(red==5 && green==6 && blue==5) ? 2 :
+            (red==8 && green==8 && blue==8) ? 4 : 0;
+    if (!bpp || f->surface || fd<0 || w<1 || h<1 || h>4096 || stride<w || stride>4096 ||
+        (stride*bpp)%64 || (uint64_t)stride*((h+3)&~3)*bpp>REGION) return 0;
     int bytes=ioctl(fd,ASHMEM_GET_SIZE);
-    if (bytes!=((stride*h*4+4095)&~4095)) return 0;
+    if (bytes!=((stride*((h+3)&~3)*bpp+4095)&~4095)) return 0;
     void *ptr=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
     if (ptr==MAP_FAILED) return 0;
-    *f=(struct native_frame){.fd=fd,.w=w,.h=h,.pitch=stride*4,.bytes=bytes,.map=ptr};
+    *f=(struct native_frame){.fd=fd,.w=w,.h=h,.pitch=stride*bpp,.bytes=bytes,.map=ptr};
     const EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_NONE};
     pending=f;
     f->surface=eglCreatePbufferSurface(display,config,attrs);
@@ -76,7 +82,7 @@ int import_frame(struct native_frame *f, EGLDisplay display, EGLConfig config,
         free_frame(f,display);
         return 0;
     }
-    printf("imported %dx%d pitch=%d bytes=%d KGSL id=%u\n",w,h,stride*4,bytes,f->id);
+    printf("imported %dx%d pitch=%d bytes=%d KGSL id=%u\n",w,h,stride*bpp,bytes,f->id);
     return 1;
 }
 
