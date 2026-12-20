@@ -10,7 +10,17 @@ struct array {
     const void *ptr;
     unsigned size, type, normalized, stride, buffer, enabled;
 };
+/* A draw can mix a GL element buffer with application-memory vertices.
+ * Keep the uploaded indices so the client copies only the referenced span.
+ * Bound all mirrors together to the existing command payload budget. */
+struct elements {
+    struct elements *next;
+    unsigned buffer, size, valid;
+    uint8_t bytes[];
+};
 struct client {
+    struct elements *indices;
+    unsigned mirrored;
     struct array array[LIMIT];
     unsigned vbo, ebo, unit, pack, unpack, error;
     char *strings[5];
@@ -24,6 +34,11 @@ void select_state(unsigned id)
 void drop_state(unsigned id)
 {
     for (unsigned i=0; i<5; ++i) free(states[id].strings[i]);
+    while (states[id].indices) {
+        struct elements *v=states[id].indices;
+        states[id].indices=v->next;
+        free(v);
+    }
     memset(&states[id], 0, sizeof(struct client));
 }
 static void fail_gl(GLenum e) { if (!state->error) state->error = e; }
@@ -35,6 +50,37 @@ static void binding(GLenum target, GLuint id)
 {
     if (target == GL_ARRAY_BUFFER) state->vbo = id;
     if (target == GL_ELEMENT_ARRAY_BUFFER) state->ebo = id;
+}
+static struct elements **find_indices(unsigned id)
+{
+    struct elements **it=&state->indices;
+    while (*it && (*it)->buffer!=id) it=&(*it)->next;
+    return it;
+}
+static void discard_indices(unsigned id)
+{
+    struct elements **it=find_indices(id);
+    struct elements *v=*it;
+    if (v) {
+        *it=v->next;
+        state->mirrored-=sizeof(*v)+v->size;
+        free(v);
+    }
+}
+static void deleted_buffers(int count, const GLuint *names)
+{
+    for (int i=0;i<count;++i) {
+        unsigned id=names[i];
+        if (!id) continue;
+        discard_indices(id);
+        if (state->ebo==id) state->ebo=0;
+        if (state->vbo==id) state->vbo=0;
+    }
+}
+static unsigned buffer_name(GLenum target)
+{
+    return target==GL_ELEMENT_ARRAY_BUFFER ? state->ebo :
+           target==GL_ARRAY_BUFFER ? state->vbo : 0;
 }
 static void alignment(GLenum name, GLint value)
 {
@@ -188,15 +234,29 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
     if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT) ||
         (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
     if (!count) return;
-    if (!state->ebo) {
-        if (!indices) { fail_gl(GL_INVALID_VALUE); return; }
+    const uint8_t *source=indices;
+    if (state->ebo) {
+        source=NULL;
+        for (unsigned i=0; i<LIMIT; ++i) {
+            if (!state->array[i].enabled || state->array[i].buffer) continue;
+            struct elements *v=*find_indices(state->ebo);
+            uintptr_t offset=(uintptr_t)indices;
+            if (!v || offset>v->valid || count*stride>v->valid-offset) {
+                fail_gl(GL_INVALID_OPERATION);
+                return;
+            }
+            source=v->bytes+offset;
+            break;
+        }
+    } else if (!indices) { fail_gl(GL_INVALID_VALUE); return; }
+    if (source) {
         for (int i=0; i<count; ++i) {
             unsigned index = 0;
-            memcpy(&index, (const uint8_t *)indices+i*stride, stride);
+            memcpy(&index, source+i*stride, stride);
             if (index > max) max = index;
         }
     }
-    if (snapshot(state->ebo ? 0 : max+1))
+    if (snapshot(source ? max+1 : 0))
         enqueue(INDEXED, ARGS(mode,count,type,state->ebo,state->ebo ? (uintptr_t)indices : 0),
                 indices, state->ebo ? 0 : count*stride);
 }
@@ -204,11 +264,31 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
 void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
 {
     if (n < 0) { fail_gl(GL_INVALID_VALUE); return; }
+    unsigned id=buffer_name(t);
+    discard_indices(id);
+    if (id && t==GL_ELEMENT_ARRAY_BUFFER && n && (unsigned)n<=REGION-state->mirrored &&
+        sizeof(struct elements)+(unsigned)n<=REGION-state->mirrored) {
+        struct elements *v=malloc(sizeof(*v)+n);
+        if (v) {
+            v->buffer=id;
+            v->size=n;
+            v->valid=p ? n : 0;
+            if (p) memcpy(v->bytes,p,n);
+            v->next=state->indices;
+            state->indices=v;
+            state->mirrored+=sizeof(*v)+n;
+        }
+    }
     enqueue(BUFFER,ARGS(t,n,usage,0),p,p ? n : 0);
 }
 void glBufferSubData(GLenum t, GLintptr off, GLsizeiptr n, const void *p)
 {
-    if (off < 0 || n < 0) { fail_gl(GL_INVALID_VALUE); return; }
+    if (off < 0 || n < 0 || (n && !p)) { fail_gl(GL_INVALID_VALUE); return; }
+    struct elements *v=*find_indices(buffer_name(t));
+    if (v && n && (unsigned)off<=v->valid && (unsigned)n<=v->size-off) {
+        memcpy(v->bytes+off,p,n);
+        if ((unsigned)(off+n)>v->valid) v->valid=off+n;
+    }
     enqueue(BUFFER,ARGS(t,n,off,1),p,n);
 }
 void glTexImage2D(GLenum t, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border,

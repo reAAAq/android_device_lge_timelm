@@ -106,6 +106,8 @@ for name, (ret, types) in sorted(methods.items()):
             check += "if(n>REGION)return 0;"
             after = "r->bytes=n;"
             result = f"if(n && answer.bytes==n)memcpy(x{idx},output,n);"
+    if name == "glDeleteBuffers":
+        body += "deleted_buffers(x0,x1);"
     if name == "glCompressedTexImage2D":
         body += ("\n#ifdef TIMELM_WINDOW\n"
                  "if(x2==0x8d64){upload_etc1(x0,x1,x3,x4,x5,x6,x7);return;}\n#endif\n")
