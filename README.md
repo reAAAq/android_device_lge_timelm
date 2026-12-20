@@ -111,16 +111,27 @@ bound to the measured partition layout and source images.
 
 See [the test notes](tests/README.md) for the CM7 hardware probes.
 
+## Accelerated applications
+
+The optional [application renderer](gpu/INTEGRATION.md) uses the stock
+Gingerbread EGL loader and three ashmem buffers per window. It requires
+a locally built ARM64 Mesa runtime. Without it, the base product keeps
+the original software EGL driver. The display backend works in both builds.
+
 ## Phone status bar and device navigation
 
 The CM7 resource overlay leaves the phone status bar in its stock position.
 The device build supplies gralloc.timelm, timelm-touch and the key layout.
-It uses CM7's original gralloc allocation and mapping code. The KMS ABI
+It uses CM7's original gralloc allocation and mapping code, with stride
+and allocation height alignment for marked GPU buffers only. The KMS ABI
 headers under display/drm are taken from the LG SM8250 kernel's exported
 UAPI and retain their original notices.
 
-The Android framebuffer is 720 by 1544 at 320 dpi. The display HAL scales
-each pair of rows to three panel rows. Android occupies the first 2316
+The Android framebuffer is 720 by 1544 at 320 dpi. After navigation starts,
+the display HAL tests both banks of a two-plane atomic arrangement. The
+Qualcomm DPU scales the RGB565 scene by 1.5 and crops the navigation strip
+from a separate XRGB8888 buffer. If unavailable, the HAL scales in software
+and presents one full-size buffer. Android occupies the first 2316
 physical rows. The remaining 144 belong to Back, Home and Menu in that
 order, even when a fullscreen app hides the status bar. The strip stays
 on the physical chin in landscape, like hardware buttons. A screenshot

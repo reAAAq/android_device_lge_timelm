@@ -1,5 +1,12 @@
 # CM7 EGL window trial
 
+For the integrated app renderer see [the engineering image](../INTEGRATION.md).
+The bind-mount procedure below belongs to the earlier per-APK tests.
+Use it only on a software-only image with matching gralloc. The current
+direct client asks gralloc for an Adreno-aligned allocation. Older images
+without that support may reject imports. Never mount the trial over an
+installed timelm EGL driver.
+
 This opt-in test targets the timelm Gingerbread engineering image. The
 APK uses the platform's EGL, GLES 1.x and GLES 2.0 libraries. CM7 loads
 the ARMv7 driver through its own egl.cfg. The [ARM64 service](../bridge/README.md)
@@ -63,10 +70,13 @@ The app rejects a renderer string without Turnip and 650.
 
 ## Optional evidence
 
-Read one frame only with the test activity visible. The scanout reader
+On the single-plane XRGB path, read one frame only with the test activity
+visible. The scanout reader
 uses GETRESOURCES, GETCRTC, GETFB and MAP_DUMB with a read-only mapping.
 The result is the 1080 × 2460 panel in BGRX byte order, tightly packed
 after removal of pitch padding, including the separate navigation strip.
+With two DPU planes this reader cannot represent the final panel image.
+Use the plane and rotation probes in the engineering image guide instead.
 
 ```sh
 adb shell 'cd /data/local/tmp/timelm-e105 && dumpsys window | grep mCurrentFocus | grep -q org.cyanogenmod.timelm.gpu && ./ld-linux-aarch64.so.1 --library-path . ./scanout >preview.raw'
