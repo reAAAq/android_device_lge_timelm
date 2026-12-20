@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <resources>
-    <!-- Primary media belongs to internal flash. Use the stable external.db. -->
-    <bool name="config_externalStorageRemovable" product="default">false</bool>
+    <bool name="config_showNavigationBar">true</bool>
+    <!-- The DRM driver does not emit fbdev wake notifications. -->
+    <bool name="config_screenOffAnimation">false</bool>
 </resources>

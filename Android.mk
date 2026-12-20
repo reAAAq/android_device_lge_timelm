@@ -78,15 +78,6 @@ endif
 
 ifeq ($(TARGET_DEVICE),timelm)
 include $(CLEAR_VARS)
-LOCAL_MODULE := timelm-pm
-LOCAL_MODULE_TAGS := optional
-LOCAL_SRC_FILES := commands/TimelmPm.java
-LOCAL_JAVA_LIBRARIES := pm
-include $(BUILD_JAVA_LIBRARY)
-endif
-
-ifeq ($(TARGET_DEVICE),timelm)
-include $(CLEAR_VARS)
 LOCAL_MODULE := gralloc.timelm
 LOCAL_PRELINK_MODULE := false
 LOCAL_MODULE_TAGS := optional
@@ -99,15 +90,4 @@ LOCAL_CFLAGS := -DTIMELM_DRM -fno-strict-aliasing -Wno-missing-field-initializer
 LOCAL_ARM_MODE := arm
 LOCAL_SHARED_LIBRARIES := libcutils liblog libstdc++
 include $(BUILD_SHARED_LIBRARY)
-endif
-
-ifeq ($(TARGET_DEVICE),timelm)
-include $(CLEAR_VARS)
-LOCAL_MODULE := timelm-touch
-LOCAL_MODULE_TAGS := optional
-LOCAL_SRC_FILES := input/touch.cpp
-LOCAL_CFLAGS := -Wall -Werror -Wno-missing-field-initializers -fno-strict-aliasing
-LOCAL_ARM_MODE := arm
-LOCAL_SHARED_LIBRARIES := libstdc++
-include $(BUILD_EXECUTABLE)
 endif

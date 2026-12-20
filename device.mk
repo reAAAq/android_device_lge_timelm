@@ -34,8 +34,6 @@ PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
 
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default audio.a2dp.default
 
-PRODUCT_PACKAGES += timelm-pm
-
 # Advertise only capabilities exercised through the Android API.
 TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
@@ -46,6 +44,4 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
 PRODUCT_PACKAGES += gralloc.timelm
-PRODUCT_PACKAGES += timelm-touch
-PRODUCT_COPY_FILES += \
-    device/lge/timelm/keylayout/Timelm_CM7_touchscreen.kl:system/usr/keylayout/Timelm_CM7_touchscreen.kl
+PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
