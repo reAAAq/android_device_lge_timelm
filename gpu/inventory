@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run with the engineering image's BusyBox sh. Do not change clocks or power.
+set -eu
+echo "Android $(getprop ro.build.version.release), kernel $(uname -rm)"
+echo "debug.sf.hw=$(getprop debug.sf.hw) debug.egl.hw=$(getprop debug.egl.hw)"
+ls -l /dev/kgsl-3d0 /dev/ion /dev/dri/
+ls -l /lib/firmware/a650*
+ls /system/lib/egl
+v=/run/timelm-stock/vendor
+for abi in lib lib64; do
+    ls "$v/$abi/egl"/*adreno.so
+    if [ -e "$v/$abi/hw/vulkan.adreno.so" ]; then
+        echo "$abi Vulkan ICD present"
+    fi
+done
+cd /sys/class/kgsl/kgsl-3d0
+for name in gpu_model freq_table_mhz reset_count gpubusy gpu_busy_percentage; do
+    printf "%s " "$name"
+    cat "$name"
+done
