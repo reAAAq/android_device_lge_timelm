@@ -15,8 +15,8 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.radio.noril=true
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
-    device/lge/timelm/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
+    device/lge/timelm/configs/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
+    device/lge/timelm/configs/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
 
 PRODUCT_PACKAGES += lights.timelm
 
@@ -26,7 +26,7 @@ PRODUCT_PROPERTY_OVERRIDES += wifi.interface=wlan0
 PRODUCT_PACKAGES += dhcpcd
 PRODUCT_COPY_FILES += \
     device/lge/timelm/hardware/wifi/load:system/bin/timelm-wifi \
-    device/lge/timelm/hardware/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
+    device/lge/timelm/configs/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
     frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
 
 PRODUCT_PACKAGES += timelm-wifi-watch
@@ -34,7 +34,7 @@ PRODUCT_PACKAGES += timelm-wifi-watch
 PRODUCT_PACKAGES += sensors.timelm
 
 PRODUCT_PACKAGES += dbus-daemon bluetoothd hciattach hciconfig
-PRODUCT_COPY_FILES += device/lge/timelm/permissions/android.hardware.bluetooth.xml:system/etc/permissions/android.hardware.bluetooth.xml
+PRODUCT_COPY_FILES += device/lge/timelm/configs/permissions/android.hardware.bluetooth.xml:system/etc/permissions/android.hardware.bluetooth.xml
 
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default audio.a2dp.default
 
@@ -45,12 +45,12 @@ PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
     frameworks/base/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
+    device/lge/timelm/configs/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
-PRODUCT_COPY_FILES += device/lge/timelm/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
+PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
 PRODUCT_PACKAGES += timelm-sdcard
-PRODUCT_COPY_FILES += device/lge/timelm/services/vold.fstab:system/etc/vold.fstab
+PRODUCT_COPY_FILES += device/lge/timelm/configs/storage/vold.fstab:system/etc/vold.fstab
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/bin/prepare:root/bin/timelm-prepare \
@@ -68,7 +68,7 @@ PRODUCT_COPY_FILES += $(foreach svc,$(TIMELM_SERVICES),\
 PRODUCT_COPY_FILES += \
     device/lge/timelm/services/pd-mapper:system/bin/timelm-pd \
     device/lge/timelm/services/mount-firmware:system/bin/timelm-firmware \
-    device/lge/timelm/services/audio.load:system/etc/timelm-audio.load
+    device/lge/timelm/configs/audio/audio.load:system/etc/timelm-audio.load
 
 # Host-generated clients and the private AArch64 runtime stay outside git.
 TIMELM_GPU := device/lge/timelm/gpu/.out/apps
