@@ -114,11 +114,13 @@ static bool allocate(Buffer &b, bool rgb565=false) {
     b.pitch=d.pitch;
     drm_mode_fb_cmd2 f={};
     f.width=d.width; f.height=d.height;
-    f.pixel_format=rgb565 ? DRM_FORMAT_RGB565 : DRM_FORMAT_XRGB8888;
+    // SM8250 SDE unpacks the low five bits of RG16 as red. Android
+    // stores blue there, so use the same BG16 mapping as the QCOM HAL.
+    f.pixel_format=rgb565 ? DRM_FORMAT_BGR565 : DRM_FORMAT_XRGB8888;
     f.handles[0]=d.handle; f.pitches[0]=d.pitch;
     if (KMS(ADDFB2,f)<0) return false;
     b.id=f.fb_id;
-    NOTE("%s fb=%u pitch=%u size=%lu",rgb565 ? "RGB565" : "XRGB8888",
+    NOTE("%s fb=%u pitch=%u size=%lu",rgb565 ? "RGB565/SDE-BG16" : "XRGB8888",
          b.id,b.pitch,(unsigned long)d.size);
     return true;
 }
