@@ -17,6 +17,8 @@
 #include <drm.h>
 #include <drm_fourcc.h>
 #include "scanout.h"
+#include "dpu.h"
+#include <stdarg.h>
 #include "ion.h"
 #include <cutils/ashmem.h>
 #include <pthread.h>
@@ -124,6 +126,8 @@ static bool modeset(Buffer &b) {
     return true;
 }
 static bool present(Buffer &b) {
+    int restored=timelm::restorePrimary(b.id);
+    if (restored) return restored>0;
     if (screen.current<0 || screen.syncOnly) return modeset(b);
     drm_mode_crtc_page_flip f={};
     f.crtc_id=screen.crtc; f.fb_id=b.id; f.flags=DRM_MODE_PAGE_FLIP_EVENT; f.user_data=b.id;
@@ -156,6 +160,7 @@ static bool initScreen() {
 }
 
 static void resetScreen() {
+    timelm::shutdownDpu();
     for (int i=0;i<SLOTS;++i) {
         Buffer &b=screen.b[i];
         if (b.base && b.base!=MAP_FAILED) munmap(b.base,FRAME_BYTES);
@@ -292,4 +297,23 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
     screen.current=index;
     ++screen.frames;
     return 0;
+}
+
+int timelm::control(const gralloc_module_t *, int op, ...) {
+    if (op!=PLAN && op!=PRESENT && op!=REPORT) return -EINVAL;
+    va_list args;
+    va_start(args,op);
+    Request *r=va_arg(args,Request *);
+    va_end(args);
+    if (!r) return -EINVAL;
+    Locker::Autolock guard(screenLock);
+    if (op==REPORT) {
+        if (!r->text || r->size<=0) return -EINVAL;
+        reportDpu(r->text,r->size);
+        return 0;
+    }
+    // Keep the D3 bootstrap and VM independent of physical KMS plane support.
+    if (!started || failed || screen.simulated || screen.current<0) return -ENODEV;
+    if (op==PLAN) return prepareDpu(screen.fd,screen.crtc,r->list) ? 0 : -EINVAL;
+    return commitDpu();
 }

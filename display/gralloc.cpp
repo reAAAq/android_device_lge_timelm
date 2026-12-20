@@ -9,6 +9,7 @@
 #include "gr.h"
 #include "scanout.h"
 #include "layers.h"
+#include "dpu.h"
 #include "../gpu/window/layout.h"
 
 // Use the platform mapper and the same single-fd private_handle_t ABI
@@ -132,4 +133,5 @@ gralloc_module_t HAL_MODULE_INFO_SYM = {
     unregisterBuffer: detach,
     lock: lockBuffer,
     unlock: unlockBuffer,
+    perform: timelm::control,
 };
