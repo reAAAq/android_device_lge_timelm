@@ -91,3 +91,6 @@ scanout or native fence hand-off in this test. A future window driver
 must handle those and the app permission boundary before enabling the
 bridge for APKs. No production client should assume current timing
 numbers apply to an on-screen game.
+
+See the [on-device validation and power measurements](RESULTS.md) for
+the tested workload, timing, transfer costs and limits of the results.
