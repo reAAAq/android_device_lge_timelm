@@ -1,0 +1,4 @@
+
+service timelm_clock /bin/sh /system/bin/timelm-clock watch
+    user root
+    oneshot

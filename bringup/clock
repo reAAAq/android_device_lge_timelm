@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Keep the PM8150 hardware epoch untouched. Save only the CM7 time delta.
+set -eu
+umask 077
+[ -f /run/timelm-data ] && [ ! -e /run/e7-vm ] || exit 0
+dir=/data/.timelm-clock
+[ ! -L "$dir" ] || exit 1
+mkdir -p "$dir"
+[ "$(stat -c %u "$dir")" = 0 ] || exit 1
+chmod 0700 "$dir"
+rtc=/sys/class/rtc/rtc0/since_epoch
+valid() { [ "$1" -ge 1577836800 ] && [ "$1" -lt 2147483647 ]; }
+save() {
+    now=$(date -u +%s)
+    valid "$now" || return 0
+    delta=$((now - $(cat "$rtc")))
+    [ "$delta" -ge 0 ] || return 0
+    last=$(cat "$dir/offset" 2>/dev/null || echo 0)
+    case "$last" in ''|*[!0-9]*) last=0 ;; esac
+    [ "$delta" -le $((last + 2)) ] && [ "$delta" -ge $((last - 2)) ] && return 0
+    echo "$delta" >"$dir/new"
+    mv -f "$dir/new" "$dir/offset"
+}
+case "${1:-}" in
+    restore)
+        current=$(cat "$rtc")
+        valid "$current" && exit 0
+        [ -s "$dir/offset" ] || exit 0
+        offset=$(cat "$dir/offset")
+        case "$offset" in ''|*[!0-9]*) exit 1 ;; esac
+        [ "${#offset}" -le 10 ] || exit 1
+        target=$((offset + current))
+        valid "$target"
+        date -u -s "@$target" >/dev/null
+        echo "CM7 RTC offset restored"
+        ;;
+    watch) while sleep 20; do save; done ;;
+    save) save ;;
+    *) exit 2 ;;
+esac
