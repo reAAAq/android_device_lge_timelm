@@ -1,0 +1,47 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run a fresh host Dalvik for the platform and each application. Only the
+# explicit resource-mask checks initialize platform code. No APK is launched.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+lists=$(mktemp -d)
+trap 'rm -rf "$lists"' EXIT
+PYTHONPATH="$here" python3 -B - "$WORK/out/target/product/timelm" "$lists" <<'PY'
+from pathlib import Path
+import sys
+from check_dex import Dex
+
+product, dest = map(Path, sys.argv[1:])
+system = product / 'system'
+
+
+def emit(name, sources):
+    names = [cls[1:-1].replace('/', '.') for path in sources for cls in Dex(path).classes]
+    (dest / (name + '.list')).write_text('\n'.join(sorted(names)) + '\n')
+
+
+emit('platform', [system / 'framework/timelm-miui.jar', system / 'framework/miui-framework.jar'])
+for app in ('MiuiHome', 'MiuiSettings', 'MiuiSystemUI', 'MiuiThemes'):
+    emit(app, [system / 'app' / (app + '.apk')])
+PY
+
+bwrap --unshare-all --die-with-parent --overlay-src "$ROOTFS" --tmp-overlay / \
+    --dev /dev --proc /proc --tmpfs /tmp --tmpfs /data --ro-bind "$WORK/out" /mnt \
+    --ro-bind "$here" /src --ro-bind "$lists" /tmp/lists --clearenv --setenv HOME /tmp \
+    --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib --setenv ANDROID_DATA /data \
+    --setenv ANDROID_ROOT /mnt/host/linux-x86 \
+    --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
+    --chdir /tmp/lists /bin/bash -eu -o pipefail -c '
+    mkdir -p /data/dalvik-cache /tmp/classes
+    javac -source 1.6 -target 1.6 -d /tmp/classes /src/Probe.java
+    java -jar /mnt/host/linux-x86/framework/dx.jar --dex --output=/tmp/probe.jar /tmp/classes
+    d=/mnt/target/product/timelm
+    BOOTCLASSPATH=$(grep "export BOOTCLASSPATH" "$d/root/init.rc" |
+        sed "s,.*BOOTCLASSPATH ,,;s,/system/framework/,$d/system/framework/,g")
+    export BOOTCLASSPATH
+    for target in platform MiuiHome MiuiSettings MiuiSystemUI MiuiThemes; do
+        path=/tmp/probe.jar:$d/system/framework/miui-framework.jar
+        if [ "$target" != platform ]; then path=$path:$d/system/app/$target.apk; fi
+        dalvikvm -Xint -Xms8m -Xmx128m -cp "$path" Probe "$target"
+    done
+'
