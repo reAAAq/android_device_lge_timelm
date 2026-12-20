@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+[ -e /run/timelm-gpu-ready ] || exit 0
+exec /system/bin/setprop ctl.start timelm_gpu

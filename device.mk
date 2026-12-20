@@ -54,6 +54,7 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/root/prepare:root/bin/timelm-prepare \
     device/lge/timelm/root/mount:root/bin/timelm-fs \
     device/lge/timelm/root/check:root/bin/timelm-check \
+    device/lge/timelm/root/gpu-ready:root/bin/timelm-gpu-ready \
     device/lge/timelm/root/usb:root/bin/timelm-usb \
     device/lge/timelm/bringup/mount-system:root/bin/timelm-mount-system \
     device/lge/timelm/bringup/mount-data:root/bin/timelm-data \

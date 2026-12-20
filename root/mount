@@ -50,7 +50,7 @@ if [ ! -e /run/e7-vm ]; then
     if [ -e /run/timelm-fw ] && [ -c /dev/kgsl-3d0 ]; then
         if (exec 8<>/dev/kgsl-3d0); then
             if [ -x /system/bin/timelm-gpu ] && [ -x /system/bin/timelm-ld64 ]; then
-                /system/bin/setprop timelm.gpu.ready 1 || echo 'GPU listener unavailable'
+                touch /run/timelm-gpu-ready
             fi
         else
             echo 'KGSL firmware initialization failed'
