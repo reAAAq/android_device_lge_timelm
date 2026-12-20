@@ -22,3 +22,20 @@ Build `board9.jar` with `tests/build-api15`. Compile display-cadence, display-pl
 - Build the separate test APKs with `tests/display/palette/build` and `tests/display/palette/build canvas`. For a 32-bit accelerated palette pass `--ei bits 32 --ez hwui true`. Pass `client` as the second argument to display-palette only for a full client target.
 
 In SurfaceFlinger dumps, compare deltas for `direct`, `released`, `copied`, `reused` and `async`. A layer can remain live at the end of a run. A direct layer and a staged layer may appear in the same frame. USB readings include panel, SoC and charging load. They cannot isolate GPU power.
+
+## V60 validation
+
+Build 79844cd ran at 1080 × 2460 and 480 dpi. The release passed the VM check, checksum verification and active-slot readback. SurfaceFlinger, Trebuchet and Settings mapped libGLES_timelm. SystemUI used the platform renderer. The layer tests passed for both 16-bit and 32-bit inputs, all four orientations, row padding, crop and coverage.
+
+| Measurement | Result |
+| --- | --- |
+| Settings from Trebuchet, 3 opens | 23 client intervals, median 16.63 ms, p95 16.67 ms |
+| Home, 3 returns | 75 client intervals, median 16.63 ms, p95 16.65 ms |
+| Interval before the first Home client frame | 69.5–85.1 ms |
+| SDE during those transitions | 188 direct, 188 releases, 18 copies, 958 reuses, 224 async commits, 0 errors |
+| USB input during transitions | 1.55 W mean over 40 samples, peak battery temperature 28.7 °C |
+| Trebuchet drag trial, 8 seconds | 300 plane intervals, median 16.28 ms, p95 40.82 ms, 115 above 25 ms, 1.80 W mean USB input |
+| Settings rotation | 12 acknowledgements with stable PIDs. 33 observed states, 2 sampled client states and 0 near-black samples |
+| RGB565, RGBX8888 and accelerated 32-bit palette | 7/7 colors and 16/16 gray levels in each mode |
+
+The short transition sample excludes the Home handoff. The workspace trial still includes long gaps. The panel ran at 60 Hz on external power with a full battery. These observations do not establish sustained frame rate or unplugged battery life.
