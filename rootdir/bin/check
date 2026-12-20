@@ -11,6 +11,19 @@ for i in $(seq 1 90); do
         server=$(pidof system_server)
         # Boot completion precedes the MIUI service and widget broadcasts.
         sleep 25
+        # TCG can spend several more seconds binding the first gadget.
+        # Keep the original checks below, including the service PID and ANR log.
+        if [ "$(getprop ro.miui.ui.version.name)" = V4 ]; then
+            for tick in $(seq 1 25); do
+                [ "$server" = "$(pidof system_server)" ] || break
+                if pidof com.miui.home >/dev/null &&
+                   find /data/data/com.miui.home/app_clock_bak -type f -size +0c 2>/dev/null | grep -q clock_; then
+                    echo "MIUI clock ready on poll $tick"
+                    break
+                fi
+                sleep 2
+            done
+        fi
         break
     fi
     if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
