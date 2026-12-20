@@ -5,7 +5,7 @@
 
 namespace timelm {
 // Private gralloc operations share the original DRM master with hwcomposer.
-enum Operation { PLAN = 0x544d01, PRESENT, REPORT, MIX, HOLD };
+enum Operation { PLAN = 0x544d01, PRESENT, REPORT, MIX, HOLD, PIPE };
 struct Request {
     hwc_layer_list_t *list;
     char *text;

@@ -11,6 +11,7 @@
 #include "dpu.h"
 #include "layers.h"
 #include "rotation.h"
+#include "vblank.h"
 
 namespace timelm {
 namespace {
@@ -26,6 +27,7 @@ struct Composer {
     bool mixed, front;
     int64_t freeze;
     volatile int32_t software, held, overlays, blends, waits, failures;
+    volatile int32_t hwTicks, timerTicks;
     pthread_t thread;
     pthread_mutex_t lock;
     pthread_cond_t wake;
@@ -40,18 +42,37 @@ static int64_t now() {
 }
 static void *dispatch(void *arg) {
     Composer *c=static_cast<Composer *>(arg);
-    int64_t last=0;
+    VBlank source;
+    Request request={};
+    int pipe=c->gralloc->perform(c->gralloc,PIPE,&request);
+    int64_t last=0, retry=0;
     pthread_mutex_lock(&c->lock);
     for (;;) {
         while (!c->exiting && (!c->enabled || c->blank || !c->callbacks))
             pthread_cond_wait(&c->wake,&c->lock);
         if (c->exiting) break;
         pthread_mutex_unlock(&c->lock);
-        int64_t t=now();
-        if (!last || last+PERIOD<t) last=t-t%PERIOD;
-        last+=PERIOD;
-        int64_t delay=last-t;
-        if (delay>0) usleep((delay+999)/1000);
+        int64_t t=now(), event=0;
+        if (pipe>=0 && t>=retry) {
+            event=source.wait();
+            if (event==-ENODEV && source.openPipe(pipe)) event=source.wait();
+            t=now();
+            if (event<=0 || event>t+2000000 || t-event>PERIOD*2) {
+                source.reset();
+                retry=t+500000000;
+                event=0;
+            }
+        }
+        if (event>last) {
+            last=event;
+            android_atomic_inc(&c->hwTicks);
+        } else {
+            if (!last || last+PERIOD<t) last=t-t%PERIOD;
+            last+=PERIOD;
+            int64_t delay=last-t;
+            if (delay>0) usleep((delay+999)/1000);
+            android_atomic_inc(&c->timerTicks);
+        }
         pthread_mutex_lock(&c->lock);
         const hwc_procs_t *cb=c->callbacks;
         if (cb && cb->vsync && c->enabled && !c->blank && !c->exiting) {
@@ -222,8 +243,8 @@ static int present(Device *dev,size_t displays,List **lists) {
 static void dump(Device *dev,char *out,int size) {
     Composer *c=self(dev);
     if (!out || size<=0) return;
-    int n=snprintf(out,size,"  timelm HWC 1.1 software=%d held=%d full=%d mixed=%d waits=%d failures=%d\n",
-                   c->software,c->held,c->overlays,c->blends,c->waits,c->failures);
+    int n=snprintf(out,size,"  timelm HWC 1.1 software=%d held=%d full=%d mixed=%d waits=%d failures=%d hwVsync=%d timer=%d\n",
+                   c->software,c->held,c->overlays,c->blends,c->waits,c->failures,c->hwTicks,c->timerTicks);
     if (n<=0 || n>=size) return;
     Request r={NULL,out+n,size-n,NULL};
     c->gralloc->perform(c->gralloc,REPORT,&r);

@@ -39,7 +39,7 @@ struct Screen {
     int fd, current;
     bool simulated, syncOnly;
     unsigned frames;
-    uint32_t connector, crtc;
+    uint32_t connector, crtc, pipe;
     drm_mode_modeinfo mode;
     Buffer b[SLOTS];
 };
@@ -86,7 +86,7 @@ static bool selectPanel() {
             if (KMS(GETENCODER,e)<0) continue;
             for (unsigned k=0;k<r.count_crtcs;k++) {
                 if (!(e.possible_crtcs & (1u<<k))) continue;
-                screen.crtc=crt[k]; screen.connector=c.connector_id;
+                screen.pipe=k; screen.crtc=crt[k]; screen.connector=c.connector_id;
                 NOTE("DSI-1 connector=%u encoder=%u crtc=%u",screen.connector,e.encoder_id,screen.crtc);
                 return true;
             }
@@ -304,13 +304,14 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
 }
 
 int timelm::control(const gralloc_module_t *, int op, ...) {
-    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX && op!=HOLD) return -EINVAL;
+    if (op!=PLAN && op!=PRESENT && op!=REPORT && op!=MIX && op!=HOLD && op!=PIPE) return -EINVAL;
     va_list args;
     va_start(args,op);
     Request *r=va_arg(args,Request *);
     va_end(args);
     if (!r) return -EINVAL;
     Locker::Autolock guard(screenLock);
+    if (op==PIPE) return started && !screen.simulated ? (int)screen.pipe : -ENODEV;
     if (op==REPORT) {
         if (!r->text || r->size<=0) return -EINVAL;
         reportDpu(r->text,r->size);
