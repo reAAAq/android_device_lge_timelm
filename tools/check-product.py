@@ -42,8 +42,13 @@ def main():
                "ro.config.disable_hw_accel=true", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
         require(kv in props, kv)
     require(any(line.startswith("ro.cm.version=9.") for line in props), "CM version")
-    for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
-                 "app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
+    require("ro.miui.ui.version.name=V4" in props, "MIUI V4 product")
+    for path in ("framework/framework.jar", "framework/services.jar", "app/MiuiSystemUI.apk",
+                 "app/MiuiSettings.apk", "app/MiuiHome.apk", "app/MiuiThemes.apk",
+                 "framework/framework-miui-res.apk", "framework/miui-framework.jar",
+                 "framework/timelm-miui.jar", "etc/permissions/miui-framework.xml",
+                 "media/theme/default/lockscreen", "media/theme/default/icons",
+                 "media/bootanimation.zip", "usr/idc/touch_dev.idc",
                  "etc/vold.fstab", "etc/timelm-audio.load", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
@@ -59,6 +64,8 @@ def main():
         require(token in legacy, str(token))
     require(not (system/"bin/timelm-touch").exists(), "stale touch bridge")
     ramdisk = read_ramdisk(product/"ramdisk.img")
+    require(b"root=$host/.timelm-miui-v4\n" in ramdisk["bin/timelm-data"][1], "MIUI data root")
+    require(b":/system/framework/timelm-miui.jar\n" in ramdisk["init.rc"][1], "MIUI boot jar")
     for path in ("init", "init.rc", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
                  "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
