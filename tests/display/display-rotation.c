@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Check for a blank software primary between two multi-plane scenes.
- * Supply the two HW_FB object IDs from the current boot's kms.log.
+ * Supply the HW_FB object IDs from the current boot's kms.log.
  * Do not interpret partial DPU planes as a complete screen. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,8 +16,9 @@ static long long now_ms(void)
 
 int main(int argc, char **argv)
 {
-    if (argc!=4) return 1;
-    unsigned a=atoi(argv[1]),b=atoi(argv[2]),seconds=atoi(argv[3]);
+    if (argc!=4 && argc!=5) return 1;
+    unsigned a=atoi(argv[1]),b=atoi(argv[2]),seconds=atoi(argv[argc-1]);
+    unsigned third=argc==5 ? atoi(argv[3]) : 0;
     if (!a || !b || a==b || !seconds || seconds>120) return 1;
     int fd=open_card();
     if (fd<0) return 1;
@@ -40,7 +41,7 @@ int main(int argc, char **argv)
         last=c.fb_id;
         ++flips;
         int dark=-1;
-        if (last==a || last==b) {
+        if (last==a || last==b || last==third) {
             const struct plane *fb=lookup(fd,last);
             if (!fb || read_access(fb,1)) return 1;
             ++software;
