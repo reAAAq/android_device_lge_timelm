@@ -287,8 +287,12 @@ int ba2str(const bdaddr_t *ba, char *str) {
 int str2ba(const char *str, bdaddr_t *ba) {
     int i;
     for (i = 5; i >= 0; i--) {
-        ba->b[i] = (uint8_t) strtoul(str, &str, 16);
-        str++;
+        char *end;
+        unsigned long octet = strtoul(str, &end, 16);
+        if (end != str + 2 || octet > 255 || *end != (i ? ':' : '\0'))
+            return -1;
+        ba->b[i] = (uint8_t)octet;
+        if (i) str = end + 1;
     }
     return 0;
 }
