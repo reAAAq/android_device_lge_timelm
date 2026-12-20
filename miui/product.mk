@@ -16,5 +16,7 @@ PRODUCT_COPY_FILES += \
     vendor/timelm-miui/lib/libshell.so:system/lib/libshell.so \
     vendor/timelm-miui/lib/libshell_jni.so:system/lib/libshell_jni.so \
     vendor/timelm-miui/media/bootanimation.zip:system/media/bootanimation.zip
-PRODUCT_COPY_FILES += $(foreach dir,etc/license media/theme media/lockscreen media/wallpaper,\
-    $(call find-copy-subdir-files,*,vendor/timelm-miui/$(dir),system/$(dir)))
+# The ICS find-copy-subdir-files macro also passes directories to acp.
+PRODUCT_COPY_FILES += $(foreach file,$(shell cd vendor/timelm-miui && \
+    find etc/license media/theme media/lockscreen media/wallpaper -type f | sort),\
+    vendor/timelm-miui/$(file):system/$(file))
