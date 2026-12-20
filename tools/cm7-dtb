@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Applied after fdtoverlay to the CM7 image only. Deleting a base property
+# in the source for a /plugin/ overlay cannot remove it from the live tree.
+set -eu
+[ "$#" = 1 ] && [ -f "$1" ] || exit 2
+node=/soc/qcom,cnss-qca6390@b0000000
+[ "$(fdtget "$1" / model)" = 'LG Electronics, Timelm_lao, rev_1.02' ]
+[ "$(fdtget "$1" "$node" compatible)" = qcom,cnss-qca6390 ]
+# CM7 has the in-kernel WLFW QMI client only. Advertising a second client
+# leaves the firmware waiting for cnss-daemon until CNSS resets the SoC.
+fdtget -p "$1" "$node" | grep -qx cnss-daemon-support
+fdtput -d "$1" "$node" cnss-daemon-support
+[ "$(fdtget "$1" "$node" compatible)" = qcom,cnss-qca6390 ]
+if fdtget -p "$1" "$node" | grep -qx cnss-daemon-support; then exit 1; fi
+echo 'timelm: QCA6390 configured for one WLFW client'
