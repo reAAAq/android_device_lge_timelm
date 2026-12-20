@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Early CM7 userspace on timelm. Only character devices and binderfs.
+#include <dirent.h>
 #include <errno.h>
+#include <string.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +18,7 @@ static int node(const char *path, mode_t mode, int major_id, int minor_id)
     return chmod(path, mode);
 }
 
-static int misc_node(const char *path, const char *sysfs)
+static int misc_node(const char *path, const char *sysfs, mode_t mode)
 {
     int major_id, minor_id;
     FILE *f = fopen(sysfs, "r");
@@ -26,7 +28,36 @@ static int misc_node(const char *path, const char *sysfs)
     fclose(f);
     if (n != 2)
         return -1;
-    return node(path, 0666, major_id, minor_id);
+    return node(path, mode, major_id, minor_id);
+}
+
+/* Reserve event0 for the type-A touch bridge. Linux event numbers vary. */
+static void publish_keys(void)
+{
+    DIR *d = opendir("/sys/class/input");
+    struct dirent *e;
+    if (!d) return;
+    mkdir("/dev/input", 0755);
+    while ((e = readdir(d))) {
+        char sys[128], name[64], path[32];
+        int index, slot;
+        if (sscanf(e->d_name, "event%d", &index) != 1 || index < 0) continue;
+        snprintf(sys, sizeof(sys), "/sys/class/input/event%d/device/name", index);
+        FILE *f = fopen(sys, "r");
+        if (!f) continue;
+        int ok = fscanf(f, "%63s", name);
+        fclose(f);
+        if (ok != 1) continue;
+        if (!strcmp(name, "qpnp_pon")) slot = 1;
+        else if (!strcmp(name, "gpio-keys")) slot = 2;
+        else continue;
+        snprintf(sys, sizeof(sys), "/sys/class/input/event%d/dev", index);
+        snprintf(path, sizeof(path), "/dev/input/event%d", slot);
+        if (!misc_node(path, sys, 0600)) {
+            if (!chown(path, 1000, 1004)) chmod(path, 0660);
+        }
+    }
+    closedir(d);
 }
 
 static int binder_node(void)
@@ -34,7 +65,7 @@ static int binder_node(void)
     if (mkdir("/dev/binderfs", 0755) != 0)
         return -1;
     if (mount("binder", "/dev/binderfs", "binder", 0, NULL) != 0)
-        return misc_node("/dev/binder", "/sys/class/misc/binder/dev");
+        return misc_node("/dev/binder", "/sys/class/misc/binder/dev", 0666);
     if (chmod("/dev/binderfs/binder", 0666) != 0)
         return -1;
     return symlink("binderfs/binder", "/dev/binder");
@@ -49,9 +80,10 @@ int main(void)
         node("/dev/urandom", 0666, 1, 9) ||
         node("/dev/tty", 0666, 5, 0) ||
         node("/dev/ptmx", 0666, 5, 2) ||
-        misc_node("/dev/ashmem", "/sys/class/misc/ashmem/dev") ||
+        misc_node("/dev/ashmem", "/sys/class/misc/ashmem/dev", 0666) ||
         binder_node())
         return 1;
+    publish_keys();
     int fd = open("/dev/.coldboot_done", O_CREAT | O_WRONLY, 0600);
     if (fd < 0)
         return 1;

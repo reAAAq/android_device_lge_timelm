@@ -13,3 +13,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     dalvik.vm.dexopt-flags=m=y \
     ro.radio.noril=true \
     system_init.startsurfaceflinger=0
+
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
+    device/lge/timelm/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
