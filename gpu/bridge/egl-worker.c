@@ -2,6 +2,8 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <stdio.h>
+#include <time.h>
+#include <unistd.h>
 #include "worker.h"
 #include "../window/native.h"
 #include "../kgsl.h"
@@ -41,6 +43,29 @@ int register_buffer(const uint32_t *a, int fd)
     return 1;
 }
 
+/* Trusted APK trials only. Use the same time base as /proc/uptime.
+ * Count completed renders, including time spent waiting for the prior slot. */
+static void record_native(EGLContext ctx, unsigned id, unsigned slot)
+{
+    static int enabled=-1;
+    if (enabled<0) enabled=getenv("TIMELM_METRICS")!=NULL;
+    if (!enabled) return;
+    struct timespec t;
+    if (clock_gettime(CLOCK_BOOTTIME,&t)) return;
+    if (presented==1) {
+        EGLint api=0,red=0,green=0,blue=0,alpha=0;
+        eglQueryContext(display,ctx,EGL_CONTEXT_CLIENT_VERSION,&api);
+        eglGetConfigAttrib(display,formats[id],EGL_RED_SIZE,&red);
+        eglGetConfigAttrib(display,formats[id],EGL_GREEN_SIZE,&green);
+        eglGetConfigAttrib(display,formats[id],EGL_BLUE_SIZE,&blue);
+        eglGetConfigAttrib(display,formats[id],EGL_ALPHA_SIZE,&alpha);
+        printf("renderer pid=%d ES%d rgba=%d%d%d%d %s\n",getpid(),api,red,green,blue,alpha,
+               (const char *)glGetString(GL_RENDERER));
+    }
+    printf("frame %d %u %u %u %lld\n",getpid(),id,slot,presented,
+           (long long)t.tv_sec*1000000+t.tv_nsec/1000);
+}
+
 static int native_command(const struct command *cmd, struct answer *r)
 {
     unsigned id=cmd->a[0], slot=cmd->a[1];
@@ -53,7 +78,10 @@ static int native_command(const struct command *cmd, struct answer *r)
         if (!r->value) r->error=eglGetError();
     } else {
         r->value=finish_frame(f);
-        if (r->value) presented++;
+        if (r->value) {
+            presented++;
+            record_native(context,id,slot);
+        }
     }
     return 1;
 }
