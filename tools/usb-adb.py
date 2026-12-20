@@ -16,7 +16,6 @@ ssh = [
     "-o", "UserKnownHostsFile=" + str(args.known_hosts.resolve(strict=True)),
     "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
     "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=5",
-    "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
     "-b", "192.168.79.1", "-p", "2222", "root@192.168.79.2",
     "/bin/sh /system/bin/timelm-adb-session",
 ]
