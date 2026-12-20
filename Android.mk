@@ -60,3 +60,17 @@ LOCAL_CFLAGS := -std=gnu99 -Wall
 LOCAL_SHARED_LIBRARIES := libc libm
 include $(BUILD_SHARED_LIBRARY)
 endif
+
+ifeq ($(TARGET_DEVICE),timelm)
+include $(CLEAR_VARS)
+LOCAL_MODULE := libaudiopolicy
+LOCAL_MODULE_TAGS := optional
+LOCAL_PRELINK_MODULE := false
+LOCAL_SRC_FILES := audio/Policy.cpp
+LOCAL_SHARED_LIBRARIES := libcutils libutils libmedia
+LOCAL_STATIC_LIBRARIES := libaudiopolicybase
+ifeq ($(BOARD_HAVE_BLUETOOTH),true)
+LOCAL_CFLAGS += -DWITH_A2DP
+endif
+include $(BUILD_SHARED_LIBRARY)
+endif
