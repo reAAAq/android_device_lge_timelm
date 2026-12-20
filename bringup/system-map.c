@@ -2,7 +2,7 @@
 // Early init and recovery share one bounded linear target. No libc in first stage.
 #include <linux/ioctl.h>
 #include <linux/dm-ioctl.h>
-#include <asm/unistd.h>
+#include <asm-generic/unistd.h>
 
 _Static_assert(sizeof(struct dm_ioctl) == 312, "dm ioctl ABI");
 static struct {
