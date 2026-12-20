@@ -5,6 +5,14 @@
 set -eu
 case "$1" in ""|*[!A-Za-z0-9_-]*) exit 1 ;; esac
 tag=$1
+case "${2:-legacy}" in
+    legacy) swipe() { input swipe "$@"; } ;;
+    drag)
+        export CLASSPATH="$PWD/timelm-api17.jar"
+        swipe() { app_process /system/bin TimelmSwipe "$@"; }
+        ;;
+    *) exit 1 ;;
+esac
 home() {
     dumpsys window | grep -q 'mWallpaperTarget=Window.*com.cyanogenmod.trebuchet' &&
     dumpsys window | grep -q 'mCurrentFocus=Window.*com.cyanogenmod.trebuchet'
@@ -23,8 +31,8 @@ stats
 sh usb-samples 27 >"$tag.pwr" & s=$!
 ./display-cadence 8 "$plane" >"$tag.cad" & p=$!
 for i in 1 2 3 4;do
-    input swipe 910 1240 130 1240
-    input swipe 140 1240 940 1240
+    swipe 910 1240 130 1240
+    swipe 140 1240 940 1240
 done
 wait "$p"
 stats
