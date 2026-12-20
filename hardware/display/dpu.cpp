@@ -10,6 +10,7 @@
 #include "kms.h"
 #include "ion.h"
 #include "release.h"
+#include "completion.h"
 #include <cutils/properties.h>
 
 #ifndef F_DUPFD_CLOEXEC
@@ -87,6 +88,9 @@ struct Slot {
 struct State {
     Mixer mixer;
     ReleaseSource release;
+    Completion completion;
+    bool asyncAllowed, asyncPlan, allPlanes;
+    unsigned queued, syncFallback;
     // Stored as fd+1 so a zero-initialized state has no pending fences.
     int live[MAX_LAYERS];
     unsigned direct, demoted, released;
@@ -129,16 +133,31 @@ static bool problem(const char *where,int err) {
     state.lastError=err;
     return false;
 }
+
+static bool drain(State &d) {
+    if (d.completion.drain()) return true;
+    // On a missing event keep both banks pinned. A blocking reassertion
+    // must finish before any outgoing release descriptor can be signalled.
+    d.asyncAllowed=false;
+    ++d.syncFallback;
+    int err=d.mixer.submit(d.visible,d.active,d.active,false);
+    if (err) return problem("barrier",err);
+    d.completion.finish();
+    d.completion.failed=false;
+    return true;
+}
 }
 
 bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bool fences) {
     State &d=state;
     d.pending=0;
+    if (!drain(d)) return false;
     if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
     if (!d.probed) {
         d.probed=true;
         d.ready=d.mixer.discover(fd,crtc);
-        if (d.ready && fences) d.release.start();
+        if (d.ready && fences && d.release.start())
+            d.asyncAllowed=d.completion.start(fd,&d.release);
         ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
     }
     const int first=base ? 1 : 0;
@@ -146,6 +165,9 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
     if (!d.ready || n>d.mixer.count) return false;
     char mode[PROPERTY_VALUE_MAX];
     property_get("debug.timelm.compose",mode,"");
+    // Never queue across a client target lifetime or a legacy HAL call.
+    d.asyncPlan=d.asyncAllowed && d.allPlanes && !first && fences &&
+        strcmp(mode,"stage") && strcmp(mode,"sync");
     const bool direct=fences && d.release.source.id && strcmp(mode,"stage");
     Slice *layers=d.source;
     d.first=first;
@@ -248,7 +270,17 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         if (err) break;
     }
 
-    if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
+    uint64_t cookie=0;
+    if (!err && d.asyncPlan) {
+        cookie=0x54494d4500000000ULL | d.frames;
+        err=d.mixer.submit(d.plan,count,d.active,false,cookie);
+        if (err) {
+            cookie=0;
+            ++d.syncFallback;
+            if (err!=-EBUSY) d.asyncAllowed=false;
+            err=d.mixer.submit(d.plan,count,d.active,false);
+        }
+    } else if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
     if (err) {
         for (int i=d.first;i<count;++i) if (created[i]) {
             int &copy=outputs[i-d.first].releaseFenceFd;
@@ -263,7 +295,8 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
     }
     for (int i=0;i<MAX_LAYERS;++i) {
         if (i>=d.first && i<count && d.next[i]==d.bank[i]) continue;
-        retire(d,i);
+        if (cookie) d.completion.outgoing[i]=d.live[i];
+        else retire(d,i);
         d.live[i]=created[i];
         if (created[i]) ++d.direct;
     }
@@ -279,6 +312,11 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
     memset(d.source,0,sizeof(d.source));
     memcpy(d.visible,d.plan,count*sizeof(Placement));
     d.active=count;
+    d.allPlanes=!base;
+    if (cookie) {
+        ++d.queued;
+        d.completion.enqueue(cookie);
+    }
     if (d.resizing) ++d.scaled;
     ++d.frames;
     return 0;
@@ -289,6 +327,7 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
 // prepareDpu may already have overwritten the pending plan.
 int replaceDpuBase(unsigned fb) {
     State &d=state;
+    if (!drain(d)) return -EIO;
     if (!d.active || !fb) return -EINVAL;
     Placement next[MAX_LAYERS];
     memcpy(next,d.visible,d.active*sizeof(Placement));
@@ -301,27 +340,30 @@ int replaceDpuBase(unsigned fb) {
 
 int restorePrimary(unsigned fb) {
     State &d=state;
+    if (!drain(d)) return -EIO;
     if (!d.active) return 0;
     Placement p={fb,0,0,WIDTH,HEIGHT,1};
     int err=d.mixer.submit(&p,1,d.active,false);
     if (err) { problem("restore",err); return err; }
     for (int i=0;i<MAX_LAYERS;++i) retire(d,i);
     d.active=0;
+    d.allPlanes=false;
     ++d.restores;
     return 1;
 }
 
 void reportDpu(char *out,int size) {
+    drain(state);
     const State &d=state;
     unsigned bytes=0;
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u\n"
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released,d.demoted,
+        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
@@ -330,9 +372,12 @@ void reportDpu(char *out,int size) {
 bool dpuActive() { return state.active!=0; }
 
 void shutdownDpu() {
+    drain(state);
+    state.completion.stop();
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         state.slots[i][j].drop(state.mixer.fd);
     for (int i=0;i<MAX_LAYERS;++i) retire(state,i);
+    state.completion.finish();
     state.release.stop();
     memset(&state,0,sizeof(state));
 }
