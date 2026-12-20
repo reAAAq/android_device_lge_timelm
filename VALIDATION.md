@@ -1,8 +1,9 @@
 # Android 4.0.4 on LG V60
 
 The tested product is `cm_timelm-eng`, CM 9.1.0, API 15. The hardware
-is Timelm LAO rev 1.02 on slot A. The D1–D3 build uses device tree
-revision `5a45c13`. Both `f789ced` and the intermediate display build
+is Timelm LAO rev 1.02 on slot A. The D4 rotation fix was packaged at
+`a44b10fb`. The D1–D3 build uses device tree revision `5a45c13`.
+Both `f789ced` and the intermediate display build
 `63ef915` ran on the same device. The storage, radio, audio and sensor
 observations below include earlier measurements on `1ae596d` and `f789ced`.
 
@@ -16,16 +17,19 @@ observations below include earlier measurements on `1ae596d` and `f789ced`.
   kernel, DTB and boot footer. The VM reached Trebuchet with the navigation
   bar present. The physical device runs the ARM64 4.19.325 kernel.
 - Installed through Recovery after a check-only pass. The installer
-  read back both partition digests. The final fix changed only system_a. A second check of the mounted
-  system_a device after boot matched the same digest. Recovery, DTBO and vbmeta hashes
-  remained unchanged. Existing CM7 userdata was isolated from CM9.
+  read back both partition digests. The rotation fix changed only system_a.
+  A second check of the mounted system_a device after boot matched the
+  same digest. Recovery, DTBO and vbmeta hashes remained unchanged.
+  Existing CM7 userdata was isolated from CM9.
 
-| Target | SHA-256 |
-| --- | --- |
-| boot_a | `54af67d41c9b615c114954c8cc99e45aa0456b257865dd9ba92795eb3159a46e` |
-| system_a | `7a2287b70fef4e46e1a11729352ad3b56c33e6f121080b0a8041240b6a500603` |
+| Build | Target | SHA-256 |
+| --- | --- | --- |
+| D4 | boot_a | `300784e03600a3cce325d3a796946dfedfbcaa383b4a9f27fd6b0513e18236b5` |
+| D4 | system_a | `fd5c3bf75ceea2b6310e3ff64ed16e1b38644e73f4e5da657d11b3d187f55489` |
+| D3 | boot_a | `54af67d41c9b615c114954c8cc99e45aa0456b257865dd9ba92795eb3159a46e` |
+| D3 | system_a | `7a2287b70fef4e46e1a11729352ad3b56c33e6f121080b0a8041240b6a500603` |
 
-## Native display
+## Native display before hardware composition
 
 SurfaceFlinger used Android PixelFlinger 1.4. The physical DSI-1 mode
 was 1080 × 2460 at 60 Hz with a logical density of 480 dpi. The two
@@ -126,7 +130,7 @@ exited. The engineering driver supports one render thread per process
 and allows up to 12 MiB per direct import. RPC payloads remain bounded
 to 8 MiB. Keep usage to trusted applications.
 
-Cellular telephony, the camera, hardware UI composition and hardware
-video decoding remain outside this build's validated capabilities. Deep
+Cellular telephony, the camera, GPU-accelerated framework UI drawing and
+hardware video decoding remain outside this build's validated capabilities. Deep
 sleep, charging behavior, removable storage and headset paths need
 separate hardware tests. See [probe instructions](tests/README.md).
