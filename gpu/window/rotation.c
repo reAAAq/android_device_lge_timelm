@@ -1,46 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Sample the RAM front and the active KMS plane without saving screen contents. */
-#include <fcntl.h>
-#include <stdint.h>
+/* Sample the active KMS plane without saving screen contents. */
 #include <stdio.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-#define __user
-#include <drm.h>
-
-struct plane {
-    unsigned id, pitch;
-    const volatile uint8_t *base;
-};
-
-static const struct plane *lookup(int fd, unsigned id)
-{
-    static struct plane cache[4];
-    for (unsigned i=0; i<4; i++) {
-        if (cache[i].id==id) return &cache[i];
-        if (cache[i].id) continue;
-        struct drm_mode_fb_cmd fb={.fb_id=id};
-        if (ioctl(fd,DRM_IOCTL_MODE_GETFB,&fb)<0 || !fb.handle ||
-            fb.width!=1080 || fb.height!=2460 || fb.bpp!=32 ||
-            fb.pitch<4320 || fb.pitch>16384) return NULL;
-        struct drm_mode_map_dumb map={.handle=fb.handle};
-        if (ioctl(fd,DRM_IOCTL_MODE_MAP_DUMB,&map)<0) return NULL;
-        void *p=mmap(NULL,fb.pitch*fb.height,PROT_READ,MAP_SHARED,fd,map.offset);
-        if (p==MAP_FAILED) return NULL;
-        cache[i]=(struct plane){id,fb.pitch,p};
-        return &cache[i];
-    }
-    return NULL;
-}
+#include "plane.h"
 
 int main(void)
 {
-    int fd=open("/dev/dri/card0",O_RDONLY|O_CLOEXEC);
-    int ram=open("/data/e84/front.rgb565",O_RDONLY|O_CLOEXEC);
-    if (fd<0 || ram<0) return 1;
-    const volatile uint16_t *src=mmap(NULL,720*1544*2,PROT_READ,MAP_SHARED,ram,0);
-    if (src==MAP_FAILED) return 1;
+    int fd=open_card();
+    if (fd<0) return 1;
     uint32_t ids[32];
     struct drm_mode_card_res res={.crtc_id_ptr=(uintptr_t)ids,.count_crtcs=32};
     if (ioctl(fd,DRM_IOCTL_MODE_GETRESOURCES,&res)<0 || res.count_crtcs>32) return 1;
@@ -52,30 +18,29 @@ int main(void)
         crtc.crtc_id=0;
     }
     if (!crtc.crtc_id) return 1;
-    unsigned maxram=0,maxkms=0,flashes=0,flips=0,last=crtc.fb_id;
+    unsigned maxkms=0,flashes=0,flips=0,last=crtc.fb_id;
     for (unsigned n=0;n<750;n++) {
         if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&crtc)<0 || !crtc.fb_id) return 1;
         const struct plane *fb=lookup(fd,crtc.fb_id);
         if (!fb) return 1;
         if (last!=fb->id) flips++;
         last=fb->id;
-        unsigned a=0,b=0;
-        /* 18 x 38 sample points inside the application area. */
-        for (int y=20;y<1520;y+=40) {
-            const volatile uint32_t *row=(const volatile uint32_t *)(fb->base+y*3/2*fb->pitch);
-            for (int x=20;x<720;x+=40) {
-                uint16_t c=src[y*720+x];
-                uint32_t d=row[x*3/2];
-                a+=((c&0xf81f)==0 && (c&0x07e0)>=0x0600);
+        if (read_access(fb,1)) return 1;
+        unsigned b=0;
+        /* 18 x 38 points above the portrait navigation area. */
+        for (int y=30;y<2280;y+=60) {
+            const uint32_t *row=(const uint32_t *)(fb->base+y*fb->pitch);
+            for (int x=30;x<1080;x+=60) {
+                uint32_t d=row[x];
                 b+=((d&0xff00ff)==0 && (d&0xff00)>=0xc000);
             }
         }
-        if (a>maxram) maxram=a;
+        if (read_access(fb,0)) return 1;
         if (b>maxkms) maxkms=b;
         if (b>342) flashes++;
         usleep(4000);
     }
-    printf("samples=750 flips=%u max_green_ram=%u/684 max_green_kms=%u/684 majority_green=%u\n",
-           flips,maxram,maxkms,flashes);
-    return flips ? 0 : 2;
+    printf("samples=750 flips=%u max_green_kms=%u/684 majority_green=%u\n",
+           flips,maxkms,flashes);
+    return flips && !flashes ? 0 : 2;
 }
