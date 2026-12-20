@@ -5,6 +5,43 @@ set -eu
 [ -f /run/timelm-audio-modules ] || exit 0
 umask 077
 exec >/run/timelm-audio.log 2>&1
+# Only use offsets from the exact vendor files verified below. This profile
+# uses AFE_PORT_CMD_SET_PARAM_V2 (no Instance ID Support mixer override).
+stage_afe() {
+    xml=/run/timelm-stock/vendor/etc/audio_platform_info.xml
+    grep -q 'SND_DEVICE_OUT_SPEAKER" acdb_id="15"' "$xml"
+    grep -q 'SND_DEVICE_OUT_SPEAKER".*interface="PRI_MI2S_RX"' "$xml"
+    cd /run/timelm-stock/vendor/etc/acdbdata
+    sha256sum -c - <<'SUMS'
+8e59e1c1dc119437226b156eb5f9b7e8005265b9845ddd88b1d804c6a9181e51  Global_cal.acdb
+46cf694941cfe3f2191ae83df7e22b32f604332b417284ba0aa7f9d5fa3d18d9  Speaker_cal.acdb
+SUMS
+    dst=/dev/snd/afe
+    mkdir -m 700 "$dst"
+    # GPROPLUT property 0x132ac in the global DATAPOOL, 84 v2 topologies.
+    dd if=Global_cal.acdb bs=1 skip=$((0x8b91)) count=5180 >"$dst/topologies" 2>/dev/null
+    # AFEILUT0 for device 15 at 48 kHz. Keep the module ID and parameter
+    # ID from AFEICDFT, then the length and value from the data pool.
+    i=0
+    for offset in 0x64a 0x198e0 0x6fc 0x6fc; do
+        row=$((0x719a1 + 12 * i))
+        dd if=Speaker_cal.acdb bs=1 skip=$row count=4 2>/dev/null
+        dd if=Speaker_cal.acdb bs=1 skip=$((row + 8)) count=4 2>/dev/null
+        dd if=Speaker_cal.acdb bs=1 skip=$((0x383f1 + offset)) count=8 2>/dev/null
+        i=$((i + 1))
+    done >"$dst/speaker"
+    [ "$(wc -c <"$dst/topologies")" -eq 5180 ]
+    [ "$(wc -c <"$dst/speaker")" -eq 64 ]
+    for node in ion msm_audio_cal; do
+        dev=$(cat "/sys/class/misc/$node/dev")
+        mknod -m 600 "$dst/$node" c "${dev%:*}" "${dev#*:}"
+    done
+    chmod 400 "$dst/speaker" "$dst/topologies"
+    chown 1013:1005 "$dst"/*
+    chmod 711 "$dst"
+    echo "Primary AFE configuration ready"
+}
+
 adsp=/sys/bus/msm_subsys/devices/subsys2
 [ "$(cat "$adsp/name")" = adsp ] && [ -s /lib/firmware/adsp.mdt ] || exit 1
 for n in $(seq 1 10); do
@@ -25,6 +62,7 @@ for n in $(seq 1 12); do
         grep -q '^00-00:.*MultiMedia1.*playback' /proc/asound/pcm || exit 1
         mkdir -p /dev/snd
         chmod 755 /dev/snd
+        stage_afe
         for node in controlC0 pcmC0D0p; do
             dev=$(cat "/sys/class/sound/$node/dev")
             path=/dev/snd/$node
