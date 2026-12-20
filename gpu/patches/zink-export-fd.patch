@@ -1,0 +1,15 @@
+An implicit sync export may be unsupported by the timelm 4.19 kernel.
+The memory FD obtained from Vulkan is a duplicate on both success and
+failure. Release it before the error path returns to the caller.
+
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -2380,5 +2380,8 @@
+    int ret = drmIoctl(fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &export);
+    if (ret) {
++      int saved_errno = errno;
++      close(fd);
++      errno = saved_errno;
+       if (errno == ENOTTY || errno == EBADF || errno == ENOSYS) {
+          assert(!"how did this fail?");
+          return VK_NULL_HANDLE;
