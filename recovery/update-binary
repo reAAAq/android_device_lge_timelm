@@ -1,0 +1,48 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Legacy recovery update interface. This zip only updates the A-slot boot image.
+set -eu
+ui() { printf 'ui_print %s\nui_print\n' "$*" >&"$fd"; }
+fail() { ui "$*"; exit 7; }
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+fd=$2
+zip=$3
+case "$fd" in ''|*[!0-9]*) exit 2;; esac
+[ "$(getprop ro.product.device)" = timelm ] || fail 'Expected LG timelm'
+[ "$(getprop ro.boot.slot_suffix)" = _a ] || fail 'Expected active slot A'
+[ "$(getprop ro.boot.verifiedbootstate)" = orange ] || fail 'Expected unlocked device'
+[ "$(tr -d '\000' </proc/device-tree/model)" = 'LG Electronics, Timelm_lao, rev_1.02' ] || fail 'Unsupported board'
+[ "$(cat /sys/class/power_supply/battery/capacity)" -ge 35 ] || fail 'Charge the battery before installing'
+p=/dev/block/by-name/boot_a
+[ "$(blockdev --getsize64 "$p")" = 100663296 ] || fail 'Incorrect boot partition size'
+work=$(mktemp -d /tmp/timelm.XXXXXX)
+umask 077
+ui 'Checking current boot image and recovery compatibility'
+for part in dtbo_a recovery_a vbmeta_a; do
+    expected=$(unzip -p "$zip" "checks/$part")
+    [ "$(digest /dev/block/by-name/$part)" = "$expected" ] || fail "Unexpected $part"
+done
+expected=$(unzip -p "$zip" checks/target)
+orig=$(digest "$p")
+if [ "$orig" = "$expected" ]; then ui 'Already installed'; rmdir "$work"; exit 0; fi
+[ "$orig" = "$(unzip -p "$zip" checks/source)" ] || fail 'Source boot image changed'
+unzip -p "$zip" boot.img >"$work/boot"
+[ "$(stat -c %s "$work/boot")" = 100663296 ] || fail 'Truncated image'
+[ "$(digest "$work/boot")" = "$expected" ] || fail 'Boot image checksum failed'
+dd if="$p" of="$work/backup" bs=1048576 count=96
+[ "$(digest "$work/backup")" = "$orig" ] || fail 'Backup checksum failed'
+write_image() {
+    dd if="$1" of="$p" bs=1048576 count=96 && sync && [ "$(digest "$p")" = "$2" ]
+}
+if [ "${TIMELM_CHECK_ONLY:-0}" = 1 ]; then
+    ui 'Preflight passed. No changes made.'
+else
+    ui 'Installing timelm boot_a and verifying readback'
+    if ! write_image "$work/boot" "$expected"; then
+        write_image "$work/backup" "$orig" || fail "Manual restore required from $work/backup"
+        fail 'Boot image write failed. Restored the original.'
+    fi
+    ui "Installed $expected"
+fi
+rm -f "$work/backup" "$work/boot"
+rmdir "$work"
