@@ -4,7 +4,9 @@
 #include <string.h>
 /* Both targets are little endian. No native pointers or long fields. */
 enum { FRAME_SLOTS = 3, REGION = 8*1024*1024, WORDS = 12, SLOTS = 256 };
-#ifdef TIMELM_WINDOW
+#ifdef TIMELM_APPS
+#define ENDPOINT "/dev/socket/timelm_gpu"
+#elif defined(TIMELM_WINDOW)
 #define ENDPOINT "/data/local/tmp/timelm-e105/ipc/timelm-gpu.sock"
 #else
 #define ENDPOINT "timelm-gpu.sock"
