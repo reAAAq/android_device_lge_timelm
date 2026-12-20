@@ -1,0 +1,29 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Generate only local deployment inputs. The core build also works without them.
+set -euo pipefail
+base=$(cd "$(dirname "$0")" && pwd)
+cd "${OUT:?set OUT to the Mesa and bridge build output}"
+dest=$base/.out/apps
+mkdir -p "$base/.out"
+tmp=$(mktemp -d "$base/.out/stage.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/runtime"
+tar -xzf timelm-e10.tar.gz -C "$tmp/runtime" --wildcards './*.so*' './turnip.json'
+mv "$tmp/runtime/ld-linux-aarch64.so.1" "$tmp/timelm-ld64"
+cp bridge/timelm-gpud "$tmp/runtime/"
+cp bridge/libGLES_timelm_apps.so "$tmp/libGLES_timelm.so"
+for symbol in timelm_native_target timelm_kgsl_import; do
+    readelf --dyn-syms -W "$tmp/runtime/timelm-gpud" | grep -w "$symbol" >/dev/null
+done
+for f in "$tmp/timelm-ld64" "$tmp/runtime/"*.so* "$tmp/runtime/timelm-gpud"; do
+    readelf -h "$f" | grep -q 'Machine:.*AArch64'
+done
+readelf -h "$tmp/libGLES_timelm.so" | grep -q 'Machine:.*ARM'
+test -s "$tmp/runtime/turnip.json"
+(cd "$tmp" && sha256sum timelm-ld64 libGLES_timelm.so runtime/* >SHA256SUMS)
+mkdir -p "$dest"
+# Keep unrelated files out of the system copy list on subsequent rebuilds.
+if [ -d "$dest/runtime" ]; then mv "$dest/runtime" "$tmp/old"; fi
+mv "$tmp"/{timelm-ld64,libGLES_timelm.so,runtime,SHA256SUMS} "$dest/"
+(cd "$dest" && sha256sum --strict -c --quiet SHA256SUMS)
