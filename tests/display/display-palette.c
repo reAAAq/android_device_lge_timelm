@@ -33,8 +33,10 @@ static int check(const uint8_t *base, const struct drm_mode_fb_cmd *fb,
 
 int main(int argc, char **argv)
 {
-    if (argc!=2 || (strcmp(argv[1],"16") && strcmp(argv[1],"32"))) return 1;
-    unsigned bits=argv[1][0]=='1' ? 16 : 32;
+    int client=argc==3 && !strcmp(argv[2],"client");
+    if ((!client && argc!=2) || (strcmp(argv[1],"16") && strcmp(argv[1],"32"))) return 1;
+    unsigned source=argv[1][0]=='1' ? 16 : 32;
+    unsigned bits=client ? 32 : source;
     int fd=open("/dev/card0",O_RDONLY|O_CLOEXEC);
     if (fd<0) fd=open("/dev/dri/card0",O_RDONLY|O_CLOEXEC);
     if (fd<0) return 1;
@@ -52,8 +54,10 @@ int main(int argc, char **argv)
     if (!c.crtc_id || !c.fb_id) return 1;
     struct drm_mode_fb_cmd fb={.fb_id=c.fb_id};
     GET(MODE_GETFB,fb);
-    if (!fb.handle || fb.width!=1080 || fb.height!=2316 || fb.bpp!=bits ||
-        fb.pitch<1080*bits/8 || fb.pitch>8192) return 1;
+    if (fb.width!=540 && fb.width!=720 && fb.width!=1080) return 1;
+    unsigned content=fb.width*772/360;
+    if (!fb.handle || fb.height!=(client ? fb.width*820/360 : content) || fb.bpp!=bits ||
+        fb.pitch<fb.width*bits/8 || fb.pitch>8192) return 1;
     struct drm_prime_handle buf={.handle=fb.handle,.flags=DRM_CLOEXEC};
     GET(PRIME_HANDLE_TO_FD,buf);
     size_t bytes=fb.pitch*fb.height;
@@ -64,10 +68,10 @@ int main(int argc, char **argv)
     static const unsigned rgb[]={0xff0000,0x00ff00,0x0000ff,0xffff00,0x00ffff,0xff00ff,0xffffff};
     unsigned colors=0,grays=0;
     for (unsigned i=0;i<7;i++)
-        colors+=check(base,&fb,756,(2*i+1)*fb.height/16,rgb[i],0);
+        colors+=check(base,&fb,fb.width*7/10,(2*i+1)*content/16,rgb[i],0);
     /* Allow one quantization step for dithered 565 gray. */
     for (unsigned i=0;i<16;i++)
-        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*fb.height/16,0x111111*i,bits==16 ? 9 : 0);
+        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*content/16,0x111111*i,source==16 ? 9 : 0);
     access=5; /* DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ */
     if (ioctl(buf.fd,_IOW('b',0,uint64_t),&access)) return 1;
     munmap((void *)base,bytes);
