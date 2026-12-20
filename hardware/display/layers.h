@@ -10,6 +10,7 @@ enum { MAX_LAYERS = 4 };
 struct Source {
     const void *pixels;
     int width, height, stride, format;
+    uint64_t generation;
 };
 
 // The CM9 private handle carries no format, dimensions or pitch. Keep this

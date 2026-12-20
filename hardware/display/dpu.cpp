@@ -71,7 +71,17 @@ struct State {
     Placement plan[MAX_LAYERS];
     Slice source[MAX_LAYERS];
     int first;
-    int active, bank, pending;
+    int active, pending;
+    int bank[MAX_LAYERS], next[MAX_LAYERS];
+    // A buffer remains acquired by SurfaceTexture across consecutive
+    // presentations until a different buffer is latched. Never key by
+    // pointer alone or reuse after an intervening client-composed frame.
+    struct Snapshot {
+        uint64_t generation;
+        hwc_rect_t crop;
+        int rotation, blend;
+    } shown[MAX_LAYERS];
+    unsigned reused, copied;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
     unsigned skip, region, geometry, coverage;
@@ -121,16 +131,22 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base) {
         if (layers[i].rotation) rotated=true;
     }
     if (!first && !planStack(layers,n)) { ++d.rejected; ++d.coverage; return false; }
-    Slot *back=d.slots[1-d.bank];
+
     // A smaller stack no longer needs the old higher-z surfaces. Only
     // release slots in the idle bank, after a completed blocking flip.
-    for (int i=n;i<MAX_LAYERS;++i) back[i].drop(fd);
+    for (int i=n;i<MAX_LAYERS;++i) d.slots[1-d.bank[i]][i].drop(fd);
     for (int i=first;i<n;++i) {
         const Slice &s=layers[i];
-        int err=back[i].configure(fd,s);
+        const State::Snapshot &last=d.shown[i];
+        bool same=i<d.active && last.generation && last.generation==s.src.generation &&
+            !memcmp(&last.crop,&s.crop,sizeof(s.crop)) &&
+            last.rotation==s.rotation && last.blend==s.blend;
+        d.next[i]=same ? d.bank[i] : 1-d.bank[i];
+        Slot &slot=d.slots[d.next[i]][i];
+        int err=slot.configure(fd,s);
         if (err) return problem("allocate",err);
         Placement &p=d.plan[i];
-        p.fb=back[i].fb;
+        p.fb=slot.fb;
         p.x=s.frame.left; p.y=s.frame.top;
         p.width=s.width(); p.height=s.height();
         p.blend=s.blend==HWC_BLENDING_NONE ? 1 : 2;
@@ -154,19 +170,30 @@ int commitDpu(unsigned base) {
     // Dereference the registered buffers only after waiting on them.
     int err=0;
     for (int i=d.first;i<count;++i) {
-        Slot &slot=d.slots[1-d.bank][i];
+        if (d.next[i]==d.bank[i]) { ++d.reused; continue; }
+        Slot &slot=d.slots[d.next[i]][i];
+        ++d.copied;
         if ((err=cpuAccess(slot.dma,true))) break;
         copySlice(d.source[i],slot.base,slot.pitch);
         if ((err=cpuAccess(slot.dma,false))) break;
     }
-    memset(d.source,0,sizeof(d.source));
+
     if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
     if (err) {
         d.fault=true;
         problem("commit",err);
         return err;
     }
-    d.bank=1-d.bank;
+    memset(d.shown,0,sizeof(d.shown));
+    for (int i=d.first;i<count;++i) {
+        d.bank[i]=d.next[i];
+        const Slice &s=d.source[i];
+        d.shown[i].generation=s.src.generation;
+        d.shown[i].crop=s.crop;
+        d.shown[i].rotation=s.rotation;
+        d.shown[i].blend=s.blend;
+    }
+    memset(d.source,0,sizeof(d.source));
     d.active=count;
     ++d.frames;
     return 0;
@@ -189,11 +216,11 @@ void reportDpu(char *out,int size) {
     for (int i=0;i<2;++i) for (int j=0;j<MAX_LAYERS;++j)
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
-        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u\n"
+        "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
-        d.restores,d.errors,d.lastError,bytes/1024,
+        d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
