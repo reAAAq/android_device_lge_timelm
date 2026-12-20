@@ -17,6 +17,7 @@
 #include <drm.h>
 #include <drm_fourcc.h>
 #include "scanout.h"
+#include "expand.h"
 #include "dpu.h"
 #include <stdarg.h>
 #include "ion.h"
@@ -29,7 +30,7 @@
 namespace {
 enum { W=WIDTH, H=HEIGHT, MAX_IDS=64, SLOTS=2 };
 struct Buffer {
-    uint32_t id, pitch;
+    uint32_t id, pitch, bytes;
     uint8_t *base;
     int fd;
     private_handle_t *owner;
@@ -42,6 +43,8 @@ struct Screen {
     uint32_t connector, crtc;
     drm_mode_modeinfo mode;
     Buffer b[SLOTS];
+    Buffer native[SLOTS];
+    unsigned expanded;
 };
 static Screen screen;
 static Locker screenLock;
@@ -76,7 +79,7 @@ static bool selectPanel() {
         for (unsigned j=0;j<c.count_modes;j++) {
             drm_mode_modeinfo &m=modes[j];
             NOTE("DSI-1 %ux%u refresh=%u clock=%u", m.hdisplay,m.vdisplay,m.vrefresh,m.clock);
-            if (m.hdisplay==W && m.vdisplay==H && m.vrefresh==60) screen.mode=m;
+            if (m.hdisplay==PANEL_W && m.vdisplay==PANEL_H && m.vrefresh==60) screen.mode=m;
         }
         if (!screen.mode.clock) continue;
         for (unsigned j=0; j<c.count_encoders; j++) {
@@ -93,16 +96,17 @@ static bool selectPanel() {
     }
     return false;
 }
-static bool allocate(Buffer &b) {
-    b.pitch=STRIDE*4;
-    b.fd=screen.simulated ? ashmem_create_region("virtual-scanout",FRAME_BYTES)
-                          : timelm::allocateCached(FRAME_BYTES);
+static bool allocate(Buffer &b, int width=W, int height=H) {
+    b.pitch=((width+31)&~31)*4;
+    b.bytes=b.pitch*height;
+    b.fd=screen.simulated ? ashmem_create_region("virtual-scanout",b.bytes)
+                          : timelm::allocateCached(b.bytes);
     if (b.fd<0) { NOTE("allocation failed fd=%d",b.fd); return false; }
-    b.base=(uint8_t *)mmap(NULL,FRAME_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,b.fd,0);
+    b.base=(uint8_t *)mmap(NULL,b.bytes,PROT_READ|PROT_WRITE,MAP_SHARED,b.fd,0);
     if (b.base==MAP_FAILED) { NOTE("mmap errno=%d",errno); return false; }
     if (screen.simulated) {
         // Padding is outside the viewport and must survive normal rendering.
-        memset(b.base,0xa5,FRAME_BYTES);
+        memset(b.base,0xa5,b.bytes);
         return true;
     }
     drm_prime_handle prime={};
@@ -110,7 +114,7 @@ static bool allocate(Buffer &b) {
     if (call(screen.fd,DRM_IOCTL_PRIME_FD_TO_HANDLE,&prime,"PRIME import")<0) return false;
     // RGBX bytes in memory are XBGR when addressed as little-endian words.
     drm_mode_fb_cmd2 f={};
-    f.width=W; f.height=H; f.pixel_format=DRM_FORMAT_XBGR8888;
+    f.width=width; f.height=height; f.pixel_format=DRM_FORMAT_XBGR8888;
     f.handles[0]=prime.handle; f.pitches[0]=b.pitch;
     if (KMS(ADDFB2,f)<0) return false;
     b.id=f.fb_id;
@@ -125,8 +129,8 @@ static bool modeset(Buffer &b) {
     if (screen.current<0) NOTE("SETCRTC ok fb=%u",b.id);
     return true;
 }
-static bool present(Buffer &b) {
-    int restored=timelm::restorePrimary(b.id);
+static bool present(Buffer &b, bool nativeBuffer=false) {
+    int restored=timelm::restorePrimary(b.id,nativeBuffer);
     if (restored) return restored>0;
     if (screen.current<0 || screen.syncOnly) return modeset(b);
     drm_mode_crtc_page_flip f={};
@@ -146,6 +150,31 @@ static bool present(Buffer &b) {
         NOTE("FLIP completed frame=%u fb=%u sequence=%u",screen.frames+1,b.id,event.sequence);
     return true;
 }
+static bool presentLogical(Buffer &src, int index, unsigned *shown) {
+    *shown=src.id;
+    if (!SCALED) return present(src);
+    if (screen.current>=0 && timelm::presentScaled(screen.fd,screen.crtc,src.id)) {
+        if (screen.frames==1) NOTE("SDE primary %dx%d -> %dx%d",W,H,PANEL_W,PANEL_H);
+        return true;
+    }
+    // SETCRTC needs a full mode-sized FB. The first frame is also the
+    // fallback when atomic scaling is unavailable. Never write the front.
+    Buffer &dst=screen.native[index];
+    if (!dst.id && !allocate(dst,PANEL_W,PANEL_H)) return false;
+    if (timelm::cpuAccess(src.fd,true)) return false;
+    int err=timelm::cpuAccess(dst.fd,true);
+    if (!err) {
+        timelm::expandFrame((const uint32_t *)src.base,src.pitch/4,
+                            (uint32_t *)dst.base,dst.pitch/4);
+        err=timelm::cpuAccess(dst.fd,false);
+    }
+    if (timelm::cpuAccess(src.fd,false) || err) return false;
+    *shown=dst.id;
+    // A failed switch from a scaled atomic primary needs a fresh modeset.
+    if (screen.expanded++==1) screen.syncOnly=true;
+    return present(dst,true);
+}
+
 static bool initScreen() {
     logfile=fopen("/data/e84/kms.log","w");
     screen.simulated=access("/data/e84/virtual",F_OK)==0;
@@ -161,9 +190,9 @@ static bool initScreen() {
 
 static void resetScreen() {
     timelm::shutdownDpu();
-    for (int i=0;i<SLOTS;++i) {
-        Buffer &b=screen.b[i];
-        if (b.base && b.base!=MAP_FAILED) munmap(b.base,FRAME_BYTES);
+    for (int i=0;i<2*SLOTS;++i) {
+        Buffer &b=i<SLOTS ? screen.b[i] : screen.native[i-SLOTS];
+        if (b.base && b.base!=MAP_FAILED) munmap(b.base,b.bytes);
         if (b.fd>=0) close(b.fd);
     }
     // Closing the DRM file releases its remaining FB IDs and GEM references.
@@ -186,7 +215,7 @@ int openScreen() {
     if (started) return -EBUSY;
     memset(&screen,0,sizeof(screen));
     screen.fd=screen.current=-1;
-    for (int i=0;i<SLOTS;++i) screen.b[i].fd=-1;
+    for (int i=0;i<SLOTS;++i) screen.b[i].fd=screen.native[i].fd=-1;
     if (!initScreen()) {
         NOTE("FAIL display initialization");
         resetScreen();
@@ -278,20 +307,21 @@ int postScanout(framebuffer_device_t *, buffer_handle_t h) {
     } else {
         // CM9 has no release fences. Complete the flip before returning
         // the old front to FramebufferNativeWindow for CPU writes.
-        if (!present(*b)) {
+        unsigned shown=0;
+        if (!presentLogical(*b,index,&shown)) {
             NOTE("FAIL present fb=%u",b->id);
             failed=true;
             return -EIO;
         }
         if (screen.current<0) {
             drm_mode_crtc c={}; c.crtc_id=screen.crtc;
-            if (KMS(GETCRTC,c)<0 || c.fb_id!=b->id || !c.mode_valid ||
-                c.mode.hdisplay!=W || c.mode.vdisplay!=H) {
+            if (KMS(GETCRTC,c)<0 || c.fb_id!=shown || !c.mode_valid ||
+                c.mode.hdisplay!=PANEL_W || c.mode.vdisplay!=PANEL_H) {
                 NOTE("FAIL initial CRTC fb=%u",c.fb_id);
                 failed=true;
                 return -EIO;
             }
-            NOTE("GETCRTC fb=%u active=%dx%d",c.fb_id,W,H);
+            NOTE("GETCRTC fb=%u active=%dx%d render=%dx%d",c.fb_id,PANEL_W,PANEL_H,W,H);
         }
     }
     screen.current=index;
@@ -310,6 +340,9 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
     if (op==REPORT) {
         if (!r->text || r->size<=0) return -EINVAL;
         reportDpu(r->text,r->size);
+        int len=strlen(r->text);
+        if (len<r->size) snprintf(r->text+len,r->size-len,
+            "  timelm nativeCopies=%u\n",screen.expanded);
         return 0;
     }
     // Keep the D3 bootstrap and VM independent of physical KMS plane support.
