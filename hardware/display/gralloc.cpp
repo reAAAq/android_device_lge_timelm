@@ -12,7 +12,6 @@
 #include "dpu.h"
 #include "ion.h"
 
-enum { TIMELM_DMA = 2 };
 #include "../../gpu/window/layout.h"
 
 // Use the platform mapper and the same single-fd private_handle_t ABI

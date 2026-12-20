@@ -143,7 +143,8 @@ int begin_window(unsigned id)
             (uint64_t)b->stride*linear_rows(b->height)*bytes>MAX_IMPORT ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[4] ||
-            (handle->data[2] && !(handle->data[2]==1 && (b->usage&GRALLOC_USAGE_HW_FB))) ||
+            (handle->data[2] && handle->data[2]!=TIMELM_DMA &&
+                !(handle->data[2]==1 && (b->usage&GRALLOC_USAGE_HW_FB))) ||
             ((reset || !t->buffers[slot]) && !import_buffer(handle->data[0],
                 ARGS(id,slot,b->stride,b->width,b->height,reset)))) {
             __android_log_print(ANDROID_LOG_ERROR,"TimelmWindow",
