@@ -5,6 +5,7 @@ $(error Run device/lge/timelm/miui/prepare before building this branch)
 endif
 
 PRODUCT_PACKAGES += framework-miui-res
+PRODUCT_PACKAGES += MiuiHome MiuiSystemUI MiuiSettings MiuiThemes
 PRODUCT_PROPERTY_OVERRIDES += ro.miui.ui.version.name=V4
 PRODUCT_COPY_FILES := $(filter-out %:system/media/bootanimation.zip,$(PRODUCT_COPY_FILES))
 PRODUCT_COPY_FILES += \

@@ -30,4 +30,7 @@ for path in ['framework/framework-miui-res.apk', 'framework/miui-framework.jar',
     copy(donor / 'system' / path, dest / path)
 for path in ['etc/license', 'media/theme', 'media/wallpaper', 'media/lockscreen']:
     stage_tree(donor / 'system' / path, dest / path)
+for app in ['MiuiHome', 'MiuiSystemUI', 'Settings', 'ThemeManager']:
+    apk = Path('app') / (app + '.apk')
+    copy(donor / 'system' / apk, dest / apk)
 copy(Path(__file__).with_name('prebuilts.mk'), dest / 'Android.mk')
