@@ -69,3 +69,45 @@ kernel, passing 1080 for a 1088-line picture stalled the first buffer.
 Take stride and scanline counts from the negotiated format. Check only
 visible rows and columns. The probe compares 240 plane checksums per
 clip and excludes display, scaling, presentation timing and audio.
+
+## Primary audio output
+
+The board must be running the engineering boot with its matching audio
+modules. The AFE stage reads two files from the read-only vendor volume.
+Before using another firmware revision, run the independent table reader
+on a local copy of the device's acdbdata directory. The script compares
+its results against the exact bytes produced by the staging shell.
+
+```sh
+python3 tools/check-afe.py /path/to/acdbdata
+```
+
+The loader requires the tested hashes and uses a 48 kHz stereo PCM output
+on MultiMedia1 with the primary MI2S route. It registers the stock core
+topologies for this single-client environment. The CM7 kernel uses
+AFE_PORT_CMD_SET_PARAM_V2 with a 12-byte header per parameter. Changing
+the instance ID control requires a corresponding wire format change.
+Reapply the RX block and topology on each new stream. The Q6 driver
+marks them stale after use. Keep the control and calibration descriptors
+until the output closes.
+
+Build TimelmAudio with the other Java probes. Use a fresh JAR path after
+replacing the classes. The program writes two seconds of digital silence
+at 48 kHz and 44.1 kHz and waits for all 96,000 and 88,200 frames.
+
+```sh
+CLASSPATH=/data/local/tmp/testing.jar app_process /system/bin TimelmAudio
+sleep 4
+dumpsys media.audio_flinger
+cat /proc/asound/card0/pcm0p/sub0/status
+dmesg | grep -E 'TFADSP|tfa_dev_start failed|No cal sent'
+```
+
+For both sessions, confirm increasing hardware pointers during playback,
+one DSP configuration and close event per open, zero HAL errors and
+eventual standby. Check the log for calibration failures even if the
+Java test passes. For a separate direct test, link tests/pcm.c with
+audio/primary.c and audio/afe.c against CM7 Bionic and the headers in
+external/alsa-lib/include. Run cm7-pcm only after AudioFlinger is idle.
+It checks two one-second silent sessions and restores the mixer control.
+Neither test verifies audible output, gain, distortion or capture.
