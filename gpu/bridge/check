@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+cd "$(dirname "$0")"
+rounds=${1:-1}
+case "$rounds" in ''|*[!0-9]*) exit 2 ;; esac
+[ "$rounds" -ge 1 ] && [ "$rounds" -le 100 ] || exit 2
+/bin/sh ./serve >sessions.log 2>&1 &
+pid=$!
+stop() { kill "$pid" 2>/dev/null || :; wait "$pid" || :; }
+trap stop EXIT
+trap 'exit 1' INT TERM HUP
+i=0
+while [ ! -S timelm-gpu.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 100 ] || exit 1
+    /bin/usleep 20000
+done
+probe() { LD_LIBRARY_PATH="$PWD" /bin/timeout 20 "$@"; }
+i=0
+while [ "$i" -lt "$rounds" ]; do
+    i=$((i+1))
+    echo "Round $i"
+    probe ./cm7-lifecycle
+    probe ./cm7-es1
+    probe ./cm7-es2
+done
+probe ./cm7-load draw 1
+probe ./cm7-load copy 1
+/bin/usleep 100000
+kill -0 "$pid"
+echo "PASS E10.4 ARM32 through KGSL rounds=$rounds"
