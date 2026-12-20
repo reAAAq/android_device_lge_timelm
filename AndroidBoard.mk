@@ -8,3 +8,6 @@ $(INSTALLED_RAMDISK_TARGET): \
 
 TIMELM_RAMDISK_TOOLS := prepare fs check usb mount-system data
 $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM_RAMDISK_TOOLS))
+
+# Product property overrides do not trigger regeneration on this build system.
+$(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
