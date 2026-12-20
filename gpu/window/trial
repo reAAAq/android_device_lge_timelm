@@ -23,6 +23,12 @@ stop_daemon() {
     read -r p <pid
     if [ -r "/proc/$p/cmdline" ] && tr '\000' ' ' <"/proc/$p/cmdline" | grep -q "$PWD/timelm-gpud"; then
         kill "$p"
+        i=0
+        while [ -S ipc/timelm-gpu.sock ]; do
+            i=$((i+1))
+            [ "$i" -le 100 ] || return 1
+            /bin/usleep 20000
+        done
     fi
 }
 stop_app() {
@@ -42,7 +48,10 @@ case "$1" in
             [ "$(stat -c %d:%i "$target")" = "$(stat -c %d:%i egl)" ] || exit 1
             if [ -e trial.pkg ]; then read -r pkg <trial.pkg; fi
             stop_app
-            /bin/umount "$target"
+            # Other apps may still have the software library mapped. Detach
+            # only this verified bind and leave those mappings intact.
+            /bin/umount -l "$target"
+            if mounted; then exit 1; fi
         fi
         stop_daemon
         rm -f trial.pkg
@@ -72,6 +81,8 @@ echo "$pkg" >trial.pkg
 chmod 755 . egl
 chmod 700 ipc
 chown "$uid:$uid" ipc
+# A software process may outlive the bind. Give each trial fresh inodes.
+rm -f egl/libGLES_android.so egl/egl.cfg egl/libGLES_timelm.so
 cp "$target/libGLES_android.so" egl/
 cp egl.cfg egl/
 chmod 644 egl/egl.cfg egl/libGLES_android.so
