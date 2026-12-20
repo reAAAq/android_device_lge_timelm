@@ -19,8 +19,8 @@ PRODUCT_PROPERTY_OVERRIDES += \
     system_init.startsurfaceflinger=0
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
-    device/lge/timelm/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
+    device/lge/timelm/configs/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
+    device/lge/timelm/configs/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
 
 PRODUCT_PACKAGES += lights.timelm
 
@@ -30,7 +30,7 @@ PRODUCT_PROPERTY_OVERRIDES += wifi.interface=wlan0
 PRODUCT_PACKAGES += dhcpcd
 PRODUCT_COPY_FILES += \
     device/lge/timelm/hardware/wifi/load:system/bin/timelm-wifi \
-    device/lge/timelm/hardware/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
+    device/lge/timelm/configs/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
     frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
 
 PRODUCT_PACKAGES += timelm-wifi-watch
@@ -50,12 +50,12 @@ PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
     frameworks/base/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
 
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
+    device/lge/timelm/configs/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
 PRODUCT_PACKAGES += gralloc.timelm
 PRODUCT_PACKAGES += timelm-touch
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/keylayout/Timelm_CM7_touchscreen.kl:system/usr/keylayout/Timelm_CM7_touchscreen.kl
+    device/lge/timelm/configs/keylayout/Timelm_CM7_touchscreen.kl:system/usr/keylayout/Timelm_CM7_touchscreen.kl
 
 # Host-generated clients and the private AArch64 runtime stay outside git.
 TIMELM_GPU := device/lge/timelm/gpu/.out/apps
