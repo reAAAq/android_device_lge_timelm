@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Private read-only firmware mounts for the tested LAO A-slot layout.
+set -eu
+[ ! -e /run/e7-vm ] || exit 0
+[ ! -e /run/timelm-fw ] || exit 0
+umask 077
+node() {
+    sys=/sys/class/block/$1
+    if [ "$#" = 2 ]; then grep -qx "PARTNAME=$2" "$sys/uevent"; fi
+    pair=$(cat "$sys/dev")
+    mknod -m 0600 "/dev/timelm-$1" b "${pair%:*}" "${pair#*:}"
+}
+node sda25 super
+node sde4 modem_a
+node loop0
+# Validate the complete first LP metadata block before using its single
+# linear vendor_a extent. Other layouts must be checked on the host first.
+meta=$(dd if=/dev/timelm-sda25 bs=4096 skip=3 count=1 2>/dev/null | sha256sum)
+[ "${meta%% *}" = e79551887c6be980b10cd07f14b608732fbc1ebcc689d4eb76de81208ddfe736 ]
+fw=/run/timelm-stock
+mkdir -m 0700 "$fw"
+mkdir "$fw/vendor" "$fw/modem"
+opts=ro,nodev,nosuid,noexec
+losetup -r -o $((8434064 * 512)) /dev/timelm-loop0 /dev/timelm-sda25
+mount -t erofs -o "$opts" /dev/timelm-loop0 "$fw/vendor"
+mount -t vfat -o "$opts" /dev/timelm-sde4 "$fw/modem"
+v=$fw/vendor
+m=$fw/modem/image
+for f in "$v/firmware/a650_gmu.bin" "$v/etc/wifi/WCNSS_qcom_cfg.ini" \
+         "$m/amss20.bin" "$m/m3.bin" "$m/ipa_fws.mdt"; do [ -s "$f" ]; done
+cd /lib/firmware
+# Keep modern vendor HALs outside Gingerbread's dynamic linker search path.
+ln -s "$m" qca6390
+for f in "$m"/* "$v"/firmware/*; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    [ -e "${f##*/}" ] || ln -s "$f" .
+done
+mkdir -p wlan/qca_cld
+ln -s "$v/etc/wifi/WCNSS_qcom_cfg.ini" wlan/qca_cld/
+for f in "$v"/etc/wifi/GLOBAL/bdwlan*.elf; do ln -s "$f" wlan/qca_cld/; done
+# No firmware uevent helper in the CM7 ramdisk. Optional files must fail fast.
+echo 1 >/sys/class/firmware/timeout
+touch /run/timelm-fw
