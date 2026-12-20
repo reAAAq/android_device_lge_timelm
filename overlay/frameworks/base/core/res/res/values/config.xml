@@ -4,4 +4,6 @@
     <bool name="config_showNavigationBar">true</bool>
     <!-- The DRM driver does not emit fbdev wake notifications. -->
     <bool name="config_screenOffAnimation">false</bool>
+    <!-- H4 must detach on power-off. Warm standby keeps restarting BlueZ. -->
+    <bool name="config_bluetooth_adapter_quick_switch">false</bool>
 </resources>
