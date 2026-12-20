@@ -10,5 +10,4 @@ include $(LOCAL_PATH)/hardware/wifi/module.mk
 include $(LOCAL_PATH)/hardware/sensors/module.mk
 include $(LOCAL_PATH)/hardware/audio/module.mk
 include $(LOCAL_PATH)/hardware/display/module.mk
-include $(LOCAL_PATH)/compat/storage/module.mk
 endif

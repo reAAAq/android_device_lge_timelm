@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <StorageList xmlns:android="http://schemas.android.com/apk/res/android">
-    <storage android:mountPoint="/mnt/sdcard"
+    <storage
         android:storageDescription="@string/storage_internal"
         android:primary="true" android:emulated="true" android:mtpReserve="100" />
 </StorageList>

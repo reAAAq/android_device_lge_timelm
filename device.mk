@@ -46,7 +46,7 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
-PRODUCT_PACKAGES += timelm-sdcard
+PRODUCT_PACKAGES += sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/configs/storage/vold.fstab:system/etc/vold.fstab
 
 PRODUCT_COPY_FILES += \
