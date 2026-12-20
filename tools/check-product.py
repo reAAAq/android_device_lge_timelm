@@ -39,7 +39,7 @@ def main():
     props = (system/"build.prop").read_text().splitlines()
     for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
                "ro.build.version.release=4.2.2", "ro.build.version.sdk=17",
-               "ro.config.disable_hw_accel=true", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
+               "ro.config.disable_hw_accel=false", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
         require(kv in props, kv)
     require(any(line.startswith("ro.cm.version=10.1") for line in props), "CM version")
     for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
@@ -48,12 +48,16 @@ def main():
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/wpa_supplicant", "bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
+                 "lib/libandroid_runtime.so", "lib/libhwui.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
         require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
         if "/hw/" in path:
             require(b"HMI\0" in elf, "missing HAL descriptor "+path)
+    runtime = (system/"lib/libandroid_runtime.so").read_bytes()
+    require(b"libhwui.so" in runtime and b"uirenderer" in runtime, "HWUI JNI objects")
+    require(b"debug.timelm.hwui" in (system/"lib/libEGL.so").read_bytes(), "HWUI routing")
     require(b"BLUETOOTH_VENDOR_LIB_INTERFACE" in (system/"lib/libbt-vendor.so").read_bytes(),
             "Bluedroid vendor interface")
     require((system/"etc/permissions/android.hardware.bluetooth.xml").is_file(), "Bluetooth feature")
