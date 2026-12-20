@@ -56,7 +56,7 @@ for name in planes rotation; do
 done
 adb shell 'chmod 700 /run/planes /run/rotation'
 adb shell 'dumpsys SurfaceFlinger | grep -E "OVERLAY|timelm HWC|timelm SDE"'
-adb shell '/run/planes && grep HW_FB /data/e84/kms.log | tail -2'
+adb shell '/run/planes && grep HW_FB /data/e84/kms.log | tail -3'
 ```
 
 On the launcher, match the visible layers against the destinations,
@@ -65,8 +65,8 @@ z positions and blend modes of the active planes. The HWC counter
 `rejected` counts unsupported layer stacks. Inspect `errors` separately.
 
 Open Settings with the normal light text visible. Run
-`adb shell '/run/rotation FIRST SECOND 10'`, replacing FIRST and SECOND
-with the two numeric HW_FB framebuffer IDs above. Turn the phone from
+`adb shell '/run/rotation FIRST SECOND THIRD 10'`, replacing FIRST, SECOND and THIRD
+with the three numeric HW_FB framebuffer IDs above. Turn the phone from
 portrait to each landscape orientation and back during the ten seconds.
 Check the orientation in SurfaceFlinger and confirm the final planes.
 
