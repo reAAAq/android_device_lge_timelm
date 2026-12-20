@@ -87,6 +87,13 @@ under the top band, the coverage sweep rejected the entire stack. Neither
 case included rotated RGB565 content, the other stack rejection condition.
 The two earlier launcher medians were 33.77 and 33.83 ms.
 
+The same eight-second launcher test on the final system build `2a590b1`
+produced 208 observed intervals with a median of 33.82 ms and p95 of
+37.40 ms. The software counter rose from 1035 to 1243 and the stack
+counter from 989 to 1197. DPU commits stayed at 69, with zero DPU errors.
+SurfaceFlinger used 514 CPU ticks and Trebuchet 231 over this interval.
+This confirms the previous behavior after the Bluetooth-only runtime change.
+
 The same Canvas APK kept navigation visible and reported
 `Canvas.isHardwareAccelerated() == false` in both modes. With the status
 bar visible, SurfaceFlinger consumed 369 CPU ticks. Without it the process
