@@ -37,3 +37,7 @@ WIFI_FIRMWARE_LOADER := timelm_wifi
 # Use the Gingerbread BlueZ JNI and libbluedroid service interface.
 BOARD_HAVE_BLUETOOTH := true
 BOARD_CUSTOM_BLUEDROID := ../../../device/lge/timelm/bluetooth/bluedroid.c
+
+# DRM/KMS does not provide the old wait_for_fb_wake notification.
+# Let CM7 redraw after blanking even without an fbdev console event.
+TARGET_DO_NOT_SETS_CAN_DRAW := true
