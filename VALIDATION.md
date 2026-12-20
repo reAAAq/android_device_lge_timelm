@@ -1,9 +1,10 @@
 # Android 4.0.4 on LG V60
 
 The tested product is `cm_timelm-eng`, CM 9.1.0, API 15. The hardware
-is Timelm LAO rev 1.02 on slot A. The system payload comes from device
-tree revision `f789ced`. The device previously ran `1ae596d`. The earlier
-storage, audio and sensor measurements below come from that baseline.
+is Timelm LAO rev 1.02 on slot A. The D1–D3 build uses device tree
+revision `5a45c13`. Both `f789ced` and the intermediate display build
+`63ef915` ran on the same device. The storage, radio, audio and sensor
+observations below include earlier measurements on `1ae596d` and `f789ced`.
 
 ## Build and installation
 
@@ -15,14 +16,60 @@ storage, audio and sensor measurements below come from that baseline.
   kernel, DTB and boot footer. The VM reached Trebuchet with the navigation
   bar present. The physical device runs the ARM64 4.19.325 kernel.
 - Installed through Recovery after a check-only pass. The installer
-  read back both new partition digests. A second check of the mounted
+  read back both partition digests. The final fix changed only system_a. A second check of the mounted
   system_a device after boot matched the same digest. Recovery, DTBO and vbmeta hashes
   remained unchanged. Existing CM7 userdata was isolated from CM9.
 
 | Target | SHA-256 |
 | --- | --- |
-| boot_a | `3573f8d13a11f0ed2fee42d91e5f4ee64c7bce36073df57485d1c18a5c4ff766` |
-| system_a | `a8c09aac716827ad1b676cdd46d8ca5a61f3a46c22602744595ce8b926fff8fb` |
+| boot_a | `54af67d41c9b615c114954c8cc99e45aa0456b257865dd9ba92795eb3159a46e` |
+| system_a | `7a2287b70fef4e46e1a11729352ad3b56c33e6f121080b0a8041240b6a500603` |
+
+## Native display
+
+SurfaceFlinger used Android PixelFlinger 1.4. The physical DSI-1 mode
+was 1080 × 2460 at 60 Hz with a logical density of 480 dpi. The two
+HW_FB slots and the two XBGR8888 DRM framebuffer IDs matched. The
+4352-byte pitch leaves eight pixels of padding beyond the visible row.
+The VM verified that padding across three alternating posts. On the
+device, the first modeset and flip succeeded, with no mirror file or
+periodic full-screen readback. Three evdev power-key and unlock cycles
+returned to Trebuchet. The Home touch target worked from Settings.
+
+We polled the active CRTC via GETCRTC every 1.7 ms plus overhead and
+timed framebuffer ID changes. The [cadence probe](tests/README.md#display-cadence)
+reproduces the measurement. The initial snapshot and delay to the first
+flip are excluded. Rates are approximate, with polling and clock error.
+The Settings trial replayed six pairs of opposing vertical swipes at
+the same physical coordinates. Each run contained about 11.5 seconds
+of motion. The longest gap between polls was 3.01 ms on the baseline
+and 8.85 ms on the final image.
+
+| Scene | Revision | Intervals | Updates/s | P99 (ms) | Gaps over 45 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Settings scroll | f789ced | 603 | 52.45 | 60.38 | 20 |
+| Settings scroll | 5a45c13 | 689 | 60.09 | 18.19 | 0 |
+| Gears ES2 portrait | 5a45c13 | 360 | 60.14 | 17.89 | 0 |
+| GLTron landscape | 5a45c13 | 360 | 60.13 | 18.00 | 0 |
+| Vista ES2 portrait | f789ced | 231 | 28.95 | 76.99 | 8 |
+| Vista ES2 portrait | 5a45c13 | 240 | 30.06 | 34.35 | 0 |
+| Vista ES2 landscape | 5a45c13 | 119 | 20.03 | 51.73 | 119 |
+
+These short runs measure visible buffer changes. Applications can post
+identical frames. Vista still has a substantial landscape cost with
+software composition. No sustained power or thermal claims follow
+from these results.
+
+The first native build exposed the last eight columns of a padded
+GPU window. CM9 reset its crop when the bridge changed window geometry.
+On the final image SurfaceFlinger reported 1080 × 2316 with stride 1088
+in portrait and 2334 × 1080 with stride 2336 in landscape. Checking
+the rightmost eight columns of the app area in KMS snapshots showed
+zero stray colored pixels on the black Gears background and zero black
+pixels in the Vista scene. The rotation probe sampled 684 points 750
+times across three verified changes of orientation. It saw 84 flips
+and no green flash. The standalone import test also checked nine sizes
+in RGB565 and RGBA8888 with eight patterns each.
 
 ## Hardware observations
 
@@ -76,7 +123,8 @@ drops to the kernel-reported app UID with the graphics group before
 reading commands. The measured workers had zero effective capabilities
 and NoNewPrivs enabled. Only the listener remained after the test apps
 exited. The engineering driver supports one render thread per process
-and an 8 MiB frame limit. Keep usage to trusted applications.
+and allows up to 12 MiB per direct import. RPC payloads remain bounded
+to 8 MiB. Keep usage to trusted applications.
 
 Cellular telephony, the camera, hardware UI composition and hardware
 video decoding remain outside this build's validated capabilities. Deep
