@@ -22,7 +22,7 @@ static int formats(int fd, int type)
 
 int main(void)
 {
-    struct v4l2_capability caps = {0};
+    struct v4l2_capability caps = { .driver = {0} };
     int fd = open("/dev/video32", O_RDWR | O_NONBLOCK);
     if (fd < 0 || ioctl(fd, VIDIOC_QUERYCAP, &caps)) {
         perror("video32 query"); return 1;
