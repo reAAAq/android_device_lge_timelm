@@ -3,9 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include "../hardware/display/scanout.h"
-#include "../hardware/navigation/bar.h"
-#include "../hardware/input/navigation.h"
+#include "../../hardware/display/scanout.h"
+#include "../../hardware/navigation/bar.h"
+#include "../../hardware/input/navigation.h"
 
 static uint16_t frame[HEIGHT][WIDTH];
 enum { Stride = 4352 };

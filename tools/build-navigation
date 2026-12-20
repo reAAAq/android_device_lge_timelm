@@ -65,7 +65,7 @@ for path in ['e85/verify','e87/verify','e88/verify']:
 edit('e88/verify', r'frame=\[0,15\d\d\]\[720,1640\]', r'frame=\[0,0\]\[720,50\]')
 edit('e88/verify', 'bottom status bar', 'phone status bar')
 edit('e88/verify', 'bottom bar', 'phone bar')
-(harness/'e87/replay.cpp').write_text('#include "../../cm7/device/lge/timelm/tests/navigation.cpp"\n')
+(harness/'e87/replay.cpp').write_text('#include "../../cm7/device/lge/timelm/tests/display/navigation.cpp"\n')
 with (harness/'e88/verify').open('a') as f:
     f.write("""
 for x, code, state in [(180,158,0),(540,102,1),(900,139,2)]:

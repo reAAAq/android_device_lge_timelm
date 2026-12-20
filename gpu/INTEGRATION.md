@@ -64,8 +64,8 @@ separately. The earlier E10.7 bind mount is unnecessary.
 With the same build environment, run from the device directory
 
 ```sh
-./tests/palette/build
-for file in tests/display-planes.c tests/display-cadence.c gpu/window/rotation.c; do
+./tests/display/palette/build
+for file in tests/display/display-planes.c tests/display/display-cadence.c gpu/window/rotation.c; do
     aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -O2 -Wall -Werror -static \
         -Ihardware/display/drm "$file" -o "$OUT/$(basename "$file" .c)"
 done

@@ -36,7 +36,7 @@ static const struct plane *lookup(int fd, unsigned id)
     return NULL;
 }
 
-// Sample only the seven marked swatches in tests/palette/Palette.java.
+// Sample only the seven marked swatches in tests/display/palette/Palette.java.
 // Both values here precede the DPU's format unpacker.
 static int palette(int fd, unsigned id, const volatile uint16_t *src)
 {

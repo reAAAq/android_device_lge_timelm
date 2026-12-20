@@ -11,7 +11,7 @@ p.add_argument('installed', type=Path)
 p.add_argument('upgrade', type=Path)
 p.add_argument('rollback', type=Path)
 args = p.parse_args()
-board = Path(__file__).resolve().parents[1]
+board = Path(__file__).resolve().parents[2]
 
 
 def check(ok, msg):

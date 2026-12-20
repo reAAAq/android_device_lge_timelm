@@ -153,5 +153,5 @@ cm7/device/lge/timelm/tools/build-navigation >nav.log 2>&1
 
 Use the lab's sign-split with a matching source manifest. For split-to-split
 updates, verify both whole-file signatures first and then check the pair
-using tests/check-navigation-ota.py with the installed partition manifest,
+using tests/display/check-navigation-ota.py with the installed partition manifest,
 upgrade ZIP and rollback ZIP, in that order.
