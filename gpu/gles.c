@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Build twice: fixed-function ES 1.1 and programmable ES 2.0. */
+#include <EGL/egl.h>
+#if ES == 1
+#include <GLES/gl.h>
+#include <GLES/glext.h>
+#elif ES == 2
+#include <GLES2/gl2.h>
+#else
+#error Select ES=1 or ES=2
+#endif
+#include "kgsl.h"
+#include "pattern.h"
+
+#define EGL_OK(call) do { if (!(call)) { \
+    fprintf(stderr, "%s failed: EGL %#x\n", #call, eglGetError()); exit(1); } } while (0)
+
+static void check_gl(const char *step)
+{
+    GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+        fprintf(stderr, "%s failed: GL %#x\n", step, err);
+        exit(1);
+    }
+}
+
+static const GLfloat xy[] = {-1,-1, 1,-1, -1,1};
+static const GLubyte rgb[] = {255,0,0,255, 0,255,0,255, 0,0,255,255};
+
+#if ES == 1
+static void draw(void)
+{
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, xy);
+    glColorPointer(4, GL_UNSIGNED_BYTE, 0, rgb);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDisableClientState(GL_COLOR_ARRAY);
+    glDisableClientState(GL_VERTEX_ARRAY);
+}
+#else
+static GLuint shader(GLenum type, const char *src)
+{
+    GLuint id = glCreateShader(type);
+    glShaderSource(id, 1, &src, NULL);
+    glCompileShader(id);
+    GLint ok;
+    glGetShaderiv(id, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[1024] = {0};
+        glGetShaderInfoLog(id, sizeof(log), NULL, log);
+        fprintf(stderr, "Compile: %s\n", log);
+        exit(1);
+    }
+    return id;
+}
+
+static void draw(void)
+{
+    GLuint vs = shader(GL_VERTEX_SHADER,
+        "#version 100\nattribute vec2 pos; attribute vec4 color;"
+        "varying mediump vec4 c; void main(){c=color; gl_Position=vec4(pos,0.,1.);}");
+    GLuint fs = shader(GL_FRAGMENT_SHADER,
+        "#version 100\nvarying mediump vec4 c; void main(){gl_FragColor=c;}");
+    GLuint p = glCreateProgram();
+    glAttachShader(p, vs);
+    glAttachShader(p, fs);
+    glBindAttribLocation(p, 0, "pos");
+    glBindAttribLocation(p, 1, "color");
+    glLinkProgram(p);
+    GLint ok;
+    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[1024] = {0};
+        glGetProgramInfoLog(p, sizeof(log), NULL, log);
+        fprintf(stderr, "Link: %s\n", log);
+        exit(1);
+    }
+    glUseProgram(p);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, xy);
+    glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, rgb);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glUseProgram(0);
+    glDeleteProgram(p);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+}
+#endif
+
+int main(void)
+{
+    setbuf(stdout, NULL);
+    EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    EGL_OK(d != EGL_NO_DISPLAY);
+    EGLint major, minor;
+    EGL_OK(eglInitialize(d, &major, &minor));
+    printf("EGL %d.%d %s\n", major, minor, eglQueryString(d, EGL_VENDOR));
+    EGL_OK(eglBindAPI(EGL_OPENGL_ES_API));
+    const EGLint attrs[] = {
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+        EGL_RENDERABLE_TYPE, ES == 1 ? EGL_OPENGL_ES_BIT : EGL_OPENGL_ES2_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_NONE,
+    };
+    EGLConfig config;
+    EGLint count;
+    EGL_OK(eglChooseConfig(d, attrs, &config, 1, &count));
+    EGL_OK(count == 1);
+    const EGLint size[] = {EGL_WIDTH, SIDE, EGL_HEIGHT, SIDE, EGL_NONE};
+    EGLSurface s = eglCreatePbufferSurface(d, config, size);
+    EGL_OK(s != EGL_NO_SURFACE);
+    const EGLint version[] = {EGL_CONTEXT_CLIENT_VERSION, ES, EGL_NONE};
+    EGLContext ctx = eglCreateContext(d, config, EGL_NO_CONTEXT, version);
+    EGL_OK(ctx != EGL_NO_CONTEXT);
+    EGL_OK(eglMakeCurrent(d, s, s, ctx));
+    const char *renderer = (const char *)glGetString(GL_RENDERER);
+    const char *api = (const char *)glGetString(GL_VERSION);
+    check_gl("strings");
+    if (!renderer || !api) return 1;
+    printf("ES%d request: %s\nGL_RENDERER=%s\n", ES, api, renderer);
+    if (!strstr(renderer, "zink") || !strstr(renderer, "Turnip") ||
+        !strstr(renderer, "650") || (ES == 1 && !strstr(api, "1.1")) ||
+        (ES == 2 && !strstr(api, "OpenGL ES 2.") && !strstr(api, "OpenGL ES 3."))) {
+        fprintf(stderr, "Unexpected GLES implementation\n");
+        return 1;
+    }
+    require_kgsl();
+    glViewport(0, 0, SIDE, SIDE);
+    glDisable(GL_DITHER);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    draw();
+    check_gl("draw");
+    uint8_t pixels[FRAME] = {0};
+    glReadPixels(0, 0, SIDE, SIDE, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    check_gl("readback");
+    int result = verify_pixels(ES == 1 ? "Fixed function" : "GLSL ES 100", pixels);
+    EGL_OK(eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+    EGL_OK(eglDestroyContext(d, ctx));
+    EGL_OK(eglDestroySurface(d, s));
+    EGL_OK(eglTerminate(d));
+    if (!result) printf("PASS E10.3 GLES%d offscreen\n", ES);
+    return result;
+}
