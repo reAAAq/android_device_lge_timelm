@@ -39,7 +39,7 @@ def main():
     props = (system/"build.prop").read_text().splitlines()
     for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
                "ro.build.version.release=4.0.4", "ro.build.version.sdk=15",
-               "ro.config.disable_hw_accel=true", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
+               "ro.sf.lcd_density=480", "ro.radio.noril=true"):
         require(kv in props, kv)
     require(any(line.startswith("ro.cm.version=9.") for line in props), "CM version")
     for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
@@ -80,7 +80,12 @@ def main():
     gpu = "ro.opengles.version=131072" in props
     require(gpu == manifest.is_file(), "GPU product and local runtime disagree")
     require(gpu == (system/"lib/egl/libGLES_timelm.so").exists(), "EGL client selection")
+    require("ro.config.disable_hw_accel=true" not in props, "HWUI globally disabled")
+    require((system/"lib/libhwui.so").is_file(), "hardware renderer")
+    require(b"libhwui.so" in (system/"lib/libandroid_runtime.so").read_bytes(), "HWUI JNI")
     if gpu:
+        require("debug.timelm.hwui=apps" in props and "debug.timelm.sf=gpu" in props, "GPU policy")
+        require(b"debug.timelm.sf" in (system/"lib/libEGL.so").read_bytes(), "EGL compositor selection")
         require((system/"lib/egl/egl.cfg").read_text().splitlines() ==
                 ["0 0 android", "0 1 timelm"], "software fallback and hardware EGL")
         require(b"socket timelm_gpu seqpacket 0666 root root" in ramdisk["init.timelm.rc"][1],
