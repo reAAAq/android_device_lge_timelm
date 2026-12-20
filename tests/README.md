@@ -16,6 +16,14 @@ Run it with consent. It retains only signal statistics. `TimelmNetwork`
 needs an already joined network and tests DNS and a TCP connection to
 example.com. Passing `cycle` also disconnects and reconnects Wi-Fi.
 
+The same JAR also provides `TimelmWifi` for a scan through WifiService,
+`TimelmBluetooth status` for a read-only adapter check, and
+`TimelmBluetooth inquiry` for an off → on → inquiry → cancel → off cycle.
+When the adapter is already on, `TimelmDiscovery` performs only the
+inquiry. It checks A2DP connection states before starting and prints
+no Bluetooth device identifiers. Allow the H4 service to finish shutdown
+before checking rfkill and the disappearance of hci0.
+
 ## Historical CM7 procedures
 
 The remaining notes describe the older engineering image. See

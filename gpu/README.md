@@ -1,4 +1,9 @@
-# Adreno 650 offscreen bring-up
+# Adreno 650 on CM9
+
+See the [CM9 product build](../README.md#optional-app-gpu-runtime) for the
+per-app EGL service. The earlier CM7 procedures below describe the backend
+and standalone tests. Keep the standalone trial separate from the system
+EGL driver.
 
 E10.0–E10.3 exercise the **ARM64 rendering backend** on a running timelm
 CM7 engineering image. The board's normal system build does not depend
