@@ -25,6 +25,18 @@ case "$(getprop ro.sf.lcd_density)" in
     480) geometry='1080x2460 stride=1088' ;;
     *) geometry=invalid ;;
 esac
+if [ "$(getprop ro.miui.ui.version.name)" = V4 ]; then
+    service check miui.shell
+    if ! service check miui.shell | grep -q ': found' ||
+       ! pidof com.miui.home ||
+       tr '\000' '\n' </run/main.log | grep -Eq 'Waiting for service miui.shell|prepare back up failed' ||
+       tr '\000' '\n' </run/system.log | grep -q 'ANR in com.miui.home'; then
+        echo 'FAIL MIUI Home or shell service'
+        poweroff -f
+        exit 1
+    fi
+    echo 'PASS MIUI Home and shell service'
+fi
 if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger &&
    grep -Fxq "PASS virtual RGBX8888 $geometry alternating" /data/e84/kms.log &&
    grep -q 'h/w composer present and enabled' /run/check-display &&

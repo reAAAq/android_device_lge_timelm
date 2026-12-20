@@ -88,7 +88,7 @@ def check_packages():
 
 @lru_cache(None)
 def library(name):
-    path = system / 'lib' / name
+    path = system / name if '/' in name else system / 'lib' / name
     data = path.read_bytes()
     require(data[:6] == b'\x7fELF\x01\x01' and data[18:20] == b'\x28\x00', name)
     output = subprocess.check_output(['readelf', '--dyn-syms', '--wide', '-d', path],
@@ -111,7 +111,8 @@ def library(name):
 def check_native():
     # ICS resolves against direct dependencies. A symbol match alone
     # cannot verify the behavior of a JNI implementation.
-    for name in ['libjni_resource_drm.so', 'libshell.so', 'libshell_jni.so']:
+    for name in ['libjni_resource_drm.so', 'libshell.so', 'libshell_jni.so',
+                 'libshellservice.so', 'xbin/shelld']:
         deps, exports, imports = library(name)
         require(deps and imports, 'missing dynamic table for ' + name)
         missing = imports - exports.union(*(library(dep)[1] for dep in deps))
@@ -126,6 +127,7 @@ def check_image():
     paths += ['framework/' + name for name in ['framework.jar', 'services.jar', 'android.policy.jar',
               'framework-res.apk', 'framework-miui-res.apk', 'miui-framework.jar', 'timelm-miui.jar']]
     paths += ['app/' + name + '.apk' for name in apps]
+    paths += ['lib/libshellservice.so', 'xbin/shelld']
     for rel in paths:
         data = subprocess.check_output(['debugfs', '-R', 'cat /' + rel, product / 'system.img'],
                                        stderr=subprocess.PIPE)
