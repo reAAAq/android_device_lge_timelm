@@ -17,7 +17,10 @@ on the existing userdata volume.
   counts. [Extension selection](miui/extensions.py) retains the additional
   396 framework, 322 policy and 15 service classes supplied only as DEX.
   Javac sees generated signatures. Dalvik loads the real implementations
-  in `timelm-miui.jar` on the boot class path.
+  in `timelm-miui.jar` on the boot class path. The runtime lets
+  `MiuiResources` extend `Resources.Theme` and override `newTheme()`.
+  The SDK view keeps the two API 15 `final` qualifiers. Both platform API
+  checks run against the existing CM9 reference files.
 - **M2** adds the resource package, Android framework and SettingsProvider
   overlays, shared Java library, stock theme assets, MIUI Home, System UI,
   Settings and Theme Manager. Other apps and the native graphics stack
@@ -32,7 +35,8 @@ separate runtime testing. The [CM9 hardware results](VALIDATION.md) and
 
 Use a dedicated empty work directory on a filesystem supporting user
 namespace overlay mounts. Install Git, Python 3.10+, bubblewrap with
-`--overlay`, util-linux and e2fsprogs. The legacy build root needs Java
+`--overlay` and `--tmp-overlay`, util-linux, binutils and e2fsprogs. The
+legacy build root needs Java
 6 at `/usr/lib/jvm/java-6-openjdk-amd64`, Python 2.7, GNU Make 3.81,
 32-bit host libraries and the standard Android 4 build dependencies.
 The unmodified CM9 checkout must include `frameworks/base` at
@@ -48,6 +52,7 @@ git clone --single-branch -b android-4.0.4/miui-v4 \
 "$T/miui/prepare"
 "$T/miui/make"
 python3 -B "$T/miui/check.py"
+"$T/miui/smoke"
 ```
 
 For an offline builder set `MIRROR` to a directory containing the four
@@ -59,10 +64,19 @@ uses the parent branch's local `gpu/.out/apps` layout.
 
 ## Host checks
 
-The output directory is `$WORK/out/target/product/timelm`. The checks
-read the ramdisk, verify ARM HALs and the staged GPU runtime when present,
-resolve DEX field and method references, inspect APK manifests and resource
-IDs, and compare selected installed files against the raw ext4 `system.img`.
-They do not execute Android or exercise JNI. The generated `userdata.img`
-is a build fixture. Keep it off the device. A hardware boot image still
-requires the existing external kernel, modules and device-specific helpers.
+The output directory is `$WORK/out/target/product/timelm`.
+[check.py](miui/check.py) compares the generated API with CM9, reads the
+ramdisk, verifies ARM HALs, native imports and any staged GPU runtime,
+resolves DEX member references, inspects APK manifests and resources,
+and reads selected files back from the raw ext4 `system.img`.
+
+[smoke](miui/smoke) uses the host Dalvik built by CM9. It loads platform
+extensions in one VM and gives each MIUI app its own VM. It checks the
+theme override and calls `Configuration.needNewResources` with Android,
+CM and MIUI flags. Class loading does not initialize app components or
+exercise ARM JNI. The host VM can report a 44-byte LinearAlloc warning
+at shutdown. The same warning occurred when loading stock CM9 Settings.
+
+The generated `userdata.img` is a build fixture. Keep it off the device.
+A hardware boot image still requires the existing external kernel,
+modules and device-specific helpers.
