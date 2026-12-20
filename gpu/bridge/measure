@@ -1,0 +1,65 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# BusyBox shell, root engineering session. No changes to charger, clocks or display.
+set -eu
+cd "$(dirname "$0")"
+power=/sys/class/power_supply
+gpu=/sys/class/kgsl/kgsl-3d0
+daemon=
+client=
+cleanup() {
+    if [ -n "$client" ]; then kill "$client" 2>/dev/null || :; wait "$client" || :; fi
+    if [ -n "$daemon" ]; then kill "$daemon" 2>/dev/null || :; wait "$daemon" || :; fi
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+echo "phase,t,usb_uv,usb_ua,bat_uv,discharge_ua,bat_decic,gpu_mc,brightness,busy_us,total_us,shadow_uah" >power.csv
+sample() {
+    phase=$1
+    seconds=$2
+    echo "sampling $phase"
+    read -r busy total < "$gpu/gpubusy"
+    read -r start rest </proc/uptime
+    stop=$((${start%.*}+seconds))
+    while :; do
+        read -r t rest </proc/uptime
+        [ "${t%.*}" -lt "$stop" ] || break
+        read -r uv < "$power/usb/voltage_now"
+        read -r ua < "$power/usb/input_current_now"
+        read -r bv < "$power/bms/voltage_now"
+        read -r ba < "$power/bms/current_now"
+        read -r bt < "$power/battery/temp"
+        read -r gt < "$gpu/temp"
+        read -r light < /sys/class/backlight/panel0-backlight/actual_brightness
+        read -r busy total < "$gpu/gpubusy"
+        read -r shadow < "$power/bms/charge_counter_shadow"
+        echo "$phase,$t,$uv,$ua,$bv,$ba,$bt,$gt,$light,$busy,$total,$shadow" >>power.csv
+        [ "$bt" -lt 430 ] && [ "$gt" -lt 85000 ] || exit 1
+        /bin/usleep 240000
+    done
+}
+load() {
+    LD_LIBRARY_PATH="$PWD" ./cm7-load "$1" "$(($2+4))" &
+    client=$!
+    /bin/sleep 2
+    sample "$1" "$2"
+    wait "$client"
+    client=
+}
+sample off 22
+/bin/sh ./serve >power-daemon.log 2>&1 &
+daemon=$!
+/bin/sleep 2
+kill -0 "$daemon"
+sample idle 22
+load hold 22
+load draw 40
+load copy 40
+/bin/sleep 3
+sample released 22
+kill "$daemon"
+wait "$daemon"
+daemon=
+/bin/sleep 2
+sample off_after 22
+echo "PASS power sequence"
