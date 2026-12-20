@@ -22,7 +22,9 @@ $(TIMELM_EVENT_HUB): $(TARGET_DEVICE_DIR)/init/event_clock.h
 # BlueZ writes the requested scan mode again after btd_adapter_start().
 TIMELM_BT_OBJ := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libbluetoothd_intermediates
 TIMELM_BLUEZ := external/bluetooth/bluez/src
-$(TIMELM_BT_OBJ)/adapter.o: $(TIMELM_BT_OBJ)/timelm-adapter.c
+TIMELM_BT_CC := $(TARGET_DEVICE_DIR)/bluetooth/compile-adapter
+$(TIMELM_BT_OBJ)/adapter.o: $(TIMELM_BT_OBJ)/timelm-adapter.c $(TIMELM_BT_CC)
+$(TIMELM_BT_OBJ)/adapter.o: override PRIVATE_CC := $(TIMELM_BT_CC) $(TIMELM_BLUEZ)/adapter.c $(TIMELM_BT_OBJ)/timelm-adapter.c $(TARGET_CC)
 $(TIMELM_BT_OBJ)/adapter.o: override PRIVATE_DEBUG_CFLAGS += -I$(TIMELM_BLUEZ)
 $(TIMELM_BT_OBJ)/timelm-adapter.c: $(TIMELM_BLUEZ)/adapter.c $(TARGET_DEVICE_DIR)/AndroidBoard.mk
 	@mkdir -p $(dir $@)

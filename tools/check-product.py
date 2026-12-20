@@ -70,6 +70,9 @@ def main():
     for path in inputs.glob("*.P"):
         if path.name != "EventHub.P":
             require("init/event_clock.h" not in path.read_text(), path.name)
+    bluez = product/"obj/SHARED_LIBRARIES/libbluetoothd_intermediates"
+    require("timelm-adapter.c" in (bluez/"adapter.P").read_text(), "BlueZ power ordering")
+    require((system/"etc/permissions/android.hardware.bluetooth.xml").exists(), "Bluetooth feature")
     img = product/"system.img"
     require(img.stat().st_size == 1192992768, "raw system_a size")
     with img.open("rb") as f:
