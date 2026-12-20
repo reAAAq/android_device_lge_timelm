@@ -15,6 +15,20 @@ def emit(rel, text):
         path.write_text(text)
 
 
+# MiuiResources overrides newTheme and subclasses Theme inside the platform.
+# Keep both closed to SDK clients, as in API 15. Generate the SDK view from
+# the merged source so every other declaration follows the actual runtime.
+resources = 'android/content/res/Resources.java'
+framework = Path('frameworks/base')
+sdk = (stage / framework / 'core/java' / resources).read_text()
+for declaration in ('class Theme {', 'Theme newTheme() {'):
+    internal = 'public ' + declaration
+    public = 'public final ' + declaration
+    if sdk.count(internal) != 1 or public not in (base / framework / 'core/java' / resources).read_text():
+        raise ValueError('Unexpected theme declaration: ' + declaration)
+    sdk = sdk.replace(internal, public)
+emit(framework / 'miui-sdk' / resources, sdk)
+
 for module in ['', 'policy', 'services/java', 'cmds/pm',
                'packages/SettingsProvider', 'packages/VpnDialogs']:
     rel = Path('frameworks/base') / module / 'Android.mk'
@@ -29,6 +43,8 @@ for module in ['', 'policy', 'services/java', 'cmds/pm',
         # ICS droiddoc drops LOCAL_CLASSPATH when it builds the list of
         # non-host libraries. Its static inputs are relative to LOCAL_PATH.
         docs = 'LOCAL_STATIC_JAVA_LIBRARIES += ../../vendor/timelm-miui/headers.jar\n'
+        docs += (f'LOCAL_SRC_FILES := $(subst core/java/{resources},'
+                 f'miui-sdk/{resources},$(LOCAL_SRC_FILES))\n')
         text = text.replace('include $(BUILD_DROIDDOC)', docs + 'include $(BUILD_DROIDDOC)')
     emit(rel, text)
 
