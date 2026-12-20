@@ -68,3 +68,16 @@ end = text.index('return inode_num;', start)
 if 'dentry->rec_len = len - offset;' not in text[start:end] or end - start > 300:
     raise ValueError('unexpected make_ext4fs directory padding')
 emit(contents, text[:start] + 'dentry->rec_len += len - offset;\n\n\t' + text[end:])
+
+# A temporary sp<IBinder> can release JavaBBinder's global reference before
+# the VM consumes the JNI result. Local services need a caller-owned local
+# reference, just as the remote proxy branch already returns.
+binder = framework / 'core/jni/android_util_Binder.cpp'
+text = (base / binder).read_text()
+start = text.index('jobject javaObjectForIBinder(')
+end = text.index('AutoMutex _l(mProxyLock);', start)
+local = text[start:end]
+if local.count('return object;') != 1 or 'JavaBBinder*' not in local:
+    raise ValueError('unexpected local Binder conversion')
+emit(binder, text[:start] + local.replace('return object;',
+                                         'return env->NewLocalRef(object);') + text[end:])
