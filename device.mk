@@ -19,3 +19,5 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
 
 PRODUCT_PACKAGES += lights.timelm
+
+PRODUCT_PACKAGES += timelm-adbd
