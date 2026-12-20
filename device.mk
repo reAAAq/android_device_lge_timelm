@@ -27,7 +27,7 @@ PRODUCT_PACKAGES += dhcpcd
 PRODUCT_COPY_FILES += \
     device/lge/timelm/hardware/wifi/load:system/bin/timelm-wifi \
     device/lge/timelm/configs/wifi/wpa_supplicant.conf:system/etc/wifi/wpa_supplicant.conf \
-    frameworks/base/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
+    frameworks/native/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml
 
 PRODUCT_PACKAGES += timelm-wifi-watch
 
@@ -39,7 +39,7 @@ PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default
 TIMELM_FEATURES := touchscreen sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
 PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
-    frameworks/base/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
+    frameworks/native/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/configs/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
