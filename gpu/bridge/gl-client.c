@@ -369,10 +369,29 @@ void glTexSubImage2D(GLenum t, GLint level, GLint x, GLint y, GLsizei w, GLsizei
 void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type, void *p)
 {
     uint32_t n = image_bytes(w,h,f,type,state->pack);
-    if (!p || n > REGION) { fail_gl(GL_INVALID_VALUE); return; }
-    call(READ_PIXELS, ARGS(x,y,w,h,f,type,state->pack),NULL,0);
-    if (answer.bytes != n) { fail_gl(GL_INVALID_OPERATION); return; }
-    memcpy(p, output, n);
+    if (!p || n == UINT32_MAX) { fail_gl(GL_INVALID_VALUE); return; }
+    /* The 1088 x 2460 RGBA capture exceeds our shared reply area.
+     * Keep GL_PACK_ALIGNMENT between batches, without padding the final row. */
+    GLsizei rows = h;
+    uint32_t pitch = 0;
+    if (n > REGION) {
+        uint32_t row = image_bytes(w,1,f,type,state->pack);
+        pitch = (row + state->pack - 1) & ~(state->pack - 1);
+        if (!pitch || pitch > REGION || y > INT32_MAX - (h-1)) {
+            fail_gl(GL_INVALID_VALUE);
+            return;
+        }
+        rows = REGION / pitch;
+    }
+    GLsizei first = 0;
+    do {
+        GLsizei count = h-first < rows ? h-first : rows;
+        uint32_t size = image_bytes(w,count,f,type,state->pack);
+        call(READ_PIXELS, ARGS(x,y+first,w,count,f,type,state->pack),NULL,0);
+        if (answer.bytes != size) { fail_gl(GL_INVALID_OPERATION); return; }
+        memcpy((uint8_t *)p + (size_t)first*pitch, output, size);
+        first += count;
+    } while (first < h);
 }
 
 void glShaderSource(GLuint shader, GLsizei count, const GLchar **text, const GLint *lengths)
