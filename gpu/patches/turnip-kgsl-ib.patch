@@ -1,0 +1,15 @@
+--- a/src/freedreno/vulkan/tu_cs.h
++++ b/src/freedreno/vulkan/tu_cs.h
+@@ -301 +301,11 @@ tu_cs_get_space(const struct tu_cs *cs)
+-   return cs->end - cs->cur;
++   /* KGSL rejects IBs longer than 0xfffff dwords. Its page-aligned BO
++    * can be larger than the size requested by tu_cs_reserve_space().
++    * Limit the current entry on both new and recycled BOs. Let the
++    * regular reserve path split packets and re-emit conditionals.
++    */
++   uint32_t available = cs->end - cs->cur;
++   if (cs->mode != TU_CS_MODE_GROW)
++      return available;
++   const uint32_t emitted = tu_cs_get_size(cs);
++   const uint32_t limit = 0x0fffff;
++   return emitted < limit ? MIN2(available, limit - emitted) : 0;
