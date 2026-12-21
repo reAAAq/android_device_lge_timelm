@@ -21,9 +21,9 @@ int main(void)
             crtc.mode.hdisplay!=1080 || crtc.mode.vdisplay!=2460) continue;
         const struct plane *fb=lookup(fd,crtc.fb_id);
         if (!fb || read_access(fb,1)) { perror("map active plane"); return 1; }
-        fprintf(stderr,"fb=%u 1080x2460 pitch=%u RGBX\n",fb->id,fb->pitch);
-        static uint8_t image[2460][1080*4];
-        for (unsigned y=0;y<2460;y++)
+        fprintf(stderr,"fb=%u 720x1640 pitch=%u RGBX\n",fb->id,fb->pitch);
+        static uint8_t image[1640][720*4];
+        for (unsigned y=0;y<1640;y++)
             memcpy(image[y],fb->base+y*fb->pitch,sizeof(image[y]));
         if (read_access(fb,0)) return 1;
         return fwrite(image,1,sizeof(image),stdout)!=sizeof(image) || fflush(stdout)!=0;

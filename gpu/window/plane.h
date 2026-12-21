@@ -33,8 +33,8 @@ static const struct plane *lookup(int fd, unsigned id)
         if (cache[i].id) continue;
         struct drm_mode_fb_cmd fb={.fb_id=id};
         if (ioctl(fd,DRM_IOCTL_MODE_GETFB,&fb)<0 || !fb.handle ||
-            fb.width!=1080 || fb.height!=2460 || fb.bpp!=32 ||
-            fb.pitch!=4352) return NULL;
+            fb.width!=720 || fb.height!=1640 || fb.bpp!=32 ||
+            fb.pitch!=2944) return NULL;
         struct drm_prime_handle p={.handle=fb.handle,.flags=DRM_CLOEXEC};
         if (ioctl(fd,DRM_IOCTL_PRIME_HANDLE_TO_FD,&p)<0) return NULL;
         void *ptr=mmap(NULL,fb.pitch*fb.height,PROT_READ,MAP_SHARED,p.fd,0);

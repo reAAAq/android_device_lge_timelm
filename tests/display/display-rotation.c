@@ -46,9 +46,9 @@ int main(int argc, char **argv)
             if (!fb || read_access(fb,1)) return 1;
             ++software;
             dark=0;
-            for (int y=180;y<2280;y+=60) {
+            for (int y=120;y<1520;y+=40) {
                 const uint32_t *row=(const uint32_t *)(fb->base+y*fb->pitch);
-                for (int x=30;x<1080;x+=60) dark+=!(row[x]&0x00f8f8f8);
+                for (int x=20;x<720;x+=40) dark+=!(row[x]&0x00f8f8f8);
             }
             if (read_access(fb,0)) return 1;
             if (dark>=624) ++blank;
