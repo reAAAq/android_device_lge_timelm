@@ -32,7 +32,7 @@ def validate(image):
     command = [host/'ld-linux-x86-64.so.2', '--library-path', host, host/'fsck.erofs']
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)/'vendor'
-        subprocess.run(command + ['--no-preserve-owner', '--extract='+str(root), image], check=True)
+        subprocess.run(command + ['--preserve-perms', '--no-preserve-owner', '--extract='+str(root), image], check=True)
         got = {}
         for f in root.rglob('*'):
             if f.is_symlink() or not (f.is_dir() or f.is_file()):
