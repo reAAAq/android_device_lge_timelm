@@ -1,4 +1,4 @@
-# Rear camera on API 17
+# Rear camera on API 19
 
 The Android camera service loads `camera.timelm.so` from `/system/lib/hw`.
 This HAL1 module exposes the rear sensor as ID 0, with a 90 degree mount.
@@ -10,24 +10,26 @@ restarts preview. JPEG quality and rotation are configurable.
 
 ## Camera app and desktop entry
 
-The normal platform build installs `/system/app/Camera.apk`. Its app ID
-is `com.android.camera`. The `.Camera` launcher alias opens
-`.CameraActivity`. The app also handles standard and secure still-photo
-and capture intents. It uses the CM10.1 Camera and Gallery2 sources with
-the device's preview and teardown changes. The build keeps Gallery2's
-resource namespace for XML references and renames the final APK package.
+The CM11 build installs `/system/app/Camera2.apk` alongside Gallery2.
+The package is `com.android.camera2`. Its `com.android.camera.CameraLauncher`
+alias opens the viewfinder. Camera2 also resolves the still, video and
+secure capture intents checked by `TimelmCameraEntries`.
 
-On early builds, Gallery2 could remember that no camera was available
-and disable the old launcher alias. The standalone app is independent
-of that saved state. CM10.1 and ColorOS build Gallery2 with a generated
-gallery-only manifest. MIUI V5 keeps MiuiGallery. Neither the installer
-nor init changes package settings in user data.
+Run `tools/check-camera.py` with the product system directory after the
+build. Use [the API 19 probes](../tests/README.md) on the device. The name
+Camera2 here identifies the platform application. Its camera connection
+still uses the HAL1 module.
 
-After building, use `tools/check-camera.py` with the extracted system
-directory as its argument. On the phone, run `TimelmCameraEntries`
-from the jar produced by `tests/build-api17` to check package resolution
-for user 0. See [the preview checks](../tests/README.md) for the three UI
-paths. The API test below decodes the captured JPEG in memory.
+## Video recording
+
+The HAL timestamps preview frames with the monotonic clock and converts
+them to I420. It retains each submitted buffer until the recorder returns
+it. The KitKat AVC software component in `hardware/media` uses the platform
+encoder implementation with a Baseline level 3 profile and VGA port sizes.
+These settings apply only to the device component. The platform source and
+the stock Google codec remain unchanged. The camcorder profile pairs this
+video with mono AAC at 48 kHz. See [the recording results](VALIDATION.md)
+for observed frame counts and durations.
 
 ## Device requirements
 
@@ -50,7 +52,7 @@ with the HAL class. Its [initialization](https://github.com/LineageOS/android_ha
 retains the module and enumerates camera IDs. An application opens a
 device for a [session](https://github.com/LineageOS/android_hardware_lge/blob/9871ae2879ba56e73d22da3264aa5d6372542a70/aidl/camera/device/CameraDeviceSession.cpp#L1349-L1387).
 
-CM10.1 follows that lifecycle with its existing HAL1 socket transport.
+CM11 follows that lifecycle with its existing HAL1 socket transport.
 The supervisor starts one arm64 child after dropping privileges. The child
 loads CamX, enumerates S5KGW1 and waits for a request. Enumeration briefly
 powers the sensor for identification and then powers it down. It does not
@@ -75,36 +77,23 @@ initialization cost again.
 The 30 fps AE setting is a request. Actual preview cadence depends on
 lighting, CamX and the consumer. The HAL1 focus mode is fixed from the
 app's perspective. The vendor preview template manages continuous focus.
-Touch focus, manual controls, other cameras, recording, flash and full
+Touch focus, manual controls, other cameras, flash and full
 sensor resolution are outside this implementation.
 
 ## Build and on-device check
 
 Build the worker on a current host with Android NDK r27 and Python 3
-before running the CM10.1 build. Set `ANDROID_NDK_HOME` to the NDK root.
+before running the CM11 build. Set `ANDROID_NDK_HOME` to the NDK root.
 The worker and process-local properties go into the ignored `out/camera`
 directory in the device tree. Keep the two files together when copying
 to a separate build machine. The selected binary dependencies live in the vendor checkout.
 
-The following check opens the rear camera, receives NV21 callbacks and
-decodes a JPEG in RAM and resumes preview. Run only when the
-phone is pointed at a suitable test target. No image leaves the phone.
+Run the installed test package so KitKat AppOps can resolve the caller.
+Use a controlled test scene and obtain consent for capture. Follow the
+[KitKat instrumentation instructions](../tests/README.md#rear-camera) for
+the `Camera`, `Reopen` and `RecordWithMic` probes.
 
-```sh
-# From device/lge/timelm with JDK 11 and SDK build-tools 29.0.2
-mkdir -p out/camera-check/classes
-javac --release 7 -cp "$ANDROID_HOME/platforms/android-29/android.jar" \
-    -d out/camera-check/classes tests/framework/TimelmCamera.java tests/framework/TimelmReopen.java
-"$ANDROID_HOME/build-tools/29.0.2/dx" --dex \
-    --output=out/camera-check/rear.jar out/camera-check/classes
-adb push out/camera-check/rear.jar /data/local/tmp/timelm-rear.jar
-adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmCamera'
-# Optional rapid reopen test with one frame per session
-adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmReopen'
-adb shell rm /data/local/tmp/timelm-rear.jar
-```
-
-## V60 LAO rev 1.02 validation
+## Historical CM10.1 results on LAO rev 1.02
 
 The engineering build at `da6c952` passed default make, product and ext4
 checks, ARM64 virtual boot, Recovery dry run and on-device partition
