@@ -1,0 +1,30 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Only the verified timelm split installer writes the A slot.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+stage=$(realpath "${1:?PatchROM workspace}")
+cd "$stage"
+sha256sum -c OTA.sha256
+grep -Fq 'Use the timelm split package' installer.txt
+mkdir images
+cd images
+unzip -q ../out/target_files.zip 'SYSTEM/*' 'BOOTABLE_IMAGES/boot.img' 'META/apkcerts.txt'
+mv SYSTEM system
+mkdir rev102-empty-dtbo
+mv BOOTABLE_IMAGES/boot.img rev102-empty-dtbo/
+cmp rev102-empty-dtbo/boot.img ../packed/rev102-empty-dtbo/boot.img
+cp ../packed/{ramdisk.cpio.gz,system-map,vendor-map} .
+cp --sparse=always "${WORK:?}/out/target/product/timelm/vendor.img" .
+python3 -B "$here/../tools/check-vendor.py" vendor.img
+python3 -B "$here/../tools/check-camera.py" system
+bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
+    --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$WORK/out" /mnt \
+    --bind "$PWD" /tmp/images --clearenv --chdir /tmp/images \
+    --setenv PATH /mnt/host/linux-x86/bin:/usr/bin:/bin --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib \
+    make_ext4fs -l 1192992768 -a system -S /mnt/target/product/timelm/root/file_contexts system.img system
+test "$(stat -c %s system.img)" = 1192992768
+e2fsck -pf system.img >normalize.log 2>&1 || test $? = 1
+e2fsck -fn system.img >e2fsck.log 2>&1
+sha256sum rev102-empty-dtbo/boot.img ramdisk.cpio.gz system.img vendor.img system-map vendor-map >SHA256SUMS
+sha256sum -c SHA256SUMS
