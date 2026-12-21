@@ -4,6 +4,8 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+import subprocess
+import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
@@ -58,4 +60,5 @@ for name, spec in [('boot', (100663296, b'ANDROID!', 0)), ('system', (1192992768
                    ('vendor', (375083008, b'\xe2\xe1\xf5\xe0', 1024))]:
     checks[name+'-source'] = checks.pop(name+'_a')
     checks[name+'-target'] = image(new[name], *spec)
+subprocess.run([sys.executable, recovery.parent/'tools/check-vendor.py', new['vendor']], check=True)
 package(str(args.prefix)+'.zip', checks, tools, new)

@@ -5,6 +5,8 @@ import argparse
 import gzip
 import hashlib
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 
@@ -124,6 +126,7 @@ def main():
         require((system/"bin/timelm-gpu").read_bytes() ==
                 (manifest.parents[2]/"bridge/start-apps").read_bytes(), "GPU launcher")
         print("PASS per-app EGL, ARM64 runtime and init socket")
+    subprocess.run([sys.executable, tree/"tools/check-vendor.py", product/"vendor.img"], check=True)
     img = product/"system.img"
     require(img.stat().st_size == 1192992768, "raw system_a size")
     with img.open("rb") as f:
