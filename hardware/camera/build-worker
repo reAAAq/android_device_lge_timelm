@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+cd "$(dirname "$0")"
+out=../../out/camera
+mkdir -p "$out"
+: "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to Android NDK r27}"
+set -- "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang
+test -x "$1"
+"$1" -std=gnu11 -Wall -Werror -fPIE -pie -Wl,-z,relro,-z,now -O2 -o "$out/worker" worker.c -ldl
+(cd "$out" && python3 ../../hardware/camera/properties.py)
