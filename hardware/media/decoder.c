@@ -23,6 +23,7 @@ struct queue {
 struct decoder {
     int video, ion;
     unsigned w, h, queued;
+    int empty_eos;
     struct queue coded, decoded;
 };
 
@@ -143,6 +144,7 @@ int venus_send(struct decoder *d, const void *src, size_t size, int64_t us, int 
         i=b.index;
     }
     if (size) memcpy(q->map[i][0].ptr,src,size);
+    if (eos) d->empty_eos=!size;
     return push(d,q,i,size,us,(config?CONFIG:0)|(eos?EOS:0)) ? -1 : 1;
 }
 
@@ -156,7 +158,9 @@ int venus_read(struct decoder *d, uint8_t *dst, size_t capacity, int64_t *us, in
     if (b.index>=q->count || (b.flags&V4L2_BUF_FLAG_ERROR)) return -1;
     *us=b.timestamp.tv_sec*1000000LL+b.timestamp.tv_usec;
     *eos=!!(b.flags&EOS);
-    if (!p[0].bytesused && *eos) return 2;
+    // Kona reports a full CAPTURE allocation even for an empty EOS packet.
+    // Avoid exporting the preceding picture again as a new video frame.
+    if (*eos && (d->empty_eos || !p[0].bytesused)) return 2;
     const unsigned w=d->w, h=d->h;
     if (p[0].data_offset || p[0].bytesused>q->length[0] ||
         p[0].bytesused<q->stride*(q->rows+h/2) || capacity<w*h*3/2) return -1;

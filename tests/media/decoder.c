@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
     unsigned pixels=hdr[1]*hdr[2], sent=0, got=0;
     uint8_t *bits=malloc(1024*1024), *img=malloc(pixels*3/2), *uv=malloc(pixels/2);
     unsigned pending=0;
-    int eos=0;
+    int eos=0, mismatch=0;
     for (int k=0; k<600 && !eos; ++k) {
         int64_t ts;
         int r=venus_read(d,img,pixels*3/2,&ts,&eos);
@@ -32,6 +32,7 @@ int main(int argc, char **argv) {
             }
             if (got>=sent || got>=120 || crc32(0,img,pixels)!=frames[got].y ||
                 crc32(0,uv,pixels/2)!=frames[got].uv || llabs(ts-got*1000000LL/30)>1) {
+                mismatch=1;
                 fprintf(stderr,"mismatch at %u pts=%lld\n",got,(long long)ts);
                 break;
             }
@@ -51,7 +52,7 @@ int main(int argc, char **argv) {
         if (venus_wait(d,sent<=120)) { perror("wait"); break; }
     }
     venus_close(d);
-    int ok=got==120 && eos;
+    int ok=!mismatch && sent==121 && got==120 && eos;
     printf("%s Venus %up sent=%u decoded=%u EOS=%d\n",ok?"PASS":"FAIL",hdr[2],sent,got,eos);
     return !ok;
 }
