@@ -1,0 +1,25 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run the complete default goal under the CM10.1 host toolchain.
+set -euo pipefail
+tree=$(cd "$(dirname "$0")/.." && pwd)
+cd "${WORK:?set WORK to an isolated directory}"
+mkdir -p home upper work out logs
+exec 9>build.lock
+flock -n 9
+test -s "$tree/gpu/.out/apps/SHA256SUMS"
+bwrap --unshare-all --die-with-parent --hostname timelm-builder \
+    --ro-bind "${ROOTFS:?}" / --dev /dev --proc /proc --tmpfs /tmp \
+    --bind "$PWD/home" /home/admin --overlay-src "${CM10:?}" \
+    --overlay "$PWD/upper" "$PWD/work" /src --bind "$PWD/out" /src/out \
+    --ro-bind "$tree" /src/device/lge/timelm \
+    --clearenv --setenv HOME /home/admin --setenv USER admin --setenv LOGNAME admin \
+    --setenv PATH /src/out/host/linux-x86/bin:/src/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.6/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+    --setenv JAVA_HOME /usr/lib/jvm/java-6-openjdk-amd64 --setenv LANG C --setenv LC_ALL C \
+    --setenv TZ UTC --setenv SHELL /bin/bash --setenv TERM dumb --setenv PYTHONDONTWRITEBYTECODE 1 \
+    --chdir /src /bin/bash --noprofile --norc -ec '
+    export TARGET_PRODUCT=cm_timelm TARGET_BUILD_VARIANT=eng TARGET_BUILD_TYPE=release
+    export TARGET_SIMULATOR=false ANDROID_BUILD_TOP=/src CM_BUILD=timelm CM_BUILDTYPE=RELEASE
+    export OUT=/src/out/target/product/timelm ANDROID_PRODUCT_OUT=/src/out/target/product/timelm
+    export ANDROID_HOST_OUT=/src/out/host/linux-x86
+    exec make "$@"' build "-j${JOBS:-16}" "$@"
