@@ -361,8 +361,13 @@ successful suspend count alone cannot establish residency or RTC wake.
 
 ## Built-in camera lifecycle
 
+Run `TimelmCameraEntries` with the API 17 test jar to verify the exported
+launcher, still, capture and secure intents. The check accepts user-installed
+camera apps and rejects duplicate camera targets from Gallery2.
+
 Run `tests/camera-preview` with `/bin/sh` on an awake phone. Use `lock`
-on the lock screen and `normal` from the unlocked launcher. Both open
+on the lock screen, `launcher` to exercise the app icon, or `normal` to
+resolve the still camera intent on the unlocked phone. All three open
 the real viewfinder briefly. Neither presses the shutter. The script
 checks successful window submissions and camera release on Back.
 After testing both entries check the system log for delayed pause errors
