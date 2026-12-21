@@ -31,6 +31,23 @@ def bindings(smali, generated):
                 mapping[old] = new
     return mapping, missing
 
+def seekbar_resources(root):
+    # The old OPPO IDs now refer to shortcut animation and selector inset.
+    # Use the same overlayable Android resources that CM AudioService reads.
+    seek = root / "oppo-framework.jar.out/smali/android/widget/OppoSeekBar.smali"
+    internal = root / "framework.jar.out/smali/com/android/internal"
+    source = seek.read_text()
+    for kind, name, old in (("bool", "config_safe_media_volume_enabled", "0xc0c0408"),
+                            ("integer", "config_safe_media_volume_index", "0xc0d0419")):
+        symbols = (internal / ("R$" + kind + ".smali")).read_text()
+        resource, = re.findall(r" " + name + r":I = (0x[0-9a-f]+)", symbols)
+        key = "const v1, " + old
+        if source.count(key) != 1:
+            raise ValueError("Unknown OPPO seek bar resources")
+        source = source.replace(key, "const v1, " + resource)
+    seek.write_text(source)
+
+
 def retarget(stage):
     root = stage / "smali"
     internal = "com/oppo/internal"
@@ -57,6 +74,7 @@ def retarget(stage):
         if source != updated:
             file.write_text(updated)
             count += 1
+    seekbar_resources(root)
     print("Updated", count, "classes using", len(ids), "mapped resource IDs")
     print("Symbols outside generated R.java", len(missing))
 
