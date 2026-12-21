@@ -37,6 +37,52 @@ below combine several KitKat bring-up builds. See the
 | Power | The temporary brightness override restored the original panel value. PowerManager slept and woke the screen. An app RTC_WAKEUP alarm fired within 2 ms of its deadline while awake. BatteryService reported USB power, a full battery and 30.3 °C on the final boot. |
 | USB | The host recognized NCM, MTP and authenticated FunctionFS ADB. After reconnect, a host-side MTP session opened, reported one store and closed successfully. |
 
+## KitKat frame pacing
+
+The installed images were `c0121a0` and `dfd7ad2`. Both used the same V60,
+1080 × 2460 display, USB supply, full battery and brightness setting 102.
+The [UI probe](../tests/README.md#matched-kitkat-ui-measurements) sampled
+two eight-second windows per scrolling scene. Each excludes the initial
+wait for motion. A run that landed in Settings.SubSettings was discarded
+and the entire comparison pass on the new build was repeated.
+
+| Measurement | Baseline | Updated |
+| --- | ---: | ---: |
+| Launcher updates per second during motion | 43.42 | 59.39 |
+| Launcher p95 interval | 33.93 ms | 17.80 ms |
+| Launcher intervals above 25 ms | 251 / 645 | 9 / 869 |
+| HWC layer copies during launcher drags | 312 | 0 |
+| Settings updates per second during motion | 59.99 | 59.94 |
+| Settings intervals above 25 ms | 0 / 956 | 1 / 955 |
+| Warm Settings open, median interval | 33.23 ms | 16.61 ms |
+| Warm return home, median interval | 33.26 ms | 16.62 ms |
+| Mean USB input during launcher drags | 2.333 W | 2.185 W |
+| Mean USB input during Settings scrolls | 1.859 W | 1.991 W |
+| Mean USB input across three open and return cycles | 1.729 W | 1.797 W |
+
+The animation samples cover the first 350 ms of observed changes in each
+of two warm repetitions. Three of 77 intervals still exceeded 25 ms on
+the new build. The longest was 49.93 ms. In the separate metered run all
+209 submissions used full hardware composition, including 90 five-plane
+submissions. The baseline had 66 mixed submissions. Short USB samples
+include system activity and cannot establish battery endurance.
+A further eight-second pass per scene measured 2.384 W on the launcher
+and 1.898 W in Settings. The variation is too large to establish a
+repeatable power saving.
+
+The launcher used 475 direct panorama moves during the measured drags.
+ImageWallpaper still fell back to Canvas at initialization. In separate
+128-frame HWUI samples the mean launcher swap time fell from 20.15 ms to
+1.57 ms. The bridge can now wait elsewhere before submitting commands.
+Use the observed plane changes to judge animation cadence.
+
+The updated image passed 12 Settings rotations with stable processes and
+no near-black frames in 146 software samples. The 120-tick vblank mean
+was 16.632 ms. Rotation still exercised mixed composition. No HWC failures,
+SDE commit errors or rejected five-plane plans appeared during testing.
+One screen-off and wake cycle returned to Keyguard with the original
+SurfaceFlinger, system server and launcher processes.
+
 ## USB regression
 
 Before `c0121a0`, the handset detected the Type-C connection and left
