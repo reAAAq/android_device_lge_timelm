@@ -310,6 +310,30 @@ def policy_callbacks(clean, target):
         shutil.copyfile(src, dst.parent / src.name)
 
 
+def keyguard_wake(target):
+    # CM's waitForKeyguard uses its own ShowListener implementation. Keep
+    # that callback, but notify the same MIUI mediator used on screen-off.
+    base = target / "android.policy.jar.out/smali/com/android/internal/policy/impl"
+    path = base / "PhoneWindowManager.smali"
+    text = path.read_text()
+    policy = members(text)
+    sig = "waitForKeyguard(Landroid/view/WindowManagerPolicy$ScreenOnListener;)V"
+    wake = policy[".method", sig]
+    impl = "Lcom/android/internal/policy/impl/"
+    cm = impl + "KeyguardViewMediator;"
+    miui = impl + "MiuiKeyguardViewMediator;"
+    field = "mKeyguardMediator:"
+    notify = "onScreenTurnedOn(" + impl + "KeyguardViewManager$ShowListener;)V"
+    mediator = members((base / "MiuiKeyguardViewMediator.smali").read_text())
+    if ((".field", field + miui) not in policy or (".method", notify) not in mediator
+            or field + miui not in policy[".method", "screenTurnedOff(I)V"]
+            or wake.count(field + cm) != 3 or wake.count(cm + "->" + notify) != 2):
+        raise ValueError("unexpected MIUI keyguard wake callback")
+    updated = wake.replace(field + cm, field + miui)
+    updated = updated.replace(cm + "->" + notify, miui + "->" + notify)
+    path.write_text(text.replace(wake, updated, 1))
+
+
 def systemui_canvas(target):
     # The vendor SystemUI is prebuilt, outside the CM javac wrapper. Like
     # the V4 port, let its ImageWallpaper use Canvas with software EGL.
@@ -405,6 +429,7 @@ if __name__ == "__main__":
     glow_pad_dispatch(target)
     systemui_canvas(target)
     policy_callbacks(clean, target)
+    keyguard_wake(target)
     framework_resources(rom, clean, target)
     lock_dispatch(target)
     lockscreen_abi(rom, target)
