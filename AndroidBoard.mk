@@ -54,3 +54,7 @@ $(timelm_sync): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/c
 timelm_gallery := $(call intermediates-dir-for,JAVA_LIBRARIES,com.android.gallery3d.common2,,COMMON)/classes-full-debug.jar
 $(timelm_gallery): $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
 $(timelm_gallery): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
+
+timelm_photo := $(call intermediates-dir-for,APPS,Gallery2,,COMMON)/classes-full-debug.jar
+$(timelm_photo): $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac
+$(timelm_photo): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac

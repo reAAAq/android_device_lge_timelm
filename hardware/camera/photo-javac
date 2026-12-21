@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Only transform the Gallery2 build inputs. The platform checkout stays
+# clean and the manifest, application identity and camera API stay stock.
+set -eu
+args=("$@")
+for i in "${!args[@]}"; do
+    case "${args[i]}" in
+        @*/Gallery2_intermediates/classes/java-source-list-uniq)
+            list=${args[i]#@}
+            photo=$(grep '/com/android/camera/PhotoModule.java$' "$list")
+            test -f "$photo"
+            work=$(mktemp -d)
+            trap 'rm -rf "$work"' EXIT
+
+            # The SurfaceHolder path owns a StaticBitmapScreenNail. The
+            # texture-only teardown in the JB pause handler assumes GLES.
+            sed -e 's/final CameraScreenNail screenNail = (CameraScreenNail) mActivity.mCameraScreenNail;/final CameraScreenNail screenNail = mActivity.mCameraScreenNail instanceof CameraScreenNail ? (CameraScreenNail) mActivity.mCameraScreenNail : null;/' \
+                -e 's/if (screenNail.getSurfaceTexture() != null)/if (screenNail != null \&\& screenNail.getSurfaceTexture() != null)/' \
+                "$photo" >"$work/PhotoModule.java"
+            grep -qF 'instanceof CameraScreenNail' "$work/PhotoModule.java"
+            grep -qF 'screenNail != null && screenNail.getSurfaceTexture()' "$work/PhotoModule.java"
+            awk -v src="$photo" -v dst="$work/PhotoModule.java" \
+                '{print ($0 == src ? dst : $0)}' "$list" >"$work/sources"
+            args[i]=@$work/sources
+            echo 'timelm: release preview textures only for texture-backed cameras'
+            "${JAVA_HOME:?}/bin/javac" "${args[@]}"
+            exit 0 ;;
+    esac
+done
+exec "${JAVA_HOME:?}/bin/javac" "${args[@]}"
