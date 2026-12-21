@@ -334,6 +334,21 @@ def systemui_canvas(target):
     dst.write_text(text.replace(original, updated, 1))
 
 
+def glow_pad_dispatch(target):
+    # The CM-only target refresh still calls a private method. MIUI makes
+    # hideTargets overridable by its answer widget, so Dalvik requires a
+    # virtual call from the shared navigation search panel as well.
+    stem = "com/android/internal/widget/multiwaveview/GlowPadView"
+    src = target / ("framework.jar.out/smali/" + stem + ".smali")
+    text = src.read_text()
+    original = members(text)[".method", "internalSetTargetResources(Ljava/util/ArrayList;)V"]
+    call = "invoke-direct {p0, v2, v2}, L" + stem + ";->hideTargets(ZZ)V"
+    if ".method hideTargets(ZZ)V\n" not in text or original.count(call) != 1:
+        raise ValueError("unexpected MIUI GlowPadView dispatch")
+    updated = original.replace(call, call.replace("invoke-direct", "invoke-virtual"))
+    src.write_text(text.replace(original, updated, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -348,6 +363,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    glow_pad_dispatch(target)
     systemui_canvas(target)
     policy_callbacks(clean, target)
     framework_resources(rom, clean, target)
