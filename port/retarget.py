@@ -151,7 +151,9 @@ def retarget(stage):
     if ids.get(0x0c02049d) != 0x0c020445 or ids.get(0x0c080062) != 0x0c0800ca:
         raise ValueError("unexpected search or shortcut widget resources")
     count = 0
-    token = re.compile(r"(?m)(^\s*const(?:/high16)? v\d+, |^\.field [^\n]+:I = )"
+    # OppoPhoneWindow replaces its layout argument in p1. A const can
+    # target a parameter register as well as a local.
+    token = re.compile(r"(?m)(^\s*const(?:/high16)? [vp]\d+, |^\.field [^\n]+:I = )"
                        r"(0x0?c[0-9a-f]{6})\b")
     def replace(match):
         value = int(match[2], 16)
