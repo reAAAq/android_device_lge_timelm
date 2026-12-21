@@ -51,7 +51,7 @@ typedef struct {
     char *params;
     int quality, rotation;
     int quit, active, shot, fd;
-    unsigned generation, frames, pictures;
+    unsigned generation, frames, queued, pictures;
 } Camera;
 
 static int window(camera_device_t *d, preview_stream_ops_t *w) {
@@ -214,11 +214,14 @@ static void *run(void *arg) {
             continue;
         }
         if (!photo) {
-            int status = display(c, data);
-            if (status)
-                ALOGE("preview window: %d", status);
-            else
-                c->frames++;
+            c->frames++;
+            if (c->window) {
+                int status = display(c, data);
+                if (status)
+                    ALOGE("preview window: %d", status);
+                else
+                    c->queued++;
+            }
             pthread_mutex_unlock(&c->mutex);
             deliver(b, CAMERA_MSG_PREVIEW_FRAME, data, PREVIEW_BYTES);
             pthread_mutex_lock(&c->mutex);
@@ -377,8 +380,8 @@ static int dump(camera_device_t *d, int fd) {
     Camera *c = d->priv;
     pthread_mutex_lock(&c->mutex);
     char text[160];
-    int n = snprintf(text, sizeof(text), "timelm rear: preview=%d frames=%u stills=%u\n", c->active,
-                     c->frames, c->pictures);
+    int n = snprintf(text, sizeof(text), "timelm rear: preview=%d frames=%u queued=%u stills=%u\n",
+                     c->active, c->frames, c->queued, c->pictures);
     pthread_mutex_unlock(&c->mutex);
     return write(fd, text, n) < 0 ? -errno : 0;
 }
