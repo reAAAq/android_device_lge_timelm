@@ -58,3 +58,5 @@ $(timelm_gallery): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/gallery-
 timelm_photo := $(call intermediates-dir-for,APPS,Gallery2,,COMMON)/classes-full-debug.jar
 $(timelm_photo): $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac
 $(timelm_photo): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac
+
+include $(TARGET_DEVICE_DIR)/vendor/image.mk
