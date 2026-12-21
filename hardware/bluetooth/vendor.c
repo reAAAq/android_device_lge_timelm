@@ -109,6 +109,11 @@ static int op(bt_vendor_opcode_t code, void *param)
     case BT_VND_OP_USERIAL_CLOSE:
         close_uart();
         return 0;
+    case BT_VND_OP_EPILOG:
+        /* The serial close operation owns UART teardown on this board. */
+        if (!callbacks->epilog_cb) return -1;
+        callbacks->epilog_cb(BT_VND_OP_RESULT_SUCCESS);
+        return 0;
     case BT_VND_OP_FW_CFG:
         /* The board boots in H4 mode. There is no patch download here. */
         callbacks->fwcfg_cb(uart < 0 ? BT_VND_OP_RESULT_FAIL : BT_VND_OP_RESULT_SUCCESS);
