@@ -5,14 +5,17 @@
 set -eu
 export PATH=/bin:/system/bin
 case "${1:-normal}" in
-    normal) action=android.media.action.STILL_IMAGE_CAMERA
+    launcher|normal) action=android.media.action.STILL_IMAGE_CAMERA
             activity=com.android.camera.CameraActivity ;;
     lock)   action=android.media.action.STILL_IMAGE_CAMERA_SECURE
             activity=com.android.camera.SecureCameraActivity ;;
     *) exit 2 ;;
 esac
 focus() { dumpsys window windows | grep mCurrentFocus | tail -1; }
-in_camera() { focus | grep -qF "com.android.gallery3d/$activity}"; }
+in_camera() {
+    # WindowManager can display the short class name or the launcher alias.
+    focus | grep -Eq "com.android.camera/(com.android.camera)?\.(${activity##*.}|Camera)\}"
+}
 leave() { if in_camera; then input keyevent 4; fi; }
 queued() {
     dumpsys media.camera | sed -n 's/.*preview=1 .*queued=\([0-9]*\).*/\1/p'
@@ -20,13 +23,18 @@ queued() {
 dumpsys power | grep -q 'mScreenOn=true'
 dumpsys input | grep -q 'DispatchEnabled: 1'
 dumpsys media.camera | grep -q 'Device is closed'
-if [ "${1:-normal}" = normal ]; then
+if [ "${1:-normal}" != lock ]; then
     if focus | grep -q Keyguard; then echo 'Unlock the screen first'; exit 2; fi
 else
     focus | grep -q Keyguard
 fi
 trap leave EXIT
-am start -W -a "$action" | grep 'Status: ok'
+if [ "${1:-normal}" = launcher ]; then
+    am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+        -n com.android.camera/.Camera | grep 'Status: ok'
+else
+    am start -W -a "$action" | grep 'Status: ok'
+fi
 in_camera
 for i in $(seq 1 15); do
     sleep 1
