@@ -15,34 +15,6 @@ $(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/init_intermediates/init.o: $(TARGET_DEVI
 # Product property overrides do not trigger regeneration on this build system.
 $(TARGET_OUT)/build.prop: $(addprefix $(TARGET_DEVICE_DIR)/,device.mk cm.mk)
 
-# Keep the framework checkout untouched. Scope the driver policy to Loader.o.
-timelm_egl_loader := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libEGL_intermediates/EGL/Loader.o
-$(timelm_egl_loader): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
-$(timelm_egl_loader): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/egl-routing.h
-
-# Leave the platform's doc-comment-check enabled, including -werror.
-timelm_doc_check := $(call doc-timestamp-for,doc-comment-check)
-$(timelm_doc_check): $(TARGET_DEVICE_DIR)/compat/droiddoc/javadoc
-$(timelm_doc_check): export PATH := $(abspath $(TARGET_DEVICE_DIR)/compat/droiddoc):$(PATH)
-
-# Only the SystemUI javac input list is eligible for the Canvas selection.
-timelm_systemui := $(call intermediates-dir-for,APPS,SystemUI,,COMMON)/classes-full-debug.jar
-$(timelm_systemui): $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
-$(timelm_systemui): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/systemui-javac
-
-# Jelly Bean Make does not invalidate the JNI stubs on a board flag change.
-timelm_view_jni := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libandroid_runtime_intermediates
-# A display list can outlive the Java Bitmap, Shader, Path or ColorFilter.
-# All corresponding destructors must use the same HWUI resource cache.
-timelm_hwui_objects := $(addprefix $(timelm_view_jni)/android_view_,GLES20Canvas.o GLES20DisplayList.o HardwareRenderer.o)
-timelm_hwui_objects += $(addprefix $(timelm_view_jni)/android/graphics/,Bitmap.o Path.o Shader.o ColorFilter.o)
-$(timelm_hwui_objects): $(addprefix $(TARGET_DEVICE_DIR)/,BoardConfig.mk AndroidBoard.mk)
-
-# GLES20Canvas is preloaded in Zygote. Decide eligibility once per app process.
-timelm_framework := $(call intermediates-dir-for,JAVA_LIBRARIES,framework,,COMMON)/classes-full-debug.jar
-$(timelm_framework): $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
-$(timelm_framework): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/compat/graphics/hwui-javac
-
 $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsurfaceflinger_intermediates/DisplayHardware/FramebufferSurface.o: $(TARGET_DEVICE_DIR)/BoardConfig.mk
 
 # Keep the userspace fence ABI local to the timelm libsync build.

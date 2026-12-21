@@ -11,7 +11,7 @@ $(call inherit-product, frameworks/native/build/phone-xxhdpi-2048-dalvik-heap.mk
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=480 \
-    ro.config.disable_hw_accel=false \
+    ro.zygote.disable_gl_preload=true \
     ro.radio.noril=true
 
 PRODUCT_COPY_FILES += \
@@ -87,7 +87,6 @@ ifneq ($(wildcard $(TIMELM_GPU)/SHA256SUMS),)
 PRODUCT_PROPERTY_OVERRIDES += debug.timelm.hwui=apps debug.timelm.sf=gpu
 PRODUCT_PROPERTY_OVERRIDES += ro.opengles.version=131072
 PRODUCT_COPY_FILES += \
-    device/lge/timelm/gpu/window/egl.cfg:system/lib/egl/egl.cfg \
     device/lge/timelm/gpu/bridge/start-apps:system/bin/timelm-gpu \
     $(TIMELM_GPU)/libGLES_timelm.so:system/lib/egl/libGLES_timelm.so \
     $(TIMELM_GPU)/timelm-ld64:system/bin/timelm-ld64 \

@@ -43,8 +43,8 @@ WIFI_DRIVER_MODULE_PATH := /lib/timelm/wlan.ko
 WIFI_DRIVER_MODULE_NAME := wlan
 WIFI_FIRMWARE_LOADER := timelm_wifi
 
-# Choose HWUI eligibility after Zygote forks.
-USE_OPENGL_RENDERER := true
+# Enable HWUI once the window driver has been staged.
+USE_OPENGL_RENDERER := $(if $(wildcard device/lge/timelm/gpu/.out/apps/SHA256SUMS),true,false)
 # libagl dequeues its next back buffer before HWC 1.1 releases the previous front.
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 # Our source implements native channel masks. The prebuilt compatibility
