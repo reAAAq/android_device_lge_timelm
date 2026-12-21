@@ -88,3 +88,32 @@ Run the [device checks](../tests/README.md#miui-6-startup) after unlocking
 the phone. Also compare the SurfaceFlinger and system_server process IDs
 with the earliest boot trace. Check the kernel log for `invalid ib size`
 during the first launcher transition after an update.
+
+## V60 validation
+
+The image built from `0abc931` used the full CM11 make target and the
+MiCode full OTA. The signed tree passed the 90-APK checks. The ARM64 guest
+reached Provision with a fresh profile and one system_server process.
+The split installer verified the phone's source hashes and the installed
+partitions. The V60 booted the updated MIUI profile with SELinux enforcing
+and USB debugging authorized.
+
+* Native captures at 1080 × 2460 showed the stock colored lock wallpaper,
+  clock, launcher, Settings and Calculator. The previous build decoded
+  the same JPEG but showed a black background. The decoded 1080 × 2316
+  RGBA texture needs 10,005,120 bytes, exceeding the 8 MiB command area.
+  The client now allocates once and uploads aligned rows in batches.
+* Three sleep, wake and swipe cycles returned to the launcher. Three
+  rounds of Settings and Calculator launches returned home each time.
+  Contacts opened successfully. The launcher, SystemUI, phone service,
+  SurfaceFlinger and system_server kept their original process IDs.
+* The Camera2 rear preview delivered 80 queued frames during the short
+  check. Home released the camera. The test captured no stills or video.
+* The Adreno 650 renderer and HWC 1.2 were active. The first 2,280 display
+  commits reported zero SDE errors and zero HWC failures. No invalid KGSL
+  IB submissions, app crashes or ANRs appeared during these checks.
+
+Wi-Fi scanning worked. Association, DHCP, internet access, Bluetooth
+audio and removable storage were outside this run. The phone used GMT
+without a configured time zone. Cellular calls and mobile data require
+separate modem support.
