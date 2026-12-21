@@ -45,8 +45,8 @@ The worker and process-local properties go into the ignored `out/camera`
 directory in the device tree. Keep the two files together when copying
 to a separate build machine. Proprietary libraries stay on the phone.
 
-The following check opens the rear camera, receives preview frames and
-textures, decodes a JPEG in RAM and resumes preview. Run only when the
+The following check opens the rear camera, receives NV21 callbacks and
+decodes a JPEG in RAM and resumes preview. Run only when the
 phone is pointed at a suitable test target. No image leaves the phone.
 
 ```sh

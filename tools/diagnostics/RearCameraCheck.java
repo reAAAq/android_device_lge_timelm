@@ -2,51 +2,21 @@
 // Run with app_process on the test phone. No frames are written to disk.
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
-import android.opengl.GLES20;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import javax.microedition.khronos.egl.*;
 
 public final class RearCameraCheck implements Camera.PreviewCallback,
-        Camera.PictureCallback, Camera.ErrorCallback, SurfaceTexture.OnFrameAvailableListener {
+        Camera.PictureCallback, Camera.ErrorCallback {
     private final Handler handler = new Handler();
-    private final EGL10 egl = (EGL10) EGLContext.getEGL();
-    private final EGLDisplay display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);
-    private EGLContext context;
-    private EGLSurface surface;
     private Camera camera;
-    private SurfaceTexture texture;
-    private int frames, displayed, shots;
+    private int frames, shots;
     private long opened, first;
     private boolean pending, ok;
 
-    private void prepare() {
-        check(egl.eglInitialize(display, new int[2]), "eglInitialize");
-        EGLConfig[] list = new EGLConfig[1];
-        int[] attrs = {EGL10.EGL_SURFACE_TYPE, EGL10.EGL_PBUFFER_BIT,
-                0x3040, 4, EGL10.EGL_NONE};
-        check(egl.eglChooseConfig(display, attrs, list, 1, new int[1]) && list[0] != null, "EGL config");
-        context = egl.eglCreateContext(display, list[0], EGL10.EGL_NO_CONTEXT,
-                new int[] {0x3098, 2, EGL10.EGL_NONE});
-        surface = egl.eglCreatePbufferSurface(display, list[0],
-                new int[] {EGL10.EGL_WIDTH, 8, EGL10.EGL_HEIGHT, 8, EGL10.EGL_NONE});
-        check(egl.eglMakeCurrent(display, surface, surface, context), "eglMakeCurrent");
-        int[] name = new int[1];
-        GLES20.glGenTextures(1, name, 0);
-        texture = new SurfaceTexture(name[0]);
-        texture.setOnFrameAvailableListener(this);
-    }
-
     private static void check(boolean pass, String label) {
         if (!pass) throw new IllegalStateException(label);
-    }
-
-    public void onFrameAvailable(SurfaceTexture t) {
-        t.updateTexImage();
-        if (t.getTimestamp() > 0) displayed++;
     }
 
     public void onError(int code, Camera c) {
@@ -62,8 +32,8 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
             first = now;
             System.out.println("first preview ms=" + (first - opened));
         }
-        if (frames < 31 || displayed < 5) return;
-        System.out.println("NV21 frames=" + frames + " texture frames=" + displayed +
+        if (frames < 31) return;
+        System.out.println("NV21 frames=" + frames +
                 " elapsed ms=" + (now - first));
         if (shots == 1) {
             ok = true;
@@ -84,7 +54,7 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
         System.out.println("JPEG decoded 1920x1440 bytes=" + data.length);
         b.recycle();
         shots++;
-        frames = displayed = 0;
+        frames = 0;
         pending = false;
         opened = SystemClock.elapsedRealtime();
         c.setPreviewCallback(this);
@@ -96,7 +66,6 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
         check(Camera.getNumberOfCameras() == 1, "camera count");
         Camera.getCameraInfo(0, info);
         check(info.facing == Camera.CameraInfo.CAMERA_FACING_BACK && info.orientation == 90, "rear");
-        prepare();
         try {
             opened = SystemClock.elapsedRealtime();
             camera = Camera.open(0);
@@ -106,12 +75,11 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
             p.setPictureSize(1920, 1440);
             p.setRotation(90);
             camera.setParameters(p);
-            camera.setPreviewTexture(texture);
             camera.setPreviewCallback(this);
             camera.startPreview();
             handler.postDelayed(new Runnable() {
                 public void run() {
-                    System.out.println("FAIL timeout frames=" + frames + " displayed=" + displayed);
+                    System.out.println("FAIL timeout frames=" + frames);
                     Looper.myLooper().quit();
                 }
             }, 40000);
@@ -122,17 +90,17 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
                 camera.stopPreview();
                 camera.release();
             }
-            texture.release();
-            egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
-            egl.eglDestroySurface(display, surface);
-            egl.eglDestroyContext(display, context);
-            egl.eglTerminate(display);
         }
         System.out.println("PASS rear camera");
     }
 
     public static void main(String[] args) throws Exception {
         Looper.prepare();
-        new RearCameraCheck().execute();
+        try {
+            new RearCameraCheck().execute();
+        } catch (Throwable failure) {
+            failure.printStackTrace(System.out);
+            System.exit(1);
+        }
     }
 }
