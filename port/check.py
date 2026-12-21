@@ -62,7 +62,7 @@ def verify(stage, product):
     require(any(k.startswith(b"Loppo/") for k in owners), "vendor classes")
     with zipfile.ZipFile(system / "framework/framework.jar") as framework:
         require(b"debug.timelm.hwui" in framework.read("classes.dex"), "HWUI policy")
-    for pattern in ["lib/hw/*.so", "lib/egl/*", "lib64/timelm/*", "bin/timelm-*",
+    for pattern in ["etc/timelm-camera/*", "lib/hw/*.so", "lib/egl/*", "lib64/timelm/*", "bin/timelm-*",
                     "lib/libhwui.so", "lib/libEGL.so", "lib/libandroid_runtime.so", "bin/surfaceflinger"]:
         for base in (product / "system").glob(pattern):
             if base.is_file():
