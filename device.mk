@@ -93,3 +93,4 @@ PRODUCT_COPY_FILES += \
     $(TIMELM_GPU)/timelm-ld64:system/bin/timelm-ld64 \
     $(foreach f,$(wildcard $(TIMELM_GPU)/runtime/*),$(f):system/lib64/timelm/$(notdir $(f)))
 endif
+PRODUCT_COPY_FILES += device/lge/timelm/configs/media/media_profiles.xml:system/etc/media_profiles.xml
