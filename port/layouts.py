@@ -28,6 +28,15 @@ def layouts(source, output):
             raise ValueError("Unexpected system volume labels")
         entry = '<string name="oppo_volume_system_description">' + label + '</string>'
         (output / (folder + ".xml")).write_text(text.replace("</resources>", entry + "</resources>"))
+    # The list header class wires a voice listener unconditionally.
+    # Reuse the regular search action and leave visibility to the caller.
+    header = ET.parse(source / "layout/oppo_search_view_list_header.xml")
+    search = ET.parse(source / "layout/oppo_search_view.xml")
+    voice = find(search, "search_voice_btn", "ImageView")
+    if voice.get(attr + "visibility") != "gone":
+        raise ValueError("Unexpected OPPO voice button visibility")
+    find(header, "search_plate", "LinearLayout").append(voice)
+    header.write(output / "search.xml", encoding="utf-8", xml_declaration=True)
     panel = ET.parse(source / "layout/oppo_volume_adjust.xml")
     visible = find(panel, "visible_panel", "LinearLayout")
     sliders = find(visible, "slider_group", "LinearLayout")

@@ -14,5 +14,9 @@ for folder in layout layout-sw720dp; do
         grep -Fq "=@$id" "out/$folder.txt"
     done
 done
+aapt dump xmltree out/oppo-framework-res.apk res/layout/oppo_search_view_list_header.xml >out/search.txt
+for id in 0xc020440 0xc020442 0xc020445; do
+    grep -Fq "=@$id" out/search.txt
+done
 mv smali pristine
 ./customize

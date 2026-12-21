@@ -13,6 +13,7 @@ exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:-$HOME/build/cm7-
  --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$out" /mnt \
  --ro-bind "$base/patchrom" /tmp/port --bind "$sandbox" /tmp/port/timelm \
  --ro-bind "$sandbox/oppo_public.xml" /tmp/port/build/res-build/oppo-framework-res/res/values/oppo_public.xml \
+ --ro-bind "$sandbox/layouts/search.xml" "$res/layout/oppo_search_view_list_header.xml" \
  --ro-bind "$sandbox/layouts/panel.xml" "$res/layout/oppo_volume_adjust.xml" \
  --ro-bind "$sandbox/layouts/layout.xml" "$res/layout/oppo_volume_adjust_item.xml" \
  --ro-bind "$sandbox/layouts/layout-sw720dp.xml" "$res/layout-sw720dp/oppo_volume_adjust_item.xml" \
