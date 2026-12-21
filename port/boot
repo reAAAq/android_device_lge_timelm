@@ -9,6 +9,8 @@ product=${WORK:?}/out/target/product/timelm
 python3 -B "$here/../tools/check-product.py" "$product"
 mkdir "$stage/root"
 cp -a "$product/root/." "$stage/root/"
+# Stage the VM-only probe with the port, even for a cached Android build.
+cp "$here/../rootdir/bin/check" "$stage/root/bin/timelm-check"
 python3 - "$stage/root/init.rc" <<'PY'
 from pathlib import Path
 import sys
