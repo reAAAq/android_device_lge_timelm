@@ -90,6 +90,6 @@ public final class TimelmLoopback {
         boolean ok = played == RATE && hits[0] >= 6 && hits[1] >= 6
                 && first[1] - first[0] >= 13 && first[1] - first[0] <= 27;
         System.out.println(ok ? "PASS acoustic loopback" : "INCONCLUSIVE acoustic loopback");
-        System.exit(ok ? 0 : 1);
+        if (!ok) throw new IllegalStateException("Insufficient acoustic separation");
     }
 }
