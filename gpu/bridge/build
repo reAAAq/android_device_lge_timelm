@@ -43,7 +43,7 @@ for mode in window apps; do
 done
 probe() {
     local name=$1; shift
-    cc32 -Wl,-T,build/core/armelf.x -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,nocopyreloc \
+    cc32 -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,nocopyreloc \
         "$crt/crtbegin_dynamic.o" -DBRIDGE "$@" -L/tmp/out -lGLES_timelm -lc -lm "$libgcc" \
         "$crt/crtend_android.o" -o /tmp/out/"$name"
 }
