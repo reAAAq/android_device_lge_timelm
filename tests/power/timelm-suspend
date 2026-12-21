@@ -5,6 +5,15 @@ set -eu
 pkg=org.cyanogenmod.timelm.check
 report=/data/data/$pkg/files/report
 usb=/sys/class/power_supply/usb/present
+active_sources() {
+    for node in /sys/class/wakeup/wakeup*; do
+        [ -r "$node/active_time_ms" ] || continue
+        read -r ms <"$node/active_time_ms" || continue
+        [ "$ms" -gt 0 ] || continue
+        read -r name <"$node/name" || continue
+        echo "active_ms=$ms name=$name"
+    done
+}
 measure() {
     echo "uptime=$(cut -d' ' -f1 /proc/uptime) usb=$(cat "$usb")"
     for i in success fail last_failed_dev last_failed_errno last_failed_step; do
@@ -39,7 +48,12 @@ for i in $(seq 1 25); do
 done
 tail -n "+$((lines+1))" "$report" | grep -qx 'RTC_WAKEUP armed' || exit 3
 [ "$(cat "$usb")" = 0 ] || exit 2
+# A normal userspace timer never wakes the AP. If the AP stays awake
+# long enough to run it, retain the blocking kernel source names.
+(sleep 5; active_sources) &
+observer=$!
 app_process /system/bin TimelmScreen standby || echo "Standby incomplete"
+wait "$observer" || :
 measure
 tail -n "+$((lines+1))" "$report" | grep '^RTC_WAKEUP' || :
 dumpsys SurfaceFlinger | grep -o 'canDraw=.' || :
