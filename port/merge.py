@@ -366,6 +366,26 @@ def twilight_listener(target):
     file.write_text(text.replace(ctor, ctor.replace(old, old.replace("$4", "$5")), 1))
 
 
+def profile_service(target):
+    # CM's LockPatternUtils consults the active profile. MIUI's ContextImpl
+    # ends the platform registry after UserManager, before the CM services.
+    base = target / "framework.jar.out/smali/android/app"
+    file = base / "ContextImpl.smali"
+    text = file.read_text()
+    anchor = "    invoke-static {}, Landroid/app/ContextImpl;->registerMiuiServices()V"
+    if (text.count(anchor) != 1 or '"profile"' in text or
+            "new-instance v1, Landroid/app/ProfileManager;" not in
+            (base / "ContextImpl$41.smali").read_text()):
+        raise ValueError("unexpected CM profile service registration")
+    block = """    const-string/jumbo v0, "profile"
+    new-instance v1, Landroid/app/ContextImpl$41;
+    invoke-direct {v1}, Landroid/app/ContextImpl$41;-><init>()V
+    invoke-static {v0, v1}, Landroid/app/ContextImpl;->registerService(Ljava/lang/String;Landroid/app/ContextImpl$ServiceFetcher;)V
+
+"""
+    file.write_text(text.replace(anchor, block + anchor, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -380,6 +400,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    profile_service(target)
     twilight_listener(target)
     glow_pad_dispatch(target)
     systemui_canvas(target)
