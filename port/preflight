@@ -10,9 +10,21 @@ python3 -B "$here/check.py" system
 dd if=system.img of=vm-super.raw bs=1M seek=1 conv=sparse status=none
 "${TIMELM_VM:?path to the timelm ARM64 guest runner}" "$PWD" qemu=1 >vm.log 2>&1
 "$here/../tools/check-display-log" vm.log
-if grep -aqE 'Fatal signal [0-9]+|FATAL EXCEPTION IN SYSTEM PROCESS|Unable to construct file descriptor table|VM aborting|System server process .* has died' vm.log; then
+if grep -aqE 'Fatal signal [0-9]+|FATAL EXCEPTION|Unable to construct file descriptor table|VM aborting|System server process .* has died|cannot setfilecon dir|Could not find method com.android.server.(power.PowerManagerService.goToSleepNoUpdateLocked|ConnectivityService.stopUsingNetworkFeature)' vm.log; then
     echo 'VM framework failure' >&2
     exit 1
 fi
 sha256sum -c SHA256SUMS
+# A server that died and recovered can also report sys.boot_completed=1.
+# The isolated guest has a fresh data profile on every invocation.
+grep -aEq 'mCurrentFocus=.*(com.android.provision/|com.miui.home/)' vm.log
+tr -d '\r' < vm.log | awk '
+    /timelm check [0-9]+:/ {
+        sub(/^.*timelm check [0-9]+: */, "")
+        if (NF == 4 && !server) server = $4
+        if (NF >= 5 && $NF == 1) completed = $(NF-1)
+    }
+    END {exit !(server && server == completed)}
+'
+echo 'PASS MIUI first boot and stable system_server'
 cp SHA256SUMS validated
