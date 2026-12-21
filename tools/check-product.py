@@ -61,9 +61,10 @@ def main():
     worker = (camera/"worker").read_bytes()
     require(worker[:5] == b"\x7fELF\x02" and worker[18:20] == b"\xb7\0", "arm64 CamX worker")
     require((camera/"props.bin").stat().st_size == 131072, "camera property area")
-    require((system/"app/Gallery2.apk").stat().st_size > 0, "camera application")
+    require((system/"app/Gallery2.apk").stat().st_size > 0, "gallery application")
     require((system/"etc/permissions/android.hardware.camera.xml").is_file(), "rear camera feature")
     tree = Path(__file__).resolve().parents[1]
+    subprocess.run([sys.executable, tree/"tools/check-camera.py", system], check=True)
     for name in ("launch", "worker", "props.bin"):
         source = tree/("hardware/camera" if name == "launch" else "out/camera")/name
         require(source.read_bytes() == (camera/name).read_bytes(), "camera " + name)
