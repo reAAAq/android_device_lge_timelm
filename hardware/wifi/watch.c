@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* Gingerbread brings the NIC down on disconnect and expects the driver to
+/* KitKat brings the NIC down on disconnect and expects the driver to
  * restore it. nl80211 leaves it disabled. Follow link changes while the
  * supplicant runs, including the initial "no configured networks" case. */
 #include <cutils/properties.h>
@@ -29,7 +29,7 @@ static void scan(void)
         size_t n = sizeof(reply);
         struct wpa_ctrl *wpa;
         usleep(100000);
-        wpa = wpa_ctrl_open("/data/system/wpa_supplicant/wlan0");
+        wpa = wpa_ctrl_open("/data/misc/wifi/wpa_supplicant/wlan0");
         if (!wpa) continue;
         int rc = wpa_ctrl_request(wpa, "SCAN", 4, reply, &n, NULL);
         wpa_ctrl_close(wpa);
