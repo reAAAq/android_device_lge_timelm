@@ -349,6 +349,23 @@ def glow_pad_dispatch(target):
     src.write_text(text.replace(original, updated, 1))
 
 
+def twilight_listener(target):
+    # CM inserts a theme receiver before the TwilightService listener.
+    # Keep the donor's UI mode observer, but register the actual listener.
+    base = target / "services.jar.out/smali/com/android/server"
+    file = base / "UiModeManagerService.smali"
+    text = file.read_text()
+    listener = "Lcom/android/server/TwilightService$TwilightListener;"
+    if ".implements " + listener not in (base / "UiModeManagerService$5.smali").read_text():
+        raise ValueError("CM twilight callback not found")
+    old = "Lcom/android/server/UiModeManagerService$4;"
+    ctor, = [v for (kind, name), v in members(text).items()
+             if kind == ".method" and name.startswith("<init>(")]
+    if ctor.count(old) != 2 or "->mTwilightListener:" + listener not in ctor:
+        raise ValueError("unexpected MIUI twilight listener")
+    file.write_text(text.replace(ctor, ctor.replace(old, old.replace("$4", "$5")), 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -363,6 +380,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    twilight_listener(target)
     glow_pad_dispatch(target)
     systemui_canvas(target)
     policy_callbacks(clean, target)
