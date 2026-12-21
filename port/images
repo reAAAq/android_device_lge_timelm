@@ -18,7 +18,9 @@ grep -Fq 'Use the timelm split package' installer.txt
 mkdir rev102-empty-dtbo
 mv "$boot" rev102-empty-dtbo/boot.img
 cmp rev102-empty-dtbo/boot.img ../boot.img
-cp ../packed/{ramdisk.cpio.gz,system-map} .
+cp ../packed/{ramdisk.cpio.gz,system-map,vendor-map} .
+cp --sparse=always "${WORK:?}/out/target/product/timelm/vendor.img" .
+python3 -B "$here/../tools/check-vendor.py" vendor.img
 python3 -B "$here/jni.py" system
 python3 -B "$here/check.py" "$stage" "${WORK:?}/out/target/product/timelm"
 bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
@@ -29,7 +31,7 @@ bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
 test "$(stat -c %s system.img)" = 1192992768
 e2fsck -pf system.img >normalize.log 2>&1 || test $? = 1
 e2fsck -fn system.img >e2fsck.log 2>&1
-sha256sum rev102-empty-dtbo/boot.img ramdisk.cpio.gz system.img >SHA256SUMS
+sha256sum rev102-empty-dtbo/boot.img ramdisk.cpio.gz system.img vendor.img system-map vendor-map >SHA256SUMS
 sha256sum -c SHA256SUMS
 cd ..
 sha256sum out/fullota.zip out/target_files.zip >OTA.sha256
