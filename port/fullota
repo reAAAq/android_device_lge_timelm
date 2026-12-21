@@ -16,6 +16,6 @@ cp -a "$here/project/." "$stage/"
 # A GNU patch rejection can otherwise leave half of a Dalvik method.
 python3 "$here/merge.py" "$PWD/patchrom" "$stage" >"$stage/merge.log"
 tail -1 "$stage/merge.log"
-"$here/sandbox" "$stage" './split; make -j1 fullota'
+"$here/sandbox" "$stage" 'rm -f out/apktool-if; ./split; make -j1 fullota'
 "$here/images" "$stage"
 echo "PASS MIUI V5 fullota $stage"
