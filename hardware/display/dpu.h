@@ -18,7 +18,8 @@ int control(const gralloc_module_t *, int op, ...);
 // All access below is serialized by the display lock in drm.cpp.
 bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *, unsigned base, bool fences);
 int commitDpu(unsigned base, hwc_layer_1_t *outputs);
-int restorePrimary(unsigned fb);
+bool presentScaled(int fd,unsigned crtc,unsigned fb);
+int restorePrimary(unsigned fb,bool nativeBuffer);
 void reportDpu(char *out, int size);
 bool dpuActive();
 int replaceDpuBase(unsigned fb);

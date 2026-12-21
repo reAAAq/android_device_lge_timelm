@@ -112,7 +112,8 @@ struct State {
     } shown[MAX_LAYERS];
     unsigned reused, copied, scaled, scaleRejected;
     bool resizing;
-    bool probed, ready, fault;
+    bool probed, ready, fault, scaleFailed, scaleValidated;
+    unsigned scaledFrames;
     unsigned frames, rotated, tests, rejected, restores, errors;
     unsigned skip, region, geometry, coverage;
     int lastError, layer, count;
@@ -150,18 +151,24 @@ static bool drain(State &d) {
 }
 }
 
+static bool discover(int fd,unsigned crtc) {
+    State &d=state;
+    if (!d.probed) {
+        d.probed=true;
+        d.ready=d.mixer.discover(fd,crtc);
+        if (d.ready && d.release.start())
+            d.asyncAllowed=d.completion.start(fd,&d.release);
+        ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
+    }
+    return d.ready;
+}
+
 bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bool fences) {
     State &d=state;
     d.pending=0;
     if (!drain(d)) return false;
     if (!list || !list->numHwLayers || list->numHwLayers>MAX_LAYERS || d.fault) return false;
-    if (!d.probed) {
-        d.probed=true;
-        d.ready=d.mixer.discover(fd,crtc);
-        if (d.ready && fences && d.release.start())
-            d.asyncAllowed=d.completion.start(fd,&d.release);
-        ALOGI("SDE crtc=%u planes=%d enabled=%d",crtc,d.mixer.count,d.ready);
-    }
+    if (!discover(fd,crtc)) return false;
     const int first=base ? 1 : 0;
     int n=list->numHwLayers+first;
     if (!d.ready || n>d.mixer.count) return false;
@@ -343,12 +350,35 @@ int replaceDpuBase(unsigned fb) {
     return 0;
 }
 
-int restorePrimary(unsigned fb) {
+// A software-composed frame still needs scaling. Legacy PAGE_FLIP
+// cannot specify the destination rectangle and would lose the mapping.
+bool presentScaled(int fd,unsigned crtc,unsigned fb) {
+    State &d=state;
+    if (!drain(d) || d.scaleFailed || !discover(fd,crtc)) return false;
+    Placement p={fb,0,0,WIDTH,HEIGHT,1};
+    int err=0;
+    if (!d.scaleValidated || d.active)
+        err=d.mixer.submit(&p,1,d.active,true);
+    if (!err) err=d.mixer.submit(&p,1,d.active,false);
+    if (err) {
+        d.scaleFailed=d.fault=true;
+        return problem("primary scale",err);
+    }
+    d.scaleValidated=true;
+    if (d.active) ++d.restores;
+    for (int i=0;i<MAX_LAYERS;++i) retire(d,i);
+    d.active=0;
+    d.allPlanes=false;
+    ++d.scaledFrames;
+    return true;
+}
+
+int restorePrimary(unsigned fb,bool nativeBuffer) {
     State &d=state;
     if (!drain(d)) return -EIO;
     if (!d.active) return 0;
-    Placement p={fb,0,0,WIDTH,HEIGHT,1};
-    int err=d.mixer.submit(&p,1,d.active,false);
+    Placement p={fb,0,0,nativeBuffer ? PANEL_W : WIDTH,nativeBuffer ? PANEL_H : HEIGHT,1};
+    int err=d.mixer.submit(&p,1,d.active,false,0,nativeBuffer);
     if (err) { problem("restore",err); return err; }
     for (int i=0;i<MAX_LAYERS;++i) retire(d,i);
     d.active=0;
@@ -365,10 +395,12 @@ void reportDpu(char *out,int size) {
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
         "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
+        "  timelm render=%dx%d dpi=%d panel=%dx%d scaledPrimary=%u scaleFailed=%d\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
         d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
+        WIDTH,HEIGHT,DENSITY,PANEL_W,PANEL_H,d.scaledFrames,d.scaleFailed,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
