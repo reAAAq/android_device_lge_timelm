@@ -14,6 +14,12 @@ INFO
 # Zip staging cannot follow absolute links into a phone root. Restore
 # exactly the CM product's links here, after replacing the app lists.
 cd SYSTEM
+# The prebuilt MIUI runtime expects the old two-argument AndroidRuntime::start.
+# Use the matched CM binaries and supply MIUI's class path in the ramdisk.
+for file in bin/app_process bin/dexopt bin/debuggerd bin/servicemanager lib/libselinux.so; do
+    cp "$p/system/$file" "$file"
+done
+rm -f bin/{app_process,dexopt,debuggerd}_vendor lib/libselinux_orig.so
 while read -r file; do
     if test -e "$file" || test -L "$file"; then exit 1; fi
     mkdir -p "$(dirname "$file")"

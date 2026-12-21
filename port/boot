@@ -7,5 +7,9 @@ cd "${1:?stage}"
 python3 -B "$tree/tools/check-product.py" "$p"
 cmp "$p/root/bin/timelm-data" "$tree/services/mount-data"
 cp -a "$p/root" .
+# Keep the app_process and dexopt binaries linked against CM11. Supply
+# both system MIUI class providers to Zygote and dexopt through init.
+grep -q 'export BOOTCLASSPATH .*framework2.jar' root/init.environ.rc
+sed -i '/export BOOTCLASSPATH /s|$|:/system/app/miui.apk:/system/app/miuisystem.apk|' root/init.environ.rc
 cp "$tree/rootdir/bin/check" root/bin/timelm-check
 python3 -B "$tree/tools/pack-timelm" "${BOOT_TEMPLATE:?}" root "${BOOT_TOOLS:?}" packed
