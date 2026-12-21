@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Prepare the product's ramdisk in a new staging directory, leaving the
+# Android build output and the checked boot template untouched.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+stage=${1:?new stage}
+product=${WORK:?}/out/target/product/timelm
+python3 -B "$here/../tools/check-product.py" "$product"
+mkdir "$stage/root"
+cp -a "$product/root/." "$stage/root/"
+python3 - "$stage/root/init.rc" <<'PY'
+from pathlib import Path
+import sys
+init = Path(sys.argv[1])
+data = init.read_text()
+anchor = "/system/framework/framework.jar:"
+if data.count(anchor) != 1 or "/system/framework/framework_ext.jar" in data:
+    raise SystemExit("unexpected CM BOOTCLASSPATH")
+init.write_text(data.replace(anchor, anchor + "/system/framework/framework_ext.jar:"))
+PY
+python3 -B "$here/../tools/pack-timelm" "${BOOT_TEMPLATE:?}" "$stage/root" "${BOOT_TOOLS:?}" "$stage/packed"
+cp "$stage/packed/rev102-empty-dtbo/boot.img" "$stage/boot.img"
