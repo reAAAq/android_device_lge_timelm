@@ -80,6 +80,11 @@ def retarget(stage):
     internal = "com/oppo/internal"
     ids, missing = bindings(root / "framework.jar.out/smali" / internal,
                             stage / "out/gen-oppo" / internal / "R.java")
+    # Private drawables are absent from the generated public R. Both
+    # search popup modes share the single top cap supplied in this archive.
+    table = (stage / "out/oppo-resources.txt").read_text()
+    cap, = re.findall(r"spec resource (0x[0-9a-f]+) oppo:drawable/oppo_touchsearch_popup_top_bg:", table)
+    ids[0x0c08049f] = ids[0x0c0804a0] = int(cap, 16)
     # These are the Zygote preload arrays in the pinned donor. They occur
     # after resource entries added in the mirrored OPPO overlay.
     for old in (0x0c070411, 0x0c070412):

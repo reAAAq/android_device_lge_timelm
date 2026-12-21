@@ -5,5 +5,6 @@ set -eu
 (cd "$p"; zip -q -0 -y -r /tmp/port/timelm/update.zip system)
 zip -q -0 update.zip boot.img
 make -j1 getsmali resource
+aapt dump resources out/oppo-framework-res.apk >out/oppo-resources.txt
 mv smali pristine
 ./customize
