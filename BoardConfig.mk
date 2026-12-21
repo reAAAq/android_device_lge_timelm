@@ -36,6 +36,7 @@ WITH_DEXPREOPT := false
 BOARD_HAS_VIBRATOR_IMPLEMENTATION := ../../device/lge/timelm/hardware/vibrator/vibrator.c
 
 # The Wi-Fi HAL loads the matching arm64 kernel module and calls our firmware service.
+BOARD_WLAN_DEVICE := qcwcn
 WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
 BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_qcwcn
