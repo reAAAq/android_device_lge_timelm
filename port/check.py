@@ -31,7 +31,8 @@ def check(system):
     for path in ("bin/app_process", "bin/servicemanager", "bin/debuggerd", "bin/dexopt",
                  "lib/libselinux.so", "lib/libdvm.so", "lib/libandroid_runtime.so",
                  "lib/hw/hwcomposer.timelm.so", "lib/hw/gralloc.timelm.so",
-                 "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud"):
+                 "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud",
+                 "lib64/timelm/libvulkan_freedreno.so"):
         require((system / path).read_bytes() == (cm / path).read_bytes(), path)
     with ZipFile(system / "priv-app/MiuiKeyguard.apk") as keyguard:
         require(b"isAdapterReady\0" in keyguard.read("classes.dex"), "BLE guard")
@@ -56,6 +57,8 @@ def check(system):
                 camera = apk.read("classes.dex")
                 for callback in (b"CameraDataCallback", b"CameraMetaDataCallback"):
                     require(b"Landroid/hardware/Camera$" + callback + b";" in camera, callback)
+                for name in (b"ITorchService", b"ITorchService$Stub", b"ITorchService$Stub$Proxy"):
+                    require(b"Landroid/hardware/" + name + b";" in camera, name)
                 require(b"getSupportedSelectableZoneAf" in camera, "Qualcomm focus modes")
     for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk",
                  "media/theme/default/icons"):
