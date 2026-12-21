@@ -4,6 +4,8 @@
 import sys
 from pathlib import Path
 import re
+
+
 def bindings(smali, generated):
     values = {}
     kind = None
@@ -25,6 +27,11 @@ def bindings(smali, generated):
             if old >> 24 != 12:
                 continue
             new = values.get((kind, key))
+            # The archive dropped the oppo_ prefix from the locale patterns.
+            # Bind by name, since two inserted entries shifted only some IDs.
+            if (new is None and kind == "string" and key.startswith("oppo_")
+                    and re.search(r"_(ymd|dmy|mdy|wday)(_|$)|^oppo_wday_", key)):
+                new = values[kind, key[5:]]
             if new is None:
                 missing.append(key)
             elif old != new:
@@ -60,6 +67,8 @@ def retarget(stage):
             raise ValueError("unrecognized OPPO resource table")
     if ids.get(0x0c09040a) != 0x0c09040b or 0x0c030002 in ids:
         raise ValueError("unexpected shortcut layout or OPPO theme")
+    if ids.get(0x0c0404c9) != 0x0c0404cb or ids.get(0x0c04051a) != 0x0c04051c:
+        raise ValueError("date patterns drifted into unrelated OPPO strings")
     count = 0
     token = re.compile(r"(?m)(^\s*const(?:/high16)? v\d+, |^\.field [^\n]+:I = )"
                        r"(0x0?c[0-9a-f]{6})\b")
