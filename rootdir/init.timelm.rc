@@ -41,10 +41,11 @@ service timelm_check /bin/sh /bin/timelm-check
     oneshot
 
 # MiuiHome and theme operations wait on this Binder service.
+# V5 sets its capabilities and switches to AID_SYSTEM before serving Binder.
 service miui_shelld /system/xbin/shelld
     class main
-    user system
-    group system
+    user root
+    group root
 
 service timelm_clock /bin/sh /system/bin/timelm-clock watch
     class main
