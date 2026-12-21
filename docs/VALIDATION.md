@@ -37,6 +37,26 @@ below combine several KitKat bring-up builds. See the
 | Power | The temporary brightness override restored the original panel value. PowerManager slept and woke the screen. An app RTC_WAKEUP alarm fired within 2 ms of its deadline while awake. BatteryService reported USB power, a full battery and 30.3 °C on the final boot. |
 | USB | The host recognized NCM, MTP and authenticated FunctionFS ADB. After reconnect, a host-side MTP session opened, reported one store and closed successfully. |
 
+## USB regression
+
+Before `c0121a0`, the handset detected the Type-C connection and left
+low power, but the Mac failed enumeration about 800 ms after each of two
+insertions. Switching to PTP and back to MTP restored the link. Closing
+all FunctionFS files had left the gadget without a controller binding
+while Android still reported `mtp,adb`.
+
+The live fix passed three adbd restarts and one two-second stop/start.
+Each time, the Mac regained authenticated ADB, a working MTP session with
+one store and USB networking. A six-second fallback never triggered.
+
+The installed `c0121a0` image started the observer from init. A second
+two-second stop/start showed an empty UDC while adbd was down. The
+gadget reported restoration 76 ms after the control endpoint reopened.
+This interval measures the device operation only. The host subsequently
+enumerated the composite device, opened MTP and obtained its USB network
+lease. The observer, SurfaceFlinger and system_server kept their PIDs.
+These are software disconnect tests with the cable attached.
+
 ## Suspend and wakeup
 
 With USB disconnected and Bluetooth on, the timed probe measured 0 ms
