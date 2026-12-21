@@ -1,0 +1,21 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+cd "${WORK:?}"
+exec 9>build.lock
+flock -n 9
+"$here/sync"
+stage=$(mktemp -d "$PWD/port-XXXXXXXX")
+echo "PatchROM workspace $stage"
+"$here/boot" "$stage"
+cp -a "$here/project/." "$stage/"
+"$here/sandbox" "$stage" './workspace'
+# Reapply the vendor changes by method to the pristine CM disassembly.
+# A GNU patch rejection can otherwise leave half of a Dalvik method.
+python3 "$here/merge.py" "$PWD/patchrom" "$stage" >"$stage/merge.log"
+tail -1 "$stage/merge.log"
+"$here/sandbox" "$stage" './split; make -j1 fullota'
+"$here/images" "$stage"
+echo "PASS MIUI V5 fullota $stage"
