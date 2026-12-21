@@ -265,6 +265,50 @@ def theme_colors(target):
     path.write_text(text.replace(original, body, 1))
 
 
+def framework_resources(rom, clean, target):
+    # Private android.R numbers drift between AOSP and CM, even on API 17.
+    # Rewrite only methods inherited from the donor. A CM call site can
+    # already use the same integer for an entirely different view.
+    def symbols(root):
+        path = root / "framework.jar.out/smali/com/android/internal"
+        return {(f.stem, key): int(raw, 16)
+                for f in path.glob("R$*.smali") if f.stem != "R$styleable"
+                for key, raw in re.findall(r" (\w+):I = (0x1[0-9a-f]{6})\b", f.read_text())}
+    stock, cm = symbols(rom), symbols(clean)
+    mapped = {v: cm[k] for k, v in stock.items() if k in cm and v != cm[k]}
+    if mapped.get(0x1020359) != 0x102035a:
+        raise ValueError("unexpected action_bar_container resource")
+    pattern = re.compile(r"(?m)(^\s*const(?:/jumbo)? [pv]\d+, )(0x1[0-9a-f]{6})\b")
+    def swap(m):
+        v = int(m[2], 16)
+        return m[1] + hex(mapped.get(v, v))
+    changed = 0
+    for folder in clean.glob("*.jar.out"):
+        for src in (rom / folder.name / "smali").rglob("*.smali"):
+            dest = target / src.relative_to(rom)
+            donor = src.read_text()
+            if "0x10" not in donor and "0x11" not in donor:
+                continue
+            if not dest.is_file() or not pattern.search(donor):
+                continue
+            text = dest.read_text()
+            cmfile = clean / src.relative_to(rom)
+            baseline = members(cmfile.read_text()) if cmfile.is_file() else {}
+            current = members(text)
+            for k, code in members(donor).items():
+                if k[0] != ".method" or not pattern.search(code):
+                    continue
+                if current.get(k) != code or baseline.get(k) == code:
+                    continue
+                updated = pattern.sub(swap, code)
+                if updated != code:
+                    text = text.replace(code, updated, 1)
+                    changed += 1
+            if text != dest.read_text():
+                dest.write_text(text)
+    print("Rebound Android resource IDs in", changed, "methods")
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -280,6 +324,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    framework_resources(rom, clean, target)
     theme_colors(target)
     theme_highlight(target)
     light_count(clean, target)
