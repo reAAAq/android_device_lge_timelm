@@ -2,7 +2,7 @@
 local-zip-file := stockrom.zip
 local-out-zip-file := timelm.zip
 local-density := XHDPI
-local-phone-apps := ApplicationsProvider BackupRestoreConfirmation Bluetooth \
+local-phone-apps := ApplicationsProvider BackupRestoreConfirmation Bluetooth Camera \
     CertInstaller DefaultContainerService DrmProvider HTMLViewer InputDevices \
     KeyChain LatinIME PicoTts SharedStorageBackup UserDictionaryProvider WAPPushManager
 local-rewrite-skia-lib := false

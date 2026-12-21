@@ -14,7 +14,8 @@ boot_size=100663296
 system_size=1192992768
 tool_extensions=.
 EOF
-test "$(find SYSTEM/app -name '*.apk' | wc -l)" -eq 71
+test "$(find SYSTEM/app -name '*.apk' | wc -l)" -eq 72
+test -s SYSTEM/app/Camera.apk
 test -s SYSTEM/app/MiuiHome.apk
 test -s SYSTEM/app/MiuiSystemUI.apk
 test -s SYSTEM/framework/framework_ext.jar
