@@ -26,3 +26,6 @@ echo 'ro.miui.ui.version.name=V5' >> SYSTEM/build.prop
 # Keep optimized dex alongside the per-ROM package data.
 sed -i '/^dalvik.vm.dexopt-data-only=/d' SYSTEM/build.prop
 echo 'dalvik.vm.dexopt-data-only=1' >> SYSTEM/build.prop
+# Follow the language used on the existing V4 install for a fresh profile.
+sed -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
+    -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' -i SYSTEM/build.prop

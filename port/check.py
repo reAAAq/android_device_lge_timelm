@@ -34,6 +34,7 @@ def verify(stage, product):
     props = (system / "build.prop").read_text().splitlines()
     for prop in ["ro.build.version.sdk=17", "ro.build.version.release=4.2.2",
                  "ro.product.device=timelm", "ro.sf.lcd_density=320",
+                 "ro.product.locale.language=zh", "ro.product.locale.region=CN",
                  "debug.timelm.sf=gpu", "debug.timelm.hwui=apps"]:
         require(prop in props, prop)
     # Every vendor system app in the pinned release must be present.
