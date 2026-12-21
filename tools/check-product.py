@@ -50,11 +50,21 @@ def main():
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/libandroid_runtime.so", "lib/libhwui.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
-                 "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
+                 "lib/hw/camera.timelm.so", "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
         require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
         if "/hw/" in path:
             require(b"HMI\0" in elf, "missing HAL descriptor "+path)
+    camera = system/"etc/timelm-camera"
+    worker = (camera/"worker").read_bytes()
+    require(worker[:5] == b"\x7fELF\x02" and worker[18:20] == b"\xb7\0", "arm64 CamX worker")
+    require((camera/"props.bin").stat().st_size == 131072, "camera property area")
+    require((system/"app/Gallery2.apk").stat().st_size > 0, "camera application")
+    require((system/"etc/permissions/android.hardware.camera.xml").is_file(), "rear camera feature")
+    tree = Path(__file__).resolve().parents[1]
+    for name in ("launch", "worker", "props.bin"):
+        source = tree/("hardware/camera" if name == "launch" else "out/camera")/name
+        require(source.read_bytes() == (camera/name).read_bytes(), "camera " + name)
     runtime = (system/"lib/libandroid_runtime.so").read_bytes()
     require(b"libhwui.so" in runtime and b"uirenderer" in runtime, "HWUI JNI objects")
     for resource in (b"EP8SkBitmap", b"EP6SkPath", b"EPNS0_10SkiaShaderE", b"EPNS0_15SkiaColorFilterE"):
@@ -79,6 +89,8 @@ def main():
             "CM10.1 BSS delimiter support")
     require(b"service sdcard /system/bin/sdcard /data/media /mnt/shell/emulated 1023 1023\n    class main"
             in ramdisk["init.timelm.rc"][1], "emulated storage startup")
+    require(b"socket timelm_cam stream 0600 media camera" in ramdisk["init.timelm.rc"][1],
+            "camera socket ownership")
     init = ramdisk["init.rc"][1]
     for item in (b"/init.${ro.hardware}.rc", b"export BOOTCLASSPATH",
                  b"/system/framework/telephony-common.jar", b"/system/framework/services.jar"):
