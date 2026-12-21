@@ -62,6 +62,14 @@ def main():
         for f in [camera / (family + ".smali")] + sorted(camera.glob(family + "$*.smali")):
             copyfile(f, Path("framework.jar.out") / relatives / f.name)
 
+    # MIUI does not register CM's TorchService. Keep both open and close
+    # notifications when available, and let camera HAL1 own flash otherwise.
+    camera_class = Path("framework.jar.out") / relatives / "Camera.smali"
+    binder = ("Landroid/hardware/ITorchService$Stub;->asInterface(Landroid/os/IBinder;)"
+              "Landroid/hardware/ITorchService;\n\n    move-result-object v1")
+    ready = binder + "\n    if-nez v1, :torch_ready\n    return-void\n    :torch_ready"
+    camera_class.write_text(once(camera_class.read_text(), binder, ready))
+
     # The KitKat maintenance branch uses the Java EXIF implementation.
     # The pre-maintenance version tries to load the removed jhead_jni.
     for f in Path("cm/framework/smali/android/media").glob("ExifInterface*.smali"):
