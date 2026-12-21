@@ -1,0 +1,20 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Match the exact source layout used by the port. Never reset a user's edits.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+dir=${WORK:?}/patchrom
+mkdir -p "$dir/timelm"
+while read -r path repo branch commit; do
+    url=${GIT_ROOT:-https://github.com}/$repo.git
+    dst=$dir/$path
+    if [[ ! -d $dst/.git ]]; then
+        git clone --single-branch --depth 1 --branch "$branch" "$url" "$dst"
+    fi
+    if [[ $(git -C "$dst" rev-parse HEAD) != "$commit" ]] ||
+       [[ -n $(git -C "$dst" status --porcelain) ]]; then
+        echo "Expected a clean $repo $branch at $commit" >&2
+        exit 1
+    fi
+    printf '%s %s %s\n' "$repo" "$branch" "$commit"
+done < "$here/sources.lock"
