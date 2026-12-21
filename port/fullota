@@ -23,9 +23,13 @@ tail -1 "$stage/merge.log"
 python3 "$here/retarget.py" "$stage"
 "$here/sandbox" "$stage" 'mkdir -p custom-update/system/framework
     "$PORT_TOOLS/apktool" b smali/oppo-framework.jar.out custom-update/system/framework/oppo-framework.jar'
-"$here/sandbox" "$stage" '"$PORT_TOOLS/baksmali" -a 17 -l "$PORT_BUILD/ColorSystem/app/SystemUI.apk" -o gesture-smali'
-python3 -B "$here/gesture.py" "$stage/gesture-smali"
-"$here/sandbox" "$stage" './gesture'
+patch_app() {
+    local app=$1
+    "$here/sandbox" "$stage" '"$PORT_TOOLS/baksmali" -a 17 -l "$PORT_BUILD/ColorSystem/app/'"$app"'.apk" -o '"$app"'-smali'
+    python3 -B "$here/$2" "$stage/$app-smali"
+    "$here/sandbox" "$stage" "./repack-app $app"
+}
+patch_app SystemUI gesture.py
 "$here/sandbox" "$stage" 'make -j1 fullota'
 "$here/images" "$stage"
 echo "PASS ColorOS fullota $stage"

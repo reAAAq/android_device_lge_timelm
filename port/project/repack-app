@@ -3,11 +3,12 @@
 # Replace only classes.dex, preserving the vendor resource table. The
 # subsequent fullota step signs the result with the other system apps.
 set -eu
-src="$PORT_BUILD/ColorSystem/app/SystemUI.apk"
-dest="$PWD/custom-update/system/app/SystemUI.apk"
+app=$1
+src="$PORT_BUILD/ColorSystem/app/$app.apk"
+dest="$PWD/custom-update/system/app/$app.apk"
 cp "$src" "$dest"
-mkdir -p out/gesture
-cd out/gesture
-"$PORT_TOOLS/smali" -a 17 -o classes.dex ../../gesture-smali
+mkdir -p "out/$app"
+cd "out/$app"
+"$PORT_TOOLS/smali" -a 17 -o classes.dex "../../$app-smali"
 zip -q "$dest" classes.dex
 unzip -p "$dest" classes.dex | cmp - classes.dex
