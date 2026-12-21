@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Generate the explicit AID_RADIO aliases used by the three MIUI slot IDs.
+set -euo pipefail
+args=("$@")
+n=${#args[@]}
+source=${args[n-1]}
+object=${args[n-2]}
+test "$source" = frameworks/native/cmds/servicemanager/service_manager.c
+test "${object##*/}" = service_manager.o
+dir=${object%/*}/timelm
+mkdir -p "$dir"
+awk '{
+    print
+    if ($2 == "AID_RADIO," && $3 ~ /^"(phone|isms|iphonesubinfo|simphonebook)"$/) {
+        name = substr($3, 2, length($3) - 2)
+        for (i = 0; i < 3; i++)
+            printf "    { AID_RADIO, \"%s.%d\" },\n", name, i
+        count++
+    }
+} END {exit count != 4}' "$source" >"$dir/service_manager.c"
+args[n-1]="$dir/service_manager.c"
+exec "${args[@]}" -iquote "${source%/*}"

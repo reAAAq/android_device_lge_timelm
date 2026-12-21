@@ -51,3 +51,9 @@ $(timelm_aids): system/core/include/private/android_filesystem_config.h $(TARGET
 timelm_seapp := $(addsuffix /libselinux_intermediates/src/android.o,$(addprefix $(TARGET_OUT_INTERMEDIATES)/,STATIC_LIBRARIES SHARED_LIBRARIES))
 $(timelm_seapp): $(timelm_aids)
 $(timelm_seapp): override PRIVATE_DEBUG_CFLAGS += -include $(timelm_aids)
+
+# Keep the CM Binder service manager and its UID checks. V6 publishes
+# additional per-slot telephony names even when no modem is available.
+timelm_svc_mgr := $(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/servicemanager_intermediates/service_manager.o
+$(timelm_svc_mgr): $(TARGET_DEVICE_DIR)/compat/binder/compile-servicemanager
+$(timelm_svc_mgr): override PRIVATE_CC := $(TARGET_DEVICE_DIR)/compat/binder/compile-servicemanager $(TARGET_CC)
