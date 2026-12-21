@@ -4,6 +4,7 @@
 import argparse
 import gzip
 import hashlib
+import os
 from pathlib import Path
 import stat
 import struct
@@ -83,6 +84,15 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
             record(name, f[1], data, f[2], f[3], f[9], f[10])
             if name == "bin/system-map":
                 (out/"system-map").write_bytes(data)
+    # Only Recovery uses this second mapper. The boot ramdisk retains the
+    # original system-only helper from the verified template.
+    mapper = Path(__file__).resolve().parents[1]/"services/system-map.c"
+    compiler = ["aarch64-linux-gnu-gcc"]
+    if os.environ.get("SYSROOT"):
+        compiler.append("--sysroot=" + os.environ["SYSROOT"])
+    sp.run(compiler + ["-DTIMELM_VENDOR_INSTALLER", "-static", "-ffreestanding",
+            "-nostdlib", "-fno-stack-protector", "-fno-pie", "-no-pie", "-Os",
+            "-s", "-Wl,--build-id=none", "-o", out/"vendor-map", mapper], check=True)
     # Run the one native UART ioctl without requiring a second C runtime.
     vote = Path(__file__).resolve().parents[1]/"hardware/bluetooth/geni-vote.S"
     sp.run(["aarch64-linux-gnu-as", "-o", temp/"vote.o", vote], check=True)

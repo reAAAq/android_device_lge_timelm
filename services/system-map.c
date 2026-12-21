@@ -25,6 +25,18 @@ static void copy(char *out, const char *s) {
     while ((*out++ = *s++)) {}
 }
 
+// Each recovery binary has exactly one target. No offsets from the zip
+// manifest or shell arguments are accepted by the mapping helper.
+#ifdef TIMELM_VENDOR_INSTALLER
+#define INSTALL_NAME "timelm-vendor"
+#define EXTENT_SECTORS 732584
+#define LINEAR_PARAMS "/dev/block/by-name/super 8434064"
+#else
+#define INSTALL_NAME "timelm-install"
+#define EXTENT_SECTORS 2330064
+#define LINEAR_PARAMS "/dev/block/by-name/super 2048"
+#endif
+
 static long control(int fd, unsigned long op, int install) {
     struct dm_ioctl *io = &request.io;
     for (unsigned i = 0; i < sizeof(request); i++)
@@ -32,14 +44,14 @@ static long control(int fd, unsigned long op, int install) {
     io->version[0] = 4;
     io->data_size = sizeof(request);
     io->data_start = sizeof(*io);
-    copy(io->name, install ? "timelm-install" : "system_a");
+    copy(io->name, install ? INSTALL_NAME : "system_a");
     if (op == DM_TABLE_LOAD) {
         io->target_count = 1;
         if (!install) io->flags = DM_READONLY_FLAG;
-        request.target.length = 2330064;
+        request.target.length = EXTENT_SECTORS;
         request.target.next = sizeof(request) - sizeof(*io);
         copy(request.target.target_type, "linear");
-        copy(request.params, "/dev/block/by-name/super 2048");
+        copy(request.params, LINEAR_PARAMS);
     }
     return call(__NR_ioctl, fd, op, (long)io, 0);
 }
@@ -49,6 +61,9 @@ int run(long argc, char **argv) {
     if (argc != 2 || !argv[1][0] || argv[1][1]) return 1;
     char op = argv[1][0];
     if (op != 'r' && op != 'w' && op != 'd') return 1;
+#ifdef TIMELM_VENDOR_INSTALLER
+    if (op == 'r') return 1;
+#endif
     long fd = call(__NR_openat, -100, (long)"/dev/device-mapper", 2, 0);
     if (fd < 0) return 2;
     if (op == 'd') return control(fd, DM_DEV_REMOVE, 1) ? 3 : 0;
