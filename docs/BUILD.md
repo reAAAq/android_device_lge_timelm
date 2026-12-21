@@ -17,6 +17,11 @@ Use a legacy Linux environment with Java 6, Python 2.7, GNU Make 3.81,
 the 32-bit host libraries and the tree's arm-linux-androideabi 4.6
 toolchain. Start with an output directory dedicated to CM10.1. Packaging also requires AArch64 GNU binutils for the GENI helper.
 
+First build the [rear camera worker](CAMERA.md) with Android NDK r27 and
+Python 3 on a modern host. Run `device/lge/timelm/hardware/camera/build-worker`
+with `ANDROID_NDK_HOME` set. Make sure `device/lge/timelm/out/camera/`
+is present in the legacy build environment.
+
 ```sh
 . build/envsetup.sh
 lunch cm_timelm-eng

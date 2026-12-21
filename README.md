@@ -11,6 +11,7 @@ from the producer to the Qualcomm display controller. See the [graphics guide](d
 | Build `cm_timelm-eng` and package the engineering image | [Build and installation](docs/BUILD.md) |
 | Find a HAL, service or tool | [Device tree guide](docs/ARCHITECTURE.md) |
 | Review hardware results and limitations | [Validation](docs/VALIDATION.md) |
+| Build the arm64 rear camera worker | [Camera guide](docs/CAMERA.md) |
 | Run hardware probes | [Tests](tests/README.md) |
 | Prepare the optional graphics runtime | [GPU build](gpu/README.md) |
 
