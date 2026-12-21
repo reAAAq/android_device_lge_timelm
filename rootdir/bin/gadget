@@ -22,6 +22,7 @@ done
 cd "$g"
 [ -L "$c/f1" ] || exit 1
 bind() {
+    ln -s "$g/functions/ncm.usb0" "$c/f1" || return 1
     echo a600000.dwc3 >UDC || return 1
     ip link set dev usb0 up
     ip addr show dev usb0 | grep -qF 'inet 192.168.79.2/30 ' ||
@@ -42,7 +43,7 @@ bind() {
 }
 detach() {
     if [ -n "$(cat UDC)" ]; then echo '' >UDC; fi
-    rm -f "$c/f2" "$c/f3"
+    rm -f "$c/f1" "$c/f2" "$c/f3"
 }
 recover() {
     trap - EXIT
@@ -99,7 +100,7 @@ while :; do
     # composite configuration. Recover a previously working NCM link if
     # enumeration stalls. An offline phone can boot without a USB host.
     if [ "$previous" = configured ] && [ "$mode" != none ]; then
-        for i in $(seq 1 100); do
+        for i in $(seq 1 250); do
             [ "$(getprop sys.usb.config)" = "$mode" ] || break
             [ "$(cat "$udc/state")" != configured ] || break
             sleep 0.1
@@ -107,6 +108,18 @@ while :; do
         if [ "$(getprop sys.usb.config)" = "$mode" ] &&
            [ "$(cat "$udc/state")" != configured ]; then
             log "Host did not enumerate $mode"
+            case "$mode" in
+                mtp,adb|ptp,adb)
+                    detach
+                    start_adb
+                    ln -s "$g/functions/ffs.adb" "$c/f3"
+                    bind
+                    setprop sys.usb.state adb
+                    trap - EXIT
+                    log "Fell back to authenticated ADB with NCM"
+                    exit 0
+                    ;;
+            esac
             exit 1
         fi
     fi
