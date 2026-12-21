@@ -20,7 +20,7 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += lights.timelm power.timelm
 
-PRODUCT_PACKAGES += timelm-adbd
+PRODUCT_PACKAGES += timelm-adbd timelm-ffs-watch
 
 PRODUCT_PROPERTY_OVERRIDES += wifi.interface=wlan0
 PRODUCT_PACKAGES += dhcpcd wpa_supplicant wpa_cli

@@ -11,3 +11,11 @@ LOCAL_CFLAGS := -O2 -DADB_HOST=0 -D_XOPEN_SOURCE -D_GNU_SOURCE -DANDROID_GADGET=
 LOCAL_FORCE_STATIC_EXECUTABLE := true
 LOCAL_STATIC_LIBRARIES := liblog libcutils libc libmincrypt libselinux
 include $(BUILD_EXECUTABLE)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := timelm-ffs-watch
+LOCAL_MODULE_TAGS := optional
+LOCAL_SRC_FILES := services/adb/ffs-watch.c
+LOCAL_CFLAGS := -std=gnu99 -Wall
+LOCAL_SHARED_LIBRARIES := libcutils
+include $(BUILD_EXECUTABLE)

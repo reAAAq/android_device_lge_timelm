@@ -22,7 +22,7 @@ done
 cd "$g"
 [ -L "$c/f1" ] || exit 1
 bind() {
-    ln -s "$g/functions/ncm.usb0" "$c/f1" || return 1
+    [ -L "$c/f1" ] || ln -s "$g/functions/ncm.usb0" "$c/f1" || return 1
     echo a600000.dwc3 >UDC || return 1
     ip link set dev usb0 up
     ip addr show dev usb0 | grep -qF 'inet 192.168.79.2/30 ' ||
@@ -62,6 +62,7 @@ start_adb() {
     fi
     # Never let KitKat's adbd select its TCP fallback.
     [ -e "$ffs/ep0" ] || return 1
+    setprop ctl.start timelm_ffs
     setprop ctl.start adbd
     for i in $(seq 1 60); do
         [ -e "$ffs/ep2" ] && return 0
@@ -73,7 +74,19 @@ while :; do
     mode=$(getprop sys.usb.config)
     [ -n "$mode" ] || exit 0
     log "Request $mode"
-    [ "$mode" != "$(getprop sys.usb.state)" ] || exit 0
+    if [ "$mode" = "$(getprop sys.usb.state)" ]; then
+        # An unchanged Android mode may still have lost its Linux binding.
+        case "$mode" in
+            adb|mtp,adb|ptp,adb)
+                if [ -z "$(cat UDC)" ] && [ -L "$c/f3" ] &&
+                   [ -e "$ffs/ep2" ] && [ "$(getprop ro.adb.secure)" = 1 ]; then
+                    bind
+                    log "Restored $mode after FunctionFS reopened"
+                fi
+                ;;
+        esac
+        exit 0
+    fi
     case "$mode" in
         none|adb|mtp|mtp,adb|ptp|ptp,adb) ;;
         *) echo "Unsupported USB mode"; exit 1 ;;

@@ -21,3 +21,8 @@ service timelm_gadget /bin/sh /bin/timelm-gadget
     user root
     disabled
     oneshot
+
+service timelm_ffs /system/bin/timelm-ffs-watch
+    class core
+    user root
+    disabled
