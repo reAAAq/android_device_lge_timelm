@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Use MiCode's completed KitKat Java patches, never the Nexus boot or native image.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+base=${WORK:?}/out/target/product/timelm
+cd "${1:?new workspace}"
+mkdir stockrom metadata
+cp -a "$here/project/." .
+cp recovery.fstab metadata
+cp "$base"/obj/PACKAGING/apkcerts_intermediates/*.txt metadata/apkcerts.txt
+touch metadata/linkinfo.txt
+cp -a "$base/system" stockrom/
+find stockrom/system -type l -delete
+cp packed/rev102-empty-dtbo/boot.img stockrom/
+(cd stockrom;find system -type d -printf '%p 0 0 755\n'
+find system -type f -executable -printf '%p 0 2000 755\n'
+find system -type f ! -executable -printf '%p 0 0 644\n') >metadata/filesystem_config.txt
+(cd stockrom;zip -0qr ../stockrom.zip boot.img system)
+for module in framework-res miuisystem framework.jar.out framework2.jar.out \
+    telephony-common.jar.out android.policy.jar.out services.jar.out; do
+    cp -r "${PATCHROM:?}/nexus5/$module" .
+    touch "$module"
+done
+cp -r "$here/../overlay/frameworks/base/core/res" overlay-res
+mkdir -p overlay/framework-res
+mv overlay-res overlay/framework-res/res
