@@ -49,3 +49,8 @@ $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsurfaceflinger_intermediates/Dis
 timelm_sync := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsync_intermediates/sync.o
 $(timelm_sync): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/sync-file.h
 $(timelm_sync): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/sync-file.h
+
+# Use the built-in SurfaceView branch for the CM10.1 still camera.
+timelm_gallery := $(call intermediates-dir-for,JAVA_LIBRARIES,com.android.gallery3d.common2,,COMMON)/classes-full-debug.jar
+$(timelm_gallery): $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
+$(timelm_gallery): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
