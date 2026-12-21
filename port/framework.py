@@ -50,6 +50,15 @@ def adapt(path, content):
 
 
 def main():
+    # Camera2 on this product was built with CM11's Qualcomm Camera API.
+    # Keep the complete class family matched to libandroid_runtime.
+    relatives = Path("smali/android/hardware")
+    camera = Path("cm/framework") / relatives
+    if not (camera / "Camera$CameraDataCallback.smali").is_file():
+        raise ValueError("missing CM11 camera data callback")
+    for f in [camera / "Camera.smali"] + sorted(camera.glob("Camera$*.smali")):
+        copyfile(f, Path("framework.jar.out") / relatives / f.name)
+
     # The KitKat maintenance branch uses the Java EXIF implementation.
     # The pre-maintenance version tries to load the removed jhead_jni.
     for f in Path("cm/framework/smali/android/media").glob("ExifInterface*.smali"):
