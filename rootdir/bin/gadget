@@ -4,7 +4,7 @@
 set -eu
 export PATH=/bin:/sbin:/system/bin
 [ ! -e /run/e7-vm ] || exit 0
-[ "$(getprop sys.boot_completed)" = 1 ] || exit 0
+[ "$(getprop sys.timelm.usb_ready)" = 1 ] || exit 0
 exec >>/run/gadget.log 2>&1
 udc=/sys/class/udc/a600000.dwc3
 log() {
@@ -71,6 +71,7 @@ start_adb() {
 }
 while :; do
     mode=$(getprop sys.usb.config)
+    [ -n "$mode" ] || exit 0
     log "Request $mode"
     [ "$mode" != "$(getprop sys.usb.state)" ] || exit 0
     case "$mode" in

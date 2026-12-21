@@ -3,8 +3,13 @@
 on property:persist.sys.usb.config=*
     setprop sys.usb.config ${persist.sys.usb.config}
 
-# Preserve the early NCM link while Android starts. Replay the latest
-# request when the framework has finished booting.
+# A configured NCM link makes UsbDeviceManager broadcast USB_CONFIGURED.
+# Bind MTP before MediaProvider handles that broadcast. LG returns ENODEV
+# if MtpServer reads the device before the function has a composite device.
+on boot
+    setprop sys.timelm.usb_ready 1
+    start timelm_gadget
+
 on property:sys.boot_completed=1
     start timelm_gadget
 
