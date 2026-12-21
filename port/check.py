@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import struct
 import zipfile
+from xml.etree import ElementTree as ET
 
 
 def require(value, detail):
@@ -39,6 +40,13 @@ def verify(stage, product):
         require(prop in props, prop)
     # Every vendor system app in the pinned release must be present.
     origin = stage.parent / "patchrom/build/ColorSystem/app"
+    flags = "etc/permissions/com.oppo.features.xml"
+    def features(base):
+        return {node.attrib["name"] for node in ET.parse(base / flags).findall("feature")}
+    unsupported = {"oppo." + item + ".support" for item in
+                   ("camflash", "camfocus", "frontcam", "breath.light")}
+    donor = features(origin.parent)
+    require(unsupported <= donor and features(system) == donor - unsupported, flags)
     apps = {p.name for p in (system / "app").glob("*.apk")}
     expected = {p.name for p in origin.glob("*.apk")}
     require(len(expected) == 78 and expected <= apps, sorted(expected - apps))

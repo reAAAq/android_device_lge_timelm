@@ -20,3 +20,9 @@ echo 'abort("Use the timelm split package for V60");' >update/META-INF/com/googl
 # Follow the language used on the existing V4 install for a fresh profile.
 sed -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
     -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' "$p/system/build.prop" >custom-update/system/build.prop
+# Match the standard Android camera and lights capabilities on this port.
+# Keep OPPO's other product flags, including magnetic sensor support.
+flags=etc/permissions/com.oppo.features.xml
+mkdir -p custom-update/system/etc/permissions
+sed -E '/<feature name="oppo\.(camflash|camfocus|frontcam|breath\.light)\.support"/d' \
+    "$PORT_BUILD/ColorSystem/$flags" >"custom-update/system/$flags"
