@@ -54,14 +54,20 @@ int wait_window_batch(void)
     return 0;
 }
 
+static int acquire(ANativeWindow *w, android_native_buffer_t **b)
+{
+    int fd=-1;
+    if (w->dequeueBuffer(w,b,&fd) || !*b) return -1;
+    return wait_buffer(w,*b,fd);
+}
+
 /* Dequeue to observe the current dimensions across rotation. */
 int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 {
     android_native_buffer_t *b=NULL;
-    int fd=-1;
     if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
         !w->cancelBuffer || native_window_set_usage(w,PROBE_USAGE) ||
-        w->dequeueBuffer(w,&b,&fd) || !b || wait_buffer(w,b,fd)) return 0;
+        acquire(w,&b)) return 0;
     *width=b->width;
     *height=b->height;
     *format=b->format;
