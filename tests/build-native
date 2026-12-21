@@ -8,7 +8,7 @@ dest=out/timelm-tests
 mkdir -p "$dest"
 cc=arm-linux-androideabi-gcc
 platform=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
-for file in media/venus media/vidc-stream display/display-{palette,planes,cadence,rotation}; do
+for file in media/venus media/vidc-stream display/display-{palette,planes,cadence,stack,rotation}; do
     "$cc" "${platform[@]}" -std=gnu99 -O2 -Wall -fno-short-enums -nostdinc \
         -isystem "$("$cc" -print-file-name=include)" -I bionic/libc/include \
         -I bionic/libc/arch-arm/include -I bionic/libc/kernel/common -I bionic/libc/kernel/arch-arm \
