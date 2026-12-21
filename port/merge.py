@@ -230,6 +230,29 @@ def oppo_resources(target):
     path.write_text(text.replace(block, factory, 1))
 
 
+def volume_panel(target):
+    # CM creates its panel from AudioService's anonymous Handler callbacks.
+    # The donor sends updates to a second field with the same name but
+    # another descriptor. Keep one object for creation and every call site.
+    media = target / "framework.jar.out/smali/android/media"
+    cm = "Landroid/view/VolumePanel;"
+    oppo = "Lcom/oppo/view/VolumePanel;"
+    main = media / "AudioService.smali"
+    src = main.read_text()
+    for descriptor in (cm, oppo):
+        if src.count(".field private mVolumePanel:" + descriptor) != 1:
+            raise ValueError("Unexpected AudioService volume panel fields")
+    main.write_text(src.replace(".field private mVolumePanel:" + cm + "\n", "", 1))
+    changed = 0
+    for path in media.glob("AudioService*.smali"):
+        src = path.read_text()
+        if cm in src:
+            path.write_text(src.replace(cm, oppo))
+            changed += 1
+    if changed != 8:
+        raise ValueError(("Unexpected AudioService callbacks", changed))
+
+
 def stream_count(clean, target):
     # The media server and AudioService constructor come from CM. Match
     # the ten streams exposed by this device's audio policy.
@@ -372,6 +395,7 @@ if __name__ == "__main__":
     theme_highlight(target)
     light_count(clean, target)
     stream_count(clean, target)
+    volume_panel(target)
     oppo_resources(target)
     activity_power(clean, target)
     policy_family(clean, target)
