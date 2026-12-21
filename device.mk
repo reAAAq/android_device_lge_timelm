@@ -37,7 +37,7 @@ PRODUCT_PACKAGES += Bluetooth bluetooth.default libbt-vendor audio.a2dp.default 
 PRODUCT_PACKAGES += sensors.timelm
 
 # Run hardware/camera/build-worker with the NDK before the platform build.
-PRODUCT_PACKAGES += camera.timelm Gallery2
+PRODUCT_PACKAGES += camera.timelm Camera Gallery2
 PRODUCT_COPY_FILES += \
     device/lge/timelm/hardware/camera/launch:system/etc/timelm-camera/launch \
     device/lge/timelm/out/camera/worker:system/etc/timelm-camera/worker \

@@ -1,12 +1,11 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# Only transform the Gallery2 build inputs. The platform checkout stays
-# clean and the manifest, application identity and camera API stay stock.
+# Use temporary source lists for both packages sharing the photo UI.
 set -eu
 args=("$@")
 for i in "${!args[@]}"; do
     case "${args[i]}" in
-        @*/Gallery2_intermediates/classes/java-source-list-uniq)
+        @*/Camera_intermediates/classes/java-source-list-uniq|@*/Gallery2_intermediates/classes/java-source-list-uniq)
             list=${args[i]#@}
             photo=$(grep '/com/android/camera/PhotoModule.java$' "$list")
             test -f "$photo"
