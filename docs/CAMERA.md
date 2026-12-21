@@ -60,3 +60,28 @@ adb push out/camera-check/rear.jar /data/local/tmp/timelm-rear.jar
 adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmCamera'
 adb shell rm /data/local/tmp/timelm-rear.jar
 ```
+
+## V60 LAO rev 1.02 validation
+
+The engineering build at `da6c952` passed default make, product and ext4
+checks, ARM64 virtual boot, Recovery dry run and on-device partition
+readback. The checks below ran after a fresh boot into CM10.1.3. The VM
+checks boot and composition only.
+
+| Check | Result |
+| --- | --- |
+| Camera service | One rear HAL1 device at 90 degrees, available to Gallery2 |
+| Lock screen | 7 to 27 successful buffer submissions in two seconds, returned to Keyguard |
+| Launcher | 4 to 25 submissions in two seconds, returned to Trebuchet |
+| Portrait preview | Rotated 640 × 480 preview centered at x 0–1080 and y 438–1878, preserving the full 4:3 view |
+| API 17 capture | First callback in 5329 ms. 31 callbacks in 2997 ms from the first to last. JPEG decoded at 1920 × 1440 with EXIF orientation 6. After restart the first callback took 32 ms and 31 callbacks spanned 3000 ms. |
+| Gallery2 capture intent | Shutter issued, one still reported, JPEG callback observed. Canceled from review. The camera directory file list stayed unchanged. |
+| Lifecycle | No active camera client after exit. Screen off, wake and slide back to the launcher succeeded. No Gallery2 crash or ANR observed in the final checks. |
+
+The kernel enumerated 25 camera subdevices including five sensor slots,
+six CSI PHYs, two actuators, four EEPROMs, OIS, two flash nodes, ISP, ICP,
+JPEG, face detection and CPAS. The request manager and sync nodes were
+also present. The main sensor streamed, the ICP firmware loaded and OIS
+powered up and down. Registration alone does not verify each lens or
+peripheral. Photo encoding currently uses the CPU. These tests did not
+assess visual quality, stabilization effectiveness or permanent gallery saves.
