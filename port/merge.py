@@ -86,6 +86,25 @@ def reconcile(jar, source, target):
         counts["changed"] += 1
 
 
+def settings_reader(clean, target):
+    # OPPO's constructor predates CM's explicit SDK and onlyCore arguments.
+    # Transplant exactly the operand setup, leaving OPPO resource loading intact.
+    path = Path("services.jar.out/smali/com/android/server/pm/PackageManagerService.smali")
+    start = "    move-result-object v3\n"
+    prefix = "Lcom/android/server/pm/Settings;->readLPw(Ljava/util/List;"
+    reference = (clean / path).read_text()
+    end = reference.index(prefix + "IZ)Z") + len(prefix + "IZ)Z")
+    args = reference[reference.rindex(start, 0, end):end]
+    if "->mSdkVersion:I" not in args or "->mOnlyCore:Z" not in args:
+        raise ValueError("CM package settings signature changed")
+    rom = (target / path).read_text()
+    end = rom.index(prefix + ")Z") + len(prefix + ")Z")
+    before = rom[rom.rindex(start, 0, end):end]
+    if "invoke-virtual {v2, v3}" not in before:
+        raise ValueError("OPPO package settings call changed")
+    (target / path).write_text(rom.replace(before, args, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -99,6 +118,7 @@ if __name__ == "__main__":
             shutil.rmtree(dst)
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
+    settings_reader(clean, target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
