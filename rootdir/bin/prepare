@@ -12,23 +12,7 @@ else
     mount -t pstore pstore /sys/fs/pstore 2>/dev/null || :
     insmod /lib/timelm/timelm_alarm.ko || :
 fi
-# This kernel lacks the legacy logger driver. Drain engineering logs into
-# bounded RAM files when no kernel endpoints were published by ueventd.
 mkdir -p /dev/log
 chmod 0755 /dev/log
-for stream in main radio events system; do
-    pipe=/dev/log/$stream
-    [ ! -e "$pipe" ] || continue
-    mkfifo -m 0622 "$pipe" || continue
-    chmod 0622 "$pipe"
-    (
-        exec 3<>"$pipe"
-        while :; do
-            # Flush short pipe reads immediately, even if a service crashes
-            # before filling a stdio buffer. Bound each log to two MiB.
-            dd bs=1024 count=2048 <&3 >"/run/$stream.log" 2>/dev/null
-            mv -f "/run/$stream.log" "/run/$stream.previous"
-        done
-    ) &
-done
+/sbin/timelm_log || echo '<3>timelm: logger setup failed' >/dev/kmsg
 echo '<5>timelm: native init coldplug complete' >/dev/kmsg

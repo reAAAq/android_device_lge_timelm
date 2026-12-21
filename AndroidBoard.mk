@@ -4,7 +4,7 @@ $(INSTALLED_RAMDISK_TARGET): \
     $(TARGET_ROOT_OUT)/init.rc \
     $(TARGET_ROOT_OUT)/init.timelm.rc \
     $(TARGET_ROOT_OUT)/ueventd.timelm.rc \
-    $(TARGET_ROOT_OUT_SBIN)/timelm_nodes
+    $(TARGET_ROOT_OUT_SBIN)/timelm_nodes $(TARGET_ROOT_OUT_SBIN)/timelm_log
 
 TIMELM_RAMDISK_TOOLS := prepare fs check usb gadget gpu-ready mount-system data
 $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM_RAMDISK_TOOLS))

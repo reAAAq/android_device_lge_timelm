@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-PRODUCT_PACKAGES += timelm_nodes
+PRODUCT_PACKAGES += timelm_nodes timelm_log
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/init.timelm.rc:root/init.timelm.rc \

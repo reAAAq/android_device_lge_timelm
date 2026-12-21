@@ -84,7 +84,7 @@ def main():
     require(not (system/"bin/timelm-touch").exists(), "stale touch bridge")
     ramdisk = read_ramdisk(product/"ramdisk.img")
     for path in ("init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
-                 "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
+                 "sbin/timelm_nodes", "sbin/timelm_log", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
     require(b"ro.adb.secure=1" in ramdisk["default.prop"][1].splitlines(), "USB ADB authentication")
     require(b"service timelm_gadget " in ramdisk["init.usb.rc"][1], "configfs USB configuration")

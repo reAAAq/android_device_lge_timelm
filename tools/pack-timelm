@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
             mode = 0o755 if name == "init" or name.startswith(("sbin/", "bin/")) else 0o644
             record(name, stat.S_IFREG | mode, path.read_bytes())
     for name in ["init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "init.timelm.rc", "ueventd.rc", "ueventd.timelm.rc",
-                 "sbin/ueventd", "sbin/adbd", "bin/timelm-gadget", "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-check",
+                 "sbin/ueventd", "sbin/adbd", "bin/timelm-gadget", "sbin/timelm_nodes", "sbin/timelm_log", "bin/timelm-prepare", "bin/timelm-check",
                  "bin/timelm-usb", "bin/timelm-fs", "bin/timelm-mount-system", "bin/timelm-data",
                  "bin/system-map", "bin/sh", "lib/timelm/timelm_alarm.ko", "root/.ssh/authorized_keys"]:
         check(name in records, "missing "+name)

@@ -17,6 +17,7 @@ on init
 on early-fs
     mkdir /dev/input 0755 root root
     exec /bin/sh /bin/timelm-prepare
+    restorecon /dev/log /dev/log/main /dev/log/radio /dev/log/events /dev/log/system
     start timelm_usb
 
 on emmc-fs
