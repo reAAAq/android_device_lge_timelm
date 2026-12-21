@@ -5,9 +5,9 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/init.timelm.rc:root/init.timelm.rc \
     device/lge/timelm/rootdir/ueventd.timelm.rc:root/ueventd.timelm.rc
 
-# Use the API 17 phone profile. At 480 dpi, widget previews exceed the old
+# Use the KitKat phone profile. At 480 dpi, widget previews exceed the old
 # 48 MiB cap even before the launcher has finished loading every page.
-$(call inherit-product, frameworks/native/build/phone-xhdpi-1024-dalvik-heap.mk)
+$(call inherit-product, frameworks/native/build/phone-xxhdpi-2048-dalvik-heap.mk)
 PRODUCT_PACKAGE_OVERLAYS += device/lge/timelm/overlay
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=480 \
@@ -58,7 +58,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
 PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
 # Only declare codecs implemented by this build. Venus is probed separately.
-PRODUCT_COPY_FILES += development/tools/emulator/system/camera/media_codecs.xml:system/etc/media_codecs.xml
+PRODUCT_COPY_FILES += device/generic/goldfish/camera/media_codecs.xml:system/etc/media_codecs.xml
 
 PRODUCT_PACKAGES += sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/configs/storage/vold.fstab:system/etc/vold.fstab

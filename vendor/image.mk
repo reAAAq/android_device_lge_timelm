@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# CM10.1 has no separate vendor image rule. Keep 64-bit binaries out of TARGET_OUT.
+# Generate EROFS separately from KitKat image tools. Keep 64-bit binaries out of TARGET_OUT.
 timelm_vconf := $(TARGET_DEVICE_DIR)/vendor
 timelm_vtree := vendor/lge/timelm
 timelm_verofs := $(TARGET_DEVICE_DIR)/out/erofs

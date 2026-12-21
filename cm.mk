@@ -3,16 +3,13 @@ $(call inherit-product, device/lge/timelm/full_timelm.mk)
 TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_HEIGHT := 2460
 
-# The retired get-prebuilts endpoints supplied an optional app and its JNI library.
-# Include the common configuration directly so unavailable binaries can be omitted
-# on a clean checkout without modifying vendor/cm or shipping placeholder APKs.
+# The legacy Term download is optional. Include its JNI pair only with the APK.
 include vendor/cm/config/common.mk
-ifneq ($(words $(wildcard vendor/cm/proprietary/Term.apk vendor/cm/proprietary/lib/armeabi/libjackpal-androidterm4.so)),2)
-PRODUCT_COPY_FILES := $(filter-out vendor/cm/proprietary/Term.apk:% vendor/cm/proprietary/lib/armeabi/libjackpal-androidterm4.so:%,$(PRODUCT_COPY_FILES))
+timelm_term := vendor/cm/proprietary/Term.apk vendor/cm/proprietary/lib/armeabi/libjackpal-androidterm5.so vendor/cm/proprietary/lib/armeabi/libjackpal-termexec2.so
+ifneq ($(words $(wildcard $(timelm_term))),3)
+PRODUCT_COPY_FILES := $(filter-out $(addsuffix :%,$(timelm_term)),$(PRODUCT_COPY_FILES))
 endif
 
-include frameworks/base/data/sounds/NewAudio.mk
-include frameworks/base/data/sounds/AudioPackageNewWave.mk
 include vendor/cm/config/cm_audio.mk
 $(call inherit-product, frameworks/base/data/videos/VideoPackage2.mk)
 PRODUCT_PROPERTY_OVERRIDES += \

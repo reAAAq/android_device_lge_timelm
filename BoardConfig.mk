@@ -3,6 +3,7 @@
 TARGET_BOARD_PLATFORM := kona
 TARGET_BOOTLOADER_BOARD_NAME := timelm
 TARGET_ARCH := arm
+TARGET_CPU_VARIANT := generic
 TARGET_ARCH_VARIANT := armv7-a-neon
 TARGET_CPU_ABI := armeabi-v7a
 TARGET_CPU_ABI2 := armeabi
@@ -26,7 +27,7 @@ BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1192992768
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 134217728
 BOARD_FLASH_BLOCK_SIZE := 4096
 
-# Build without a device vendor tree while validating the platform.
+# Use ARM32 HALs and the isolated hardware runtime.
 USE_CAMERA_STUB := false
 BOARD_USES_GENERIC_AUDIO := false
 BOARD_HAVE_BLUETOOTH := true
