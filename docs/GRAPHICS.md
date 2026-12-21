@@ -44,8 +44,10 @@ without increasing the scaledPrimary counter.
 Run `miui/verify/phone SERIAL` on the real device. Check the system log
 for wallpaper initialization exceptions even if the process still has a
 PID. A crash dialog can leave that process alive. On TCG, keep the virtual
-machine awake through the widget broadcast and the final checks. A VM
-runner can supply an extra initramfs entry that takes a test wake lock
-through sysfs and execs the packed /init. Keep the helper out of the
-phone image. A boot-completed property alone does not establish launcher
-readiness.
+machine awake through the widget broadcast and the final checks.
+A wake lock alone was insufficient on this virtual board. For the VM
+run only, the test runner appended a separate initramfs entry, invoked
+the original /init and bound a temporary file over /sys/power/state
+once the VM marker appeared. The recorded request was mem. This test
+covers launcher readiness and the software display path. It cannot
+validate suspend or wake. The phone image contains no such helper.
