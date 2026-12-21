@@ -43,7 +43,10 @@ bool describe(const hwc_layer_t &l, Slice *s) {
         // Delegate those layers and combined transforms to the GPU.
         if (l.transform || memcmp(&v,&f,sizeof(v))) return false;
         s->crop=c;
-        return w<=2*s->width() && h<=2*s->height() &&
+        // KitKat starts activity transitions below half size. The Kona
+        // VIG accepts 4:1 downscaling. The atomic test still validates
+        // the actual pipe, bandwidth and crop before HWC promotes it.
+        return w<=4*s->width() && h<=4*s->height() &&
                s->width()<=2*w && s->height()<=2*h;
     }
     int x=v.left-f.left, y=v.top-f.top, dx=s->width(), dy=s->height();

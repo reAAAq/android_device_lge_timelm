@@ -55,6 +55,12 @@ static void check(int rotation) {
         memset(dst,0,sizeof(dst));
         copySlice(s,dst,sizeof(dst[0]));
         assert(dst[h-1][w-1]==src[crop.bottom-1][crop.right-1] && !dst[h-1][w]);
+        visible.right=l.displayFrame.right=(w+3)/4;
+        visible.bottom=l.displayFrame.bottom=(h+3)/4;
+        assert(describe(l,&s) && s.scaled());
+        --l.displayFrame.right;
+        --visible.right;
+        assert(!describe(l,&s));
         visible.right=l.displayFrame.right=2*w+1;
         assert(!describe(l,&s));
     }
@@ -87,6 +93,10 @@ static void checkSnapshot() {
 }
 
 int main() {
+    assert(timelm::panoramic(1920,HEIGHT));
+    assert(timelm::panoramic(HEIGHT,1920));
+    assert(!timelm::panoramic(WIDTH,HEIGHT));
+    assert(!timelm::panoramic(4097,HEIGHT));
     checkSnapshot();
     int angles[]={0,HWC_TRANSFORM_ROT_90,HWC_TRANSFORM_ROT_180,HWC_TRANSFORM_ROT_270};
     for (int i=0;i<4;++i) { check<uint16_t>(angles[i]); check<uint32_t>(angles[i]); }
