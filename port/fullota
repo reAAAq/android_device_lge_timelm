@@ -31,6 +31,7 @@ patch_app() {
     "$here/sandbox" "$stage" "./repack-app $app"
 }
 patch_app SystemUI gesture.py
+patch_app SettingsProvider keyboard.py
 patch_app OppoLockScreenGlassBoard glassboard.py
 "$here/sandbox" "$stage" 'make -j1 fullota'
 "$here/images" "$stage"
