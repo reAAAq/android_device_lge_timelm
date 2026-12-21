@@ -18,9 +18,8 @@ awk '/^Uid:/{ok=($2==1000 && $3==1000 && $4==1000 && $5==1000)} END {exit !ok}' 
 for name in surfaceflinger system_server com.android.phone com.android.systemui; do
     pidof "$name" >/dev/null || fail "$name"
 done
-packages=$(pm list packages -s)
 for name in com.miui.home com.android.keyguard com.android.settings com.android.camera2 com.android.thememanager; do
-    echo "$packages" |grep -Fxq "package:$name" || fail "$name"
+    dumpsys package "$name" |grep -Eq "codePath=/system/(priv-)?app/" || fail "$name"
 done
 layers=$(dumpsys SurfaceFlinger)
 echo "$layers" |grep -Eq 'GLES: .*Adreno .*650' || fail GLES

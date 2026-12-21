@@ -425,3 +425,17 @@ the real viewfinder briefly. Neither presses the shutter. The script
 checks successful window submissions and camera release on Back.
 After testing both entries check the system log for delayed pause errors
 and try one screen-off and wake cycle.
+
+### MIUI 6 startup
+
+Run `tests/miui-smoke` with the Android shell after boot and telephony
+service registration. A normal engineering shell with access to dumpsys
+and the theme service's process attributes is required. The check is
+read-only. It checks Binder services and the presence of the system apps.
+It does not open the camera, read contacts or place a call.
+
+```sh
+adb -s "$serial" push tests/miui-smoke /data/local/tmp/timelm-miui-smoke
+adb -s "$serial" shell sh /data/local/tmp/timelm-miui-smoke
+adb -s "$serial" shell rm /data/local/tmp/timelm-miui-smoke
+```
