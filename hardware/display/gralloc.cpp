@@ -46,14 +46,18 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     uint64_t row = ((uint64_t)w * bpp + 3) & ~3ULL;
     // Keep GraphicBuffer width and height visible. Only the returned
     // stride and the backing allocation include the GPU alignment.
-    if (usage & TIMELM_LINEAR_USAGE) {
+    // AssetAtlasService writes through a texture and shares it with app
+    // processes. A per-process snapshot of ashmem would lose that upload.
+    const bool atlas = usage == GRALLOC_USAGE_HW_TEXTURE && format == HAL_PIXEL_FORMAT_RGBA_8888;
+    const bool linear = atlas || (usage & TIMELM_LINEAR_USAGE);
+    if (linear) {
         if (w > 4096 || h > 4096 || bpp == 3) return -EINVAL;
         row = linear_stride(w, bpp) * bpp;
         h = linear_rows(h);
     }
     if (row > (INT_MAX - PAGE_SIZE) / (unsigned)h) return -EINVAL;
     size_t bytes = roundUpToPageSize(row * h);
-    int fd = (usage & TIMELM_LINEAR_USAGE) ? timelm::allocateCached(bytes) : -1;
+    int fd = linear ? timelm::allocateCached(bytes) : -1;
     bool dma = fd>=0;
     if (!dma) fd = ashmem_create_region("gralloc-buffer", bytes);
     if (fd < 0) return -errno;
