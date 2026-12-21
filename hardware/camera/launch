@@ -28,8 +28,11 @@ mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$loop" "$base/os"
 [ -f /run/timelm-stock/vendor/lib64/hw/camera.kona.so ]
 c=$base/root
 mkdir -p "$c"
-mount -t tmpfs -o size=48m,nosuid,nodev tmpfs "$c"
+mount -t tmpfs -o size=48m,mode=0755,nosuid,nodev tmpfs "$c"
 cd "$c"
+# Android init inherits 0077. The camera UID needs to traverse /lib
+# for the kernel firmware request after the service drops privileges.
+umask 022
 mkdir -p lib/firmware system vendor sys proc dev camera apex/com.android.runtime/lib64/bionic apex/com.android.runtime/bin data/vendor/camera data/misc/camera data/local/tmp data/tombstones mnt/vendor/persist metadata linkerconfig
 ro() {
  mount -o bind "$1" "$2"
@@ -57,7 +60,7 @@ ro system/bin/bootstrap apex/com.android.runtime/bin
 mount -o bind /sys sys
 mount -o bind /proc proc
 # Private device nodes keep the framework's /dev permissions unchanged.
-mount -t tmpfs -o size=1m,nosuid,noexec,dev tmpfs dev
+mount -t tmpfs -o size=1m,mode=0755,nosuid,noexec,dev tmpfs dev
 for n in /dev/null /dev/zero /dev/random /dev/urandom /dev/ashmem /dev/ion \
     /dev/media[01] /dev/video[01] /dev/v4l-subdev* /dev/adsprpc-smd*; do
     [ -c "$n" ] || continue
