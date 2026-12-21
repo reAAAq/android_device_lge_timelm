@@ -3,6 +3,7 @@
 """Check the native KitKat camera, launcher and rear HAL."""
 from pathlib import Path
 from zipfile import ZipFile
+from xml.etree import ElementTree
 import sys
 
 system = Path(sys.argv[1])
@@ -28,4 +29,16 @@ for path in ['lib/hw/camera.timelm.so', 'etc/permissions/android.hardware.camera
              'lib/libjni_eglfence.so', 'lib/libjni_mosaic.so', 'lib/libjni_tinyplanet.so', 'lib/libjni_filtershow_filters.so']:
     if not (system / path).stat().st_size:
         sys.exit('Missing camera dependency ' + path)
-print('PASS standalone camera and HAL')
+# An unsupported quality triggers a fatal CHECK while Zygote preloads
+# MediaProfiles, before the camera application can report the problem.
+profiles = ElementTree.parse(system / 'etc/media_profiles.xml')
+library = (system / 'lib/libmedia.so').read_bytes()
+qualities = set()
+for profile in profiles.findall('./CamcorderProfiles/EncoderProfile'):
+    quality = profile.attrib['quality']
+    if quality.encode('ascii') + b'\0' not in library:
+        sys.exit('Unsupported CamcorderProfile quality ' + quality)
+    qualities.add(quality)
+if 'vga' not in qualities or not any(q.startswith('timelapse') for q in qualities):
+    sys.exit('Missing main camera recording profile')
+print('PASS standalone camera, HAL and recording profiles')
