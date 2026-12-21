@@ -16,8 +16,8 @@ test "$(grep -Fc '"/system/framework/framework-res.apk",' "$header")" = 1
 sed '/"\/system\/framework\/framework-res.apk",/a\
   "/system/framework/framework-ext-res.apk",\
   "/system/app/miui.apk",\
-  "/system/app/miuisystem.apk",
-  "/system/media/theme/default/icons",\
+  "/system/app/miuisystem.apk",\
+  "/system/media/theme/default/icons",
 ' "$header" >"$dir/fd_utils-inl.h"
 cp "$source" "$dir/dalvik_system_Zygote.cpp"
 args[n-1]="$dir/dalvik_system_Zygote.cpp"
