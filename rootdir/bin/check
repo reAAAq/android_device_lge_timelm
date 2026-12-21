@@ -4,11 +4,15 @@
 [ -e /run/e7-vm ] || exit 0
 export PATH=/bin:/sbin:/system/bin
 exec >/dev/console 2>&1
-for i in $(seq 1 90); do
+for i in $(seq 1 120); do
     sleep 4
     echo "timelm check $i: $(pidof servicemanager) $(pidof surfaceflinger) $(pidof zygote) $(pidof system_server) $(getprop sys.boot_completed)"
     [ "$(getprop sys.boot_completed)" != 1 ] || { sleep 10; break; }
-    if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
+    if [ "$i" = 4 ] || [ "$i" = 12 ] || [ $((i % 15)) = 0 ]; then
+        /system/bin/ps | grep -E 'zygote|dexopt|system_server'
+        for dump in /data/tombstones/tombstone*; do
+            [ ! -f "$dump" ] || head -22 "$dump"
+        done
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
         for f in /run/main.log /run/system.log; do
