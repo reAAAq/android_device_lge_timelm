@@ -28,6 +28,21 @@ ARM64 worker. Gallery2 handles viewing and the legacy camera shortcut.
 [Media](../hardware/media) exposes an AVC decoder through OMX. The device
 uses the existing [vendor inputs](VENDOR.md) from the CM10.1 branch.
 
+## USB reconnect
+
+KitKat adbd closes its FunctionFS endpoints on disconnect. The kernel
+can unregister the entire composite gadget when the last file closes,
+even if Android still reports `mtp,adb`. The next cable insertion then
+finds a working Type-C port with no gadget bound to its controller.
+
+The [endpoint observer](../services/adb/ffs-watch.c) waits for an open
+of `ep2` and checks the configfs `UDC` attribute. An empty binding triggers
+the existing [init service](../rootdir/init.timelm.usb.rc). The
+[gadget script](../rootdir/bin/gadget) rechecks the requested mode, ADB
+authentication, endpoint and function link before binding. It restores
+the USB network interface and reopens its DHCP socket. The observer
+blocks in inotify between events and leaves USB policy to the framework.
+
 ## Data isolation
 
 [services/mount-data](../services/mount-data) selects `.timelm-cm11` on userdata.
