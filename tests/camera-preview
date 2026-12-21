@@ -14,10 +14,10 @@ esac
 focus() { dumpsys window windows | grep mCurrentFocus | tail -1; }
 in_camera() {
     # WindowManager can display the short class name or the launcher alias.
-    focus | grep -Eq "com.android.camera/(com.android.camera)?\.(${activity##*.}|Camera)\}"
+    focus | grep -Eq "com.android.camera2/(com.android.camera)?\.(${activity##*.}|CameraLauncher)\}"
 }
 leave() {
-    # JB can consume Back to dismiss the first-use camera controls.
+    # Camera2 can consume Back to dismiss the first-use camera controls.
     # Do not send another key once the camera window is gone.
     if in_camera; then
         input keyevent 4
@@ -31,7 +31,7 @@ leave() {
 queued() {
     dumpsys media.camera | sed -n 's/.*preview=1 .*queued=\([0-9]*\).*/\1/p'
 }
-dumpsys power | grep -q 'mScreenOn=true'
+dumpsys power | grep -q 'mWakefulness=Awake'
 dumpsys input | grep -q 'DispatchEnabled: 1'
 dumpsys media.camera | grep -q 'Device is closed'
 if [ "${1:-normal}" != lock ]; then
@@ -42,7 +42,7 @@ fi
 trap leave EXIT
 if [ "${1:-normal}" = launcher ]; then
     am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
-        -n com.android.camera/.Camera | grep 'Status: ok'
+        -n com.android.camera2/com.android.camera.CameraLauncher | grep 'Status: ok'
 else
     am start -W -a "$action" | grep 'Status: ok'
 fi
@@ -57,7 +57,7 @@ sleep 2
 after=$(queued)
 [ "${after:-0}" -gt "$before" ]
 echo "queued=$before..$after"
-dumpsys SurfaceFlinger | grep '640, *480.*SurfaceView' | head -1
+dumpsys SurfaceFlinger | grep -i 'com.android.camera2' | head -1
 in_camera
 leave
 sleep 3

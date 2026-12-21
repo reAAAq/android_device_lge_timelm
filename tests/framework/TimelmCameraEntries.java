@@ -41,6 +41,8 @@ public final class TimelmCameraEntries {
         check(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), "CameraLauncher");
         check(new Intent("android.media.action.STILL_IMAGE_CAMERA"), "CameraActivity");
         check(new Intent("android.media.action.IMAGE_CAPTURE"), "CameraActivity");
+        check(new Intent("android.media.action.VIDEO_CAMERA"), "VideoCamera");
+        check(new Intent("android.media.action.VIDEO_CAPTURE"), "VideoCamera");
         check(new Intent("android.media.action.STILL_IMAGE_CAMERA_SECURE"), "SecureCameraActivity");
         check(new Intent("android.media.action.IMAGE_CAPTURE_SECURE"), "SecureCameraActivity");
     }
