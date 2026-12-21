@@ -20,6 +20,8 @@ sf=$(pid /system/bin/surfaceflinger)
 grep -q 'libGLES_timelm.so' "/proc/$app/maps" || exit 2
 auto=$(settings get system accelerometer_rotation)
 user=$(settings get system user_rotation)
+# Settings returns the literal null until the first rotation preference is saved.
+[ "$user" != null ] || user=0
 case "$auto$user" in [01][0123]) ;; *) exit 2 ;; esac
 set -- $(/bin/busybox awk '/^HW_FB slot=[012] fb=[0-9]+ / { id[substr($2,6)]=substr($3,4) }
     END {print id[0],id[1],id[2]}' /data/e84/kms.log)
