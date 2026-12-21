@@ -37,3 +37,17 @@ $(TARGET_ROOT_OUT)/default.prop $(TARGET_ROOT_OUT)/init.usb.rc: $(TARGET_DEVICE_
 timelm_dvm_zygote := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libdvm_intermediates/native/dalvik_system_Zygote.o
 $(timelm_dvm_zygote): $(TARGET_DEVICE_DIR)/compat/dalvik/compile-zygote dalvik/vm/native/fd_utils-inl.h
 $(timelm_dvm_zygote): override PRIVATE_CXX := $(TARGET_DEVICE_DIR)/compat/dalvik/compile-zygote $(TARGET_CXX)
+
+# V6 reserves three package UIDs below AID_APP. Give KitKat's seapp lookup
+# the corresponding names without changing the platform checkout.
+timelm_aids := $(TARGET_OUT_INTERMEDIATES)/TIMELM/miui-ids.h
+$(timelm_aids): system/core/include/private/android_filesystem_config.h $(TARGET_DEVICE_DIR)/AndroidBoard.mk
+	@mkdir -p $(dir $@)
+	$(hide) awk '{print} /^static const struct android_id_info android_ids\[\] = \{/ { \
+	    print "    { \"miui_backup\", 9800 },"; \
+	    print "    { \"miui_theme\", 9801 },"; \
+	    print "    { \"miui_updater\", 9802 },"; n++ } END {exit n != 1}' $< >$@.tmp
+	$(hide) mv $@.tmp $@
+timelm_seapp := $(addsuffix /libselinux_intermediates/src/android.o,$(addprefix $(TARGET_OUT_INTERMEDIATES)/,STATIC_LIBRARIES SHARED_LIBRARIES))
+$(timelm_seapp): $(timelm_aids)
+$(timelm_seapp): override PRIVATE_DEBUG_CFLAGS += -include $(timelm_aids)
