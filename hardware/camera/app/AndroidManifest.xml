@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.android.camera" android:versionCode="40001" android:versionName="1.1.40001">
+    package="com.android.gallery3d" android:versionCode="40001" android:versionName="1.1.40001">
     <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
     <uses-feature android:name="android.hardware.camera" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -16,7 +16,7 @@
     <application android:name="com.android.gallery3d.app.GalleryAppImpl"
         android:label="@string/camera_label" android:icon="@mipmap/ic_launcher_camera"
         android:largeHeap="true" android:hardwareAccelerated="false">
-        <activity android:name=".CameraActivity" android:theme="@style/Theme.Camera"
+        <activity android:name="com.android.camera.CameraActivity" android:theme="@style/Theme.Camera"
             android:taskAffinity="com.android.camera.CameraActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:clearTaskOnLaunch="true" android:windowSoftInputMode="stateAlwaysHidden|adjustPan">
@@ -27,14 +27,14 @@
             </intent-filter>
             <meta-data android:name="com.android.keyguard.layout" android:resource="@layout/keyguard_widget" />
         </activity>
-        <activity-alias android:name=".Camera" android:targetActivity=".CameraActivity">
+        <activity-alias android:name="com.android.camera.Camera" android:targetActivity="com.android.camera.CameraActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity android:name=".SecureCameraActivity" android:theme="@style/Theme.CameraSecure"
+        <activity android:name="com.android.camera.SecureCameraActivity" android:theme="@style/Theme.CameraSecure"
             android:taskAffinity="com.android.camera.SecureCameraActivity"
             android:excludeFromRecents="true" android:clearTaskOnLaunch="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
@@ -46,11 +46,11 @@
             </intent-filter>
             <meta-data android:name="com.android.keyguard.layout" android:resource="@layout/keyguard_widget" />
         </activity>
-        <receiver android:name=".CameraButtonIntentReceiver">
+        <receiver android:name="com.android.camera.CameraButtonIntentReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.CAMERA_BUTTON" />
             </intent-filter>
         </receiver>
-        <activity android:name=".ProxyLauncher" android:theme="@style/Theme.ProxyLauncher" />
+        <activity android:name="com.android.camera.ProxyLauncher" android:theme="@style/Theme.ProxyLauncher" />
     </application>
 </manifest>

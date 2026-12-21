@@ -11,7 +11,10 @@ LOCAL_STATIC_JAVA_LIBRARIES := android-support-v13 com.android.gallery3d.common2
 LOCAL_SRC_FILES := $(call all-java-files-under,src src_pd ../Camera/src) \
     $(call all-renderscript-files-under,src) $(call all-renderscript-files-under,../Camera/src)
 LOCAL_RESOURCE_DIR := $(LOCAL_PATH)/res packages/apps/Camera/res
-LOCAL_AAPT_FLAGS := --auto-add-overlay --extra-packages com.android.gallery3d
+# Camera XML addresses custom attributes in the Gallery2 resource namespace.
+# Keep those IDs and rename only the installed package when aapt links it.
+LOCAL_AAPT_FLAGS := --auto-add-overlay --extra-packages com.android.camera \
+    --rename-manifest-package com.android.camera
 LOCAL_REQUIRED_MODULES := libjni_mosaic libjni_eglfence libjni_filtershow_filters
 LOCAL_PROGUARD_FLAG_FILES := proguard.flags
 include $(BUILD_PACKAGE)
