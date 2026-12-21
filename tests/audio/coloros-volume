@@ -1,0 +1,40 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Use on the idle OPPO home screen with the speaker selected.
+set -eu
+export PATH=/bin:/system/bin
+levels() {
+    dumpsys audio | awk '
+        /^- STREAM_RING:|^- STREAM_MUSIC:/ {stream=$2; next}
+        /Current:/ && stream {print stream, $0; stream=""}
+    '
+}
+processes() {
+    for process in system_server com.android.systemui com.oppo.launcher; do
+        pidof "$process" || return 1
+    done
+}
+dumpsys window windows | grep -q 'mCurrentFocus=.*com.oppo.launcher/com.oppo.launcher.Launcher'
+original=$(processes)
+before=$(levels)
+echo "$before"
+# Stay above the boundary that would switch the phone to vibrate.
+echo "$before" | grep -Eq '^STREAM_RING: .* 2: [2-9][0-9]*,'
+input keyevent 25
+sleep 0.3
+down=$(levels)
+echo "$down"
+panel=$(dumpsys window windows | grep 'Window #.*OppoVolumeControl' || :)
+if [ "$before" = "$down" ]; then
+    echo 'FAIL audio stream did not change'
+    exit 1
+fi
+input keyevent 24
+sleep 1
+after=$(levels)
+echo "$after"
+test "$before" = "$after"
+test "$original" = "$(processes)"
+test -n "$panel"
+echo "$panel"
+echo 'PASS OPPO volume panel and stream restoration'
