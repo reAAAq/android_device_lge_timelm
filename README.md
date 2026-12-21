@@ -12,12 +12,21 @@ preserves a manifest referencing the original ColorOS repositories.
 This port uses the six archived repositories from 10–11 March 2014
 on `jellybean42`. The manifest is `de8757b` and OppoLauncher reports
 `V2.02.W16989_131227`. This identifies the snapshot without assigning
-a retail firmware version. It includes 78 vendor apps and four packages
-from CM. The CM phone window policy and its keyguard callbacks stay together.
+a retail firmware version. It retains 78 vendor package names and adds five CM apps.
+The CM build of Gallery2 handles photos while Camera owns the capture
+intents and launcher entry. The CM phone window policy and its keyguard callbacks stay together.
 
 [The source lock](port/sources.lock) lists each repository, branch and
 exact object ID. This is an independent device port. Vendor archives,
 firmware, runtime binaries and debug keys stay on the build host.
+
+## Rear camera
+
+The [camera guide](docs/CAMERA.md) covers the standalone JB camera and
+the arm64 worker. Prepare the [shared vendor tree](docs/VENDOR.md)
+under `$CM10/vendor/lge/timelm`. Stage the worker and EROFS tools under
+this branch’s device checkout. The split installer takes all three images
+from the same build. The legacy file-based OTA omits the vendor partition.
 
 ## Full build
 
@@ -49,7 +58,7 @@ Validate the hashes in `OTA.sha256` and `images/SHA256SUMS`. Boot the
 images in the test VM and check the log with `tools/check-display-log`.
 Use `images/` as the release directory for the [paired installer](docs/BUILD.md).
 It requires a source hash manifest for the installed system. Writes are
-limited to `system_a` and `boot_a`. Data and cache use `.timelm-coloros`
+limited to `system_a`, `vendor_a` and `boot_a`. Data and cache use `.timelm-coloros`
 on the existing ext4 volume. Recovery and other ROM profiles are retained.
 
 The historical performance data in [graphics](docs/GRAPHICS.md) and
