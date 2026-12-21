@@ -21,13 +21,35 @@ device permissions. The service drops to the camera UID and accepts
 only the media UID on an init-owned socket. The service never exports
 a TCP listener or a file-based image interface.
 
-Each session loads the device's existing Kona camera module in a separate
-arm64 process. It uses the QTI allocator, waits on release fences and
-reads the supplied Y, Cb and Cr plane layouts. Only the S5KGW1 sensor
-module is visible during selection. Other sensor drivers remain in the
-kernel. The worker returns the latest 640 × 480 preview or a full stream
-frame on request. After camera3 flush and close the child exits without
-running vendor process destructors.
+## Module and session lifetimes
+
+The V60 [LineageOS product](https://github.com/LineageOS/android_device_lge_timelm/blob/8edf676c4bd4d4a32ee692b315cf091428dcbef8/device.mk#L120-L122)
+starts the [LG camera provider](https://github.com/LineageOS/android_hardware_lge/blob/9871ae2879ba56e73d22da3264aa5d6372542a70/aidl/camera/provider/android.hardware.camera.provider-service.lge.rc)
+with the HAL class. Its [initialization](https://github.com/LineageOS/android_hardware_lge/blob/9871ae2879ba56e73d22da3264aa5d6372542a70/aidl/camera/provider/CameraProvider.cpp#L212-L278)
+retains the module and enumerates camera IDs. An application opens a
+device for a [session](https://github.com/LineageOS/android_hardware_lge/blob/9871ae2879ba56e73d22da3264aa5d6372542a70/aidl/camera/device/CameraDeviceSession.cpp#L1349-L1387).
+
+CM10.1 follows that lifecycle with its existing HAL1 socket transport.
+The supervisor starts one arm64 child after dropping privileges. The child
+loads CamX, enumerates S5KGW1 and waits for a request. Enumeration briefly
+powers the sensor for identification and then powers it down. It does not
+configure a preview or submit captures. The init socket queues early opens
+until enumeration completes. No change to CameraService or the kernel is
+required.
+
+Each session begins with a valid frame command from the media UID. The
+worker opens the device, uses the QTI allocator, waits on release fences
+and reads the supplied Y, Cb and Cr plane layouts. The private namespace
+exposes only the S5KGW1 module for selection. The worker returns the latest
+640 × 480 preview or a full stream frame. On disconnect it flushes camera3,
+frees the buffers, closes the device, releases request metadata and clears
+the outgoing image. CamX remains initialized for the next client.
+
+The watchdog applies during enumeration and active use. Idle waiting has
+no deadline. On a fault the child exits, and the supervisor starts a fresh
+child that defers enumeration until the next request. This avoids repeated
+probing if the hardware is unavailable. That first request pays the full
+initialization cost again.
 
 The 30 fps AE setting is a request. Actual preview cadence depends on
 lighting, CamX and the consumer. The HAL1 focus mode is fixed from the
@@ -51,11 +73,13 @@ phone is pointed at a suitable test target. No image leaves the phone.
 # From device/lge/timelm with JDK 11 and SDK build-tools 29.0.2
 mkdir -p out/camera-check/classes
 javac --release 7 -cp "$ANDROID_HOME/platforms/android-29/android.jar" \
-    -d out/camera-check/classes tests/framework/TimelmCamera.java
+    -d out/camera-check/classes tests/framework/TimelmCamera.java tests/framework/TimelmReopen.java
 "$ANDROID_HOME/build-tools/29.0.2/dx" --dex \
     --output=out/camera-check/rear.jar out/camera-check/classes
 adb push out/camera-check/rear.jar /data/local/tmp/timelm-rear.jar
 adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmCamera'
+# Optional rapid reopen test with one frame per session
+adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmReopen'
 adb shell rm /data/local/tmp/timelm-rear.jar
 ```
 
@@ -111,5 +135,17 @@ single-stream 1920 × 1440 configuration.
 
 Cold-start profiling on the same phone attributed about 4.9 seconds to
 the module camera-count call and about 0.2 seconds to stream setup.
-Investigate waits during enumeration before considering worker reuse.
-The buffer change leaves the per-client process and sensor lifecycle intact.
+The original queue change left the per-client process lifecycle intact.
+
+## Provider reuse measurements
+
+During initial on-device testing, pre-enumeration used about 145 MiB RSS.
+After capture the resident child used about 171 MiB with 49 file descriptors
+and 24 threads. Four independent preview, JPEG and resume runs gave first
+callbacks in 353, 352, 346 and 345 ms. Twelve back-to-back opens gave a
+405.5 ms median. Driver logs showed power-down after close. Forcing the
+idle test child to exit exercised the fallback path. The next open took
+5,248 ms, and the following open took 356 ms.
+
+These measurements cover the interval from Camera.open to the first NV21
+callback. They exclude application startup and the work moved to boot.
