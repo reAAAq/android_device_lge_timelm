@@ -52,3 +52,7 @@ NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 # mode would shift stereo (0x3) right by two and report zero channels.
 BOARD_USES_AUDIO_LEGACY := false
 TARGET_PROVIDES_LIBAUDIO := true
+
+# Use the platform's policy build and restorecon machinery.
+BOARD_SEPOLICY_DIRS += device/lge/timelm/sepolicy
+BOARD_SEPOLICY_UNION += file_contexts timelm.te

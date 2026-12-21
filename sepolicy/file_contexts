@@ -1,0 +1,6 @@
+/dev/card0                u:object_r:graphics_device:s0
+/dev/dri(/.*)?            u:object_r:graphics_device:s0
+/dev/kgsl-3d0             u:object_r:graphics_device:s0
+/dev/ttyHS0               u:object_r:serial_device:s0
+/dev/socket/timelm_cam    u:object_r:timelm_cam_socket:s0
+/dev/socket/timelm_gpu    u:object_r:timelm_gpu_socket:s0
