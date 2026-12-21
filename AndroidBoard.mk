@@ -23,3 +23,12 @@ $(timelm_sync): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat
 $(timelm_sync): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/sync-file.h
 
 include $(TARGET_DEVICE_DIR)/vendor/image.mk
+
+# KitKat compiles these JNI entry points differently once HWUI is enabled.
+# Rebuild the bootstrap objects when the GPU runtime is first staged.
+timelm_runtime := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libandroid_runtime_intermediates
+timelm_hwui_jni := android_view_GLES20Canvas.o android_view_GLES20DisplayList.o \
+    android_view_HardwareRenderer.o $(addprefix android/graphics/,Bitmap.o ColorFilter.o NinePatch.o Path.o Shader.o)
+$(addprefix $(timelm_runtime)/,$(timelm_hwui_jni)): $(TARGET_DEVICE_DIR)/AndroidBoard.mk \
+    $(TARGET_DEVICE_DIR)/BoardConfig.mk $(wildcard $(TARGET_DEVICE_DIR)/gpu/.out/apps/SHA256SUMS)
+$(TARGET_ROOT_OUT)/default.prop $(TARGET_ROOT_OUT)/init.usb.rc: $(TARGET_DEVICE_DIR)/cm.mk
