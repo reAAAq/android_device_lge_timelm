@@ -1,2 +1,4 @@
 genfscon configfs / u:object_r:timelm_configfs:s0
 genfscon functionfs / u:object_r:timelm_functionfs:s0
+genfscon binder / -d u:object_r:device:s0
+genfscon binder /binder -c u:object_r:binder_device:s0

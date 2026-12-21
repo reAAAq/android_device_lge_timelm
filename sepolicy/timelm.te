@@ -54,3 +54,4 @@ allow { system system_app platform_app } timelm_theme_data:dir create_dir_perms;
 allow { system system_app platform_app } timelm_theme_data:file { create_file_perms map };
 allow appdomain timelm_theme_data:dir r_dir_perms;
 allow appdomain timelm_theme_data:file { r_file_perms map };
+allow timelm_theme device:lnk_file read;
