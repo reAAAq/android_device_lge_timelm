@@ -9,7 +9,12 @@
 #include "SoftVideoDecoderOMXComponent.h"
 #include "decoder.h"
 
+android::SoftOMXComponent *createTimelmEncoder(
+        const char *, const OMX_CALLBACKTYPE *, OMX_PTR, OMX_COMPONENTTYPE **);
+
 namespace android {
+
+static const char kEncoder[] = "OMX.timelm.video.encoder.avc";
 
 static const char kName[] = "OMX.timelm.video.decoder.avc";
 static const char kRole[] = "video_decoder.avc";
@@ -128,8 +133,10 @@ class TimelmPlugin : public OMXPluginBase {
 public:
     virtual OMX_ERRORTYPE makeComponentInstance(const char *name, const OMX_CALLBACKTYPE *cb,
                                                 OMX_PTR data, OMX_COMPONENTTYPE **component) {
-        if (strcmp(name,kName)) return OMX_ErrorInvalidComponentName;
-        Venus *codec=new Venus(cb,data,component);
+        SoftOMXComponent *codec;
+        if (!strcmp(name,kEncoder)) codec=createTimelmEncoder(name,cb,data,component);
+        else if (!strcmp(name,kName)) codec=new Venus(cb,data,component);
+        else return OMX_ErrorInvalidComponentName;
         codec->incStrong(this);
         return OMX_ErrorNone;
     }
@@ -140,15 +147,16 @@ public:
         return OMX_ErrorNone;
     }
     virtual OMX_ERRORTYPE enumerateComponents(OMX_STRING name, size_t size, OMX_U32 index) {
-        if (index) return OMX_ErrorNoMore;
-        if (size<sizeof(kName)) return OMX_ErrorBadParameter;
-        memcpy(name,kName,sizeof(kName));
+        if (index>1) return OMX_ErrorNoMore;
+        const char *value=index ? kEncoder : kName;
+        if (size<=strlen(value)) return OMX_ErrorBadParameter;
+        strcpy(name,value);
         return OMX_ErrorNone;
     }
     virtual OMX_ERRORTYPE getRolesOfComponent(const char *name, Vector<String8> *roles) {
-        if (strcmp(name,kName)) return OMX_ErrorInvalidComponentName;
+        if (strcmp(name,kName) && strcmp(name,kEncoder)) return OMX_ErrorInvalidComponentName;
         roles->clear();
-        roles->push(String8(kRole));
+        roles->push(String8(!strcmp(name,kEncoder) ? "video_encoder.avc" : kRole));
         return OMX_ErrorNone;
     }
 };
