@@ -354,7 +354,7 @@ of the Java probes. The tests are separate from the shipping services.
   the angular velocity, acceleration and gravity magnitudes with the
   reference values. Repeat with different orientations before considering
   a change to the factory calibration.
-- Only with the operator's consent, run The `Loopback` instrumentation probe at a
+- Only with the operator's consent, run the `Loopback` instrumentation probe at a
   comfortable media setting. AudioTrack plays two brief low-amplitude
   tones, first left, then right. AudioRecord measures both frequencies in
   memory. Inspect the HAL counters after standby. This checks the signal
@@ -376,6 +376,11 @@ measures USB state, temperature, power and kernel counters before and
 after a framework sleep request. Compare the difference between elapsed
 and uptime clocks with the alarm deadline and kernel wake source. A
 successful suspend count alone cannot establish residency or RTC wake.
+
+For a Bluetooth control trial, verify that the idle adapter was previously
+on. Run the `SuspendBtOff` instrumentation probe. It declines active links
+or discovery and leaves the saved preference intact. After the test run
+`RestoreBtOn` and confirm that the adapter returned to its initial state.
 
 ## Built-in camera lifecycle
 
