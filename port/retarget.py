@@ -75,6 +75,26 @@ def seekbar_resources(root):
     seek.write_text(source)
 
 
+def theme_flag(root, table):
+    # The resources here call the flag isOPPOTheme. The archived styleable
+    # has isOppoTheme at index 1 with a different ID. Obtain the single
+    # boolean by name without changing any other styleable indices.
+    flag, = re.findall(r"spec resource (0x[0-9a-f]+) oppo:attr/isOPPOTheme:", table)
+    context = root / "framework.jar.out/smali/android/content/Context.smali"
+    text = context.read_text()
+    start = text.index(".method public isOppoStyle()Z")
+    end = text.index(".end method", start)
+    body = text[start:end]
+    attrs = "    sget-object v3, Lcom/oppo/internal/R$styleable;->OppoTheme:[I"
+    if body.count(attrs) != 1 or body.count("const/4 v2, 0x1") != 1:
+        raise ValueError("unexpected OPPO theme query")
+    single = ("    const v3, " + flag + "\n"
+              "    filled-new-array {v3}, [I\n"
+              "    move-result-object v3")
+    body = body.replace(attrs, single).replace("const/4 v2, 0x1", "const/4 v2, 0x0")
+    context.write_text(text[:start] + body + text[end:])
+
+
 def retarget(stage):
     root = stage / "smali"
     internal = "com/oppo/internal"
@@ -119,6 +139,7 @@ def retarget(stage):
             file.write_text(updated)
             count += 1
     seekbar_resources(root)
+    theme_flag(root, table)
     print("Updated", count, "classes using", len(ids), "mapped resource IDs")
     print("Symbols outside generated R.java", len(missing))
 
