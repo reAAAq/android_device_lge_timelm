@@ -170,12 +170,30 @@ def service_hooks(body):
 
 
 def policy_family(clean, target):
-    # OPPO's mediator is not a subclass of the CM mediator. Android policy
-    # holds one such instance, referenced by numbered callbacks throughout
-    # the class. Keep that entire family consistent with the CM input ABI.
+    # Keep CM's input ABI, anonymous class numbering and field accessors.
+    # Retype the entire mediator reference, including the numbered callbacks.
+    # KeyguardViewManager still accepts the stock ViewMediatorCallback interface.
     folder = Path("android.policy.jar.out/smali/com/android/internal/policy/impl")
+    base = "Lcom/android/internal/policy/impl/keyguard/"
+    old = base + "KeyguardViewMediator;"
+    new = base + "OppoKeyguardViewMediator;"
+    keyguard = target / folder / "keyguard"
+    impl = (keyguard / "OppoKeyguardViewMediator.smali").read_text()
+    if 'com.oppo.LockScreenGlassBoard' not in impl or '->getApkUnlockWindow()' not in impl:
+        raise ValueError("Missing OPPO keyguard window integration")
+    required = set()
+    changed = 0
     for src in (clean / folder).glob("PhoneWindowManager*.smali"):
-        shutil.copyfile(src, target / folder / src.name)
+        text = src.read_text()
+        required.update(re.findall(re.escape(old) + r"->([^\s]+)", text))
+        changed += old in text
+        (target / folder / src.name).write_text(text.replace(old, new))
+    exposed = {name for (kind, name), body in members(impl).items()
+               if kind == ".method" and " public " in body.splitlines()[0]}
+    missing = required - exposed
+    if missing or changed != 6 or len(required) != 22:
+        raise ValueError(("Unexpected keyguard policy ABI", missing, changed, len(required)))
+    print("OPPO keyguard policy", changed, "classes,", len(required), "verified calls")
 
 
 def activity_power(clean, target):
