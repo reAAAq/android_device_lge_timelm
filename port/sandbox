@@ -8,7 +8,11 @@ src=${PATCHROM:?}
 mkdir -p "$st/home"
 exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:?}" / \
  --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$work/out" /mnt \
- --ro-bind "$src" /tmp/port --bind "$st" /tmp/port/timelm \
+ --ro-bind "$src/build" /tmp/port/build \
+ --ro-bind "$src/android" /tmp/port/android \
+ --ro-bind "$src/tools" /tmp/port/tools \
+ --ro-bind "$src/miui" /tmp/port/miui \
+ --bind "$st" /tmp/port/timelm \
  --ro-bind "$tree" /tmp/tree --clearenv --bind "$st/home" /home/admin \
  --setenv HOME /home/admin --setenv USER timelm --setenv LANG C.UTF-8 --setenv LC_ALL C.UTF-8 \
  --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
