@@ -20,7 +20,7 @@ static const char defaults[] =
     "preview-size=640x480;preview-size-values=640x480;preview-format=yuv420sp;"
     "preview-format-values=yuv420sp;picture-size=1920x1440;picture-size-values=1920x1440;"
     "picture-format=jpeg;picture-format-values=jpeg;preview-frame-rate=30;"
-    "preview-frame-rate-values=30;preview-fps-range=15000,30000;preview-fps-range-values=(15000,"
+    "preview-frame-rate-values=30;preview-fps-range=30000,30000;preview-fps-range-values=(15000,"
     "30000);"
     "jpeg-quality=90;jpeg-thumbnail-width=0;jpeg-thumbnail-height=0;"
     "jpeg-thumbnail-size-values=0x0;jpeg-thumbnail-quality=90;rotation=0;"

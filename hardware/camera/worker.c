@@ -136,8 +136,41 @@ static int sendFrame(int fd, size_t bytes) {
     return 0;
 }
 
+// Clone the read-only camera3 preview template. The default 7..30 fps
+// auto-exposure range stalls this legacy pipeline in low light.
+typedef struct {
+    size_t index;
+    uint32_t tag;
+    uint8_t type;
+    size_t count;
+    union {
+        int32_t *i32;
+        void *data;
+    } value;
+} MetadataEntry;
+static void *previewSettings(const void *settings) {
+    if (!settings)
+        return NULL;
+    void *lib = dlopen("libcamera_metadata.so", RTLD_NOW);
+    if (!lib)
+        return NULL;
+    void *(*clone)(const void *) = dlsym(lib, "clone_camera_metadata");
+    int (*get)(void *, uint32_t, MetadataEntry *) = dlsym(lib, "find_camera_metadata_entry");
+    if (!clone || !get)
+        return NULL;
+    // This allocation has session lifetime. Its process exits after close.
+    void *copy = clone(settings);
+    MetadataEntry e;
+    const unsigned controlAeTargetFpsRange = 0x10005;
+    if (!copy || get(copy, controlAeTargetFpsRange, &e) || e.type != 1 || e.count != 2 ||
+        e.value.i32[1] != 30)
+        return NULL;
+    e.value.i32[0] = 30;
+    return copy;
+}
+
 static int pump(int fd, Device *d, Stream *s) {
-    const void *settings = d->ops->defaults(d, 1);
+    const void *settings = previewSettings(d->ops->defaults(d, 1));
     if (!settings || s->max < 3)
         return 10;
     unsigned n = s->max < SLOTS ? s->max : SLOTS;
