@@ -44,7 +44,17 @@ public final class TimelmBluetooth {
         BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
         if (bt == null) throw new IllegalStateException("No adapter");
         System.out.println("Bluetooth state=" + bt.getState());
-        if (args.length == 1 && "inquiry".equals(args[0])) {
+        if (args.length == 1 && "suspend-off".equals(args[0])) {
+            if (!bt.isEnabled() || bt.isDiscovering() ||
+                    bt.getConnectionState() != BluetoothAdapter.STATE_DISCONNECTED)
+                throw new IllegalStateException("Bluetooth adapter unavailable or busy");
+            // Preserve the user's preference across a reboot.
+            if (!bt.disable(false)) throw new IllegalStateException("Disable rejected");
+            await(bt, BluetoothAdapter.STATE_OFF);
+        } else if (args.length == 1 && "restore-on".equals(args[0])) {
+            if (!bt.isEnabled() && !bt.enable()) throw new IllegalStateException("Enable rejected");
+            await(bt, BluetoothAdapter.STATE_ON);
+        } else if (args.length == 1 && "inquiry".equals(args[0])) {
             boolean restore = bt.getState() == BluetoothAdapter.STATE_OFF;
             try {
                 if (restore && !bt.enable()) throw new IllegalStateException("Enable rejected");

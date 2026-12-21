@@ -31,6 +31,9 @@ public final class Runner extends Instrumentation {
                 args = new String[]{"--camera-and-mic", getTargetContext().getCacheDir().getPath()};
             } else if ("Loopback".equals(probe)) {
                 args = new String[]{"acoustic"};
+            } else if ("SuspendBtOff".equals(probe) || "RestoreBtOn".equals(probe)) {
+                name = "Bluetooth";
+                args = new String[]{"SuspendBtOff".equals(probe) ? "suspend-off" : "restore-on"};
             } else if ("Bluetooth".equals(probe)) {
                 args = new String[]{"inquiry"};
             } else if ("Wifi".equals(probe)) {
