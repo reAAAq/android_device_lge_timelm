@@ -8,17 +8,23 @@ last=
 for i in $(seq 1 90); do
     sleep 4
     # Capture the first exception when zygote restarts between checkpoints.
-    current=$(pidof zygote)
+    # A newly forked app can briefly share its parent's name.
+    current=
+    for candidate in $(pidof zygote); do
+        [ "$(awk '/^PPid:/ {print $2}' /proc/$candidate/status 2>/dev/null)" = 1 ] || continue
+        current=$candidate
+        break
+    done
     if [ -n "$last" ] && [ "$current" != "$last" ]; then
         echo "FAIL zygote restarted $last -> $current"
         for f in /run/main.log /run/system.log; do
-            tr '\000' '\n' <"$f" | grep -A12 -E 'FATAL EXCEPTION|Fatal signal|NoSuchMethodError|Abort message|VM aborting' | tail -48
+            tr '\000' '\n' <"$f" | grep -A12 -E 'Failure starting core service|FATAL EXCEPTION|Fatal signal|NoSuchMethodError|Abort message|VM aborting' | tail -48
         done
     fi
     last=$current
-    echo "timelm check $i: $(pidof servicemanager) $(pidof surfaceflinger) $(pidof zygote) $(pidof system_server) $(getprop sys.boot_completed)"
+    echo "timelm check $i: $(pidof servicemanager) $(pidof surfaceflinger) $current $(pidof system_server) $(getprop sys.boot_completed)"
     [ "$(getprop sys.boot_completed)" != 1 ] || { sleep 10; break; }
-    if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ]; then
+    if [ "$i" = 4 ] || [ "$i" = 12 ] || [ "$i" = 30 ] || [ "$i" = 60 ]; then
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
         for f in /run/main.log /run/system.log; do
