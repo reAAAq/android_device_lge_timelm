@@ -177,8 +177,15 @@ static void filter_extensions(char *s)
     }
     *dst=0;
 }
+extern int timelm_es2(void);
 const GLubyte *glGetString(GLenum name)
 {
+    // The backend may implement ES 3.x, but the wire protocol has ES 2.0
+    // entry points. KitKat HWUI uses this value to select PBO font caches.
+    if (timelm_es2()) {
+        if (name == GL_VERSION) return (const GLubyte *)"OpenGL ES 2.0 Timelm";
+        if (name == 0x8b8c) return (const GLubyte *)"OpenGL ES GLSL ES 1.00";
+    }
     unsigned idx = name == 0x8b8c ? 4 : name - GL_VENDOR;
     if (idx > 4) { fail_gl(GL_INVALID_ENUM); return NULL; }
     if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0)) {
