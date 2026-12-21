@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Inspect the signed tree before emitting a timelm partition image."""
+from pathlib import Path
+from zipfile import ZipFile
+import os
+import sys
+
+
+def require(condition, why):
+    if not condition:
+        raise SystemExit("FAIL " + str(why))
+
+
+def check(system):
+    cm = Path(os.environ["WORK"]) / "out/target/product/timelm/system"
+    miui = Path(os.environ["PATCHROM"]) / "miui/XXHDPI/system"
+    props = (system / "build.prop").read_text().splitlines()
+    for prop in ("ro.product.device=timelm", "ro.build.version.sdk=19",
+                 "ro.miui.ui.version.name=V6", "ro.sf.lcd_density=480"):
+        require(prop in props, prop)
+    stock = {a.name for a in miui.glob("*app/*.apk")}
+    apps = [a for a in system.glob("*app/*.apk")]
+    require(len(stock) == 68, "MiCode manifest")
+    require(len(apps) == len({a.name for a in apps}) == 90, "app count or duplicate")
+    require(stock.issubset({a.name for a in apps}), "missing MIUI app")
+    for path in ("app/Camera2.apk", "priv-app/QuickSearchBox.apk", "priv-app/MiuiKeyguard.apk",
+                 "priv-app/MiuiHome.apk", "priv-app/MiuiSystemUI.apk", "framework/framework-ext-res.apk",
+                 "etc/timelm-miui/gallery/city.db", "lib/libkcmutil.so", "lib/libbrowser_arch_indicator.so"):
+        require((system / path).stat().st_size > 0, path)
+    for path in ("bin/app_process", "bin/servicemanager", "bin/debuggerd", "bin/dexopt",
+                 "lib/libselinux.so", "lib/libdvm.so", "lib/libandroid_runtime.so",
+                 "lib/hw/hwcomposer.timelm.so", "lib/hw/gralloc.timelm.so",
+                 "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud"):
+        require((system / path).read_bytes() == (cm / path).read_bytes(), path)
+    for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml"):
+        require((system / path).read_bytes() == (miui / path).read_bytes(), path)
+    for jar in ("framework", "framework2", "services", "android.policy", "telephony-common"):
+        with ZipFile(system / "framework" / (jar + ".jar")) as apk:
+            require(b"Miui" in apk.read("classes.dex"), jar)
+            if jar == "framework":
+                require(b"android.media.videoeditor." not in apk.read("preloaded-classes"), "preload")
+    for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk"):
+        require(("/system/" + path).encode() + b"\0" in (system / "lib/libdvm.so").read_bytes(), path)
+    print("PASS MIUI 6, 68 MiCode apps, 22 product apps, 5 patched jars, native runtime and display")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]))
