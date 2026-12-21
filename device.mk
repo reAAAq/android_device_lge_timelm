@@ -36,11 +36,18 @@ PRODUCT_PACKAGES += Bluetooth bluetooth.default libbt-vendor audio.a2dp.default 
 
 PRODUCT_PACKAGES += sensors.timelm
 
+# Run hardware/camera/build-worker with the NDK before the platform build.
+PRODUCT_PACKAGES += camera.timelm Gallery2
+PRODUCT_COPY_FILES += \
+    device/lge/timelm/hardware/camera/launch:system/etc/timelm-camera/launch \
+    device/lge/timelm/out/camera/worker:system/etc/timelm-camera/worker \
+    device/lge/timelm/out/camera/props.bin:system/etc/timelm-camera/props.bin
+
 PRODUCT_PACKAGES += audio.primary.timelm audio_policy.default
 PRODUCT_COPY_FILES += device/lge/timelm/configs/audio/audio_policy.conf:system/etc/audio_policy.conf
 
 # Advertise only capabilities exercised through the Android API.
-TIMELM_FEATURES := touchscreen bluetooth sensor.accelerometer sensor.compass \
+TIMELM_FEATURES := camera touchscreen bluetooth sensor.accelerometer sensor.compass \
     sensor.gyroscope sensor.light sensor.proximity
 PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
     frameworks/native/data/etc/android.hardware.$(feature).xml:system/etc/permissions/android.hardware.$(feature).xml)

@@ -27,7 +27,7 @@ BOARD_USERDATAIMAGE_PARTITION_SIZE := 134217728
 BOARD_FLASH_BLOCK_SIZE := 4096
 
 # Build without a device vendor tree while validating the platform.
-USE_CAMERA_STUB := true
+USE_CAMERA_STUB := false
 BOARD_USES_GENERIC_AUDIO := false
 BOARD_HAVE_BLUETOOTH := true
 WITH_DEXPREOPT := false
