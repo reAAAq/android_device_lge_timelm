@@ -18,8 +18,11 @@ with ZipFile(system / 'app/Camera2.apk') as apk:
 gallery = system / 'app/Gallery2.apk'
 if gallery.exists():
     with ZipFile(gallery) as apk:
-        if 'com.android.camera.CameraLauncher'.encode('utf-16le') in apk.read('AndroidManifest.xml'):
-            sys.exit('Duplicate Gallery2 camera launcher')
+        # Gallery2 retains a DEFAULT-only CameraLauncher shortcut for upgrades.
+        manifest = apk.read('AndroidManifest.xml')
+        for action in ('IMAGE_CAPTURE', 'STILL_IMAGE_CAMERA'):
+            if ('android.media.action.' + action).encode('utf-16le') in manifest:
+                sys.exit('Gallery2 also handles ' + action)
 for path in ['lib/hw/camera.timelm.so', 'etc/permissions/android.hardware.camera.xml',
              'etc/timelm-camera/launch', 'etc/timelm-camera/worker', 'etc/timelm-camera/props.bin',
              'lib/libjni_eglfence.so', 'lib/libjni_mosaic.so', 'lib/libjni_tinyplanet.so', 'lib/libjni_filtershow_filters.so']:
