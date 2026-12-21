@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+: "${CM10:?}" "${WORK:?}" "${ROOTFS:?}" "${BOOT_TEMPLATE:?}" "${BOOT_TOOLS:?}"
+mkdir -p "$WORK"
+"$here/sync"
+"$here/make"
+exec "$here/fullota"
