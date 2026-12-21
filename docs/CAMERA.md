@@ -83,3 +83,33 @@ also present. The main sensor streamed, the ICP firmware loaded and OIS
 powered up and down. Registration alone does not verify each lens or
 peripheral. Photo encoding currently uses the CPU. These tests did not
 assess visual quality, stabilization effectiveness or permanent gallery saves.
+
+## Separate vendor image and preview queue
+
+The V60 LAO rev 1.02 ran the system from `0a753b3` and the installer
+from `6c71cbe` with vendor branch `00e1954`. Only the Recovery mapper
+changed during repackaging. The three partition images were identical
+to the checked build. Recovery verified all three installed hashes.
+After boot, all 225 files in the mounted EROFS matched the device lists.
+The camera service ran without the former loop1 mapping.
+
+The original eight-buffer experiment delivered 31 application callbacks
+in 2,997 ms. Temporary instrumentation showed a shutter event about
+every 33 ms while synchronous camera3 submissions blocked the socket
+thread across multiple frames. Four outstanding buffers let the thread
+service each preview request. This limit is specific to the tested
+single-stream 1920 × 1440 configuration.
+
+| Post-install check | Result |
+| --- | --- |
+| Gallery2 preview | Queue counter increased from 19 to 80 in the two-second sample, then returned to the launcher and released the device |
+| API 17 first callback | 5,305 ms |
+| NV21 preview | 31 callbacks over 1,000 ms, or 30 frame intervals per second |
+| Capture | 1920 × 1440 JPEG decoded in memory with the requested orientation |
+| Preview after capture | First frame in 2 ms, 31 callbacks over 985 ms |
+| Release | No active client and the arm64 listener remained running |
+
+Cold-start profiling on the same phone attributed about 4.9 seconds to
+the module camera-count call and about 0.2 seconds to stream setup.
+Investigate waits during enumeration before considering worker reuse.
+The buffer change leaves the per-client process and sensor lifecycle intact.
