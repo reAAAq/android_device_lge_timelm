@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Keep CM7 databases and package UIDs out of the new framework's data tree.
+# Keep older ROM databases and package UIDs out of the new framework's data tree.
 set -eu
 umask 077
 host=/run/timelm-volume
@@ -16,14 +16,14 @@ node=/dev/timelm-userdata
 label=$(dd if="$node" bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000')
 case "$label" in TIMELM_CM7|V60UBUNTU) ;; *) exit 1 ;; esac
 mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" "$host"
-root=$host/.timelm-cm10.1
+root=$host/.timelm-cm11
 [ ! -L "$root" ]
 if [ ! -e "$root" ]; then
     mkdir -m 0700 "$root"
-    echo timelm-cm10.1-v1 >"$root/format"
+    echo timelm-cm11-v1 >"$root/format"
 fi
 [ "$(stat -c %u "$root")" = 0 ] && [ ! -L "$root/format" ]
-[ "$(cat "$root/format")" = timelm-cm10.1-v1 ]
+[ "$(cat "$root/format")" = timelm-cm11-v1 ]
 for dir in data cache; do
     [ ! -L "$root/$dir" ]
     [ -d "$root/$dir" ] || mkdir "$root/$dir"

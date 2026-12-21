@@ -1,0 +1,4 @@
+# The early emmc-fs action creates the verified mapping and mounts it.
+# Only removable volumes are delegated to vold.
+/dev/block/mapper/system_a /system ext4 ro,noload,nodev,noatime wait
+/devices/platform/soc/8804000.sdhci/mmc_host/mmc0 auto auto defaults voldmanaged=sdcard1:auto

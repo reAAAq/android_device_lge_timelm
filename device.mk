@@ -61,7 +61,7 @@ PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc
 PRODUCT_COPY_FILES += device/generic/goldfish/camera/media_codecs.xml:system/etc/media_codecs.xml
 
 PRODUCT_PACKAGES += sdcard
-PRODUCT_COPY_FILES += device/lge/timelm/configs/storage/vold.fstab:system/etc/vold.fstab
+PRODUCT_COPY_FILES += device/lge/timelm/rootdir/fstab.timelm:root/fstab.timelm
 
 PRODUCT_COPY_FILES += \
     device/lge/timelm/rootdir/bin/prepare:root/bin/timelm-prepare \
