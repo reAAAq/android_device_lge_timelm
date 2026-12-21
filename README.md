@@ -2,29 +2,27 @@
 
 This branch targets Android 4.4.4 (API 19). It starts from the
 [CM10.1 device tree](https://github.com/reAAAq/android_device_lge_timelm/tree/82a20bb3a4bba151a3b10b11f03c5beb6fbb6c85).
-The first KitKat build and device tests are pending. The guides and
-measurements below describe the CM10.1 baseline.
+The product builds with the CM11 platform makefiles. See the
+[KitKat validation notes](docs/VALIDATION.md) for the hardware results.
 
-## Porting plan
+## KitKat integration
 
 Keep the ARM64 kernel, ARMv7 userspace, vendor inputs and native panel
 resolution. Use KitKat's platform interfaces and keep device changes here.
 
-| Stage | Planned changes |
+| Stage | Implementation |
 | --- | --- |
-| K0–K3 · Boot | Update the product, build checks, ramdisk, SELinux policy and storage. Isolate CM11 data and validate a full build with HWC 1.1. |
-| K4–K7 · Graphics | Replace the old EGL loader hook. Support GLES2 composition, HWUI, shared textures and fence handling. Test HWC 1.2 plane alpha on the DPU. |
-| K8–K9 · Devices | Update audio, sensors, Wi-Fi and Bluetooth. Bring up healthd and USB ADB over FunctionFS, then MTP. |
-| K10 · Camera | Connect KitKat's Camera2 app to the rear HAL1 camera. Verify live preview, capture and saving through MediaStore. |
-| K11–K12 · Power and media | Integrate the Power HAL, measure suspend and wake, and evaluate Venus through MediaCodec. Test ART separately after Dalvik is stable. |
+| K0–K3 · Boot | CM11 product, SELinux policy, native init, vold and emulated storage. CM11 has its own data and cache directories. |
+| K4–K7 · Graphics | EGL dispatch, GLES 2.0, HWUI, shared images, synchronization fences and HWC 1.2 plane alpha on the 1080 × 2460 DPU. |
+| K8–K9 · Devices | Audio, sensor HAL 1.1, nl80211, Bluedroid, healthd, FunctionFS ADB and configfs USB functions. |
+| K10 · Camera | KitKat Camera2 application backed by the rear HAL1 device. |
+| K11–K12 · Power and media | Power HAL, alarm checks, Venus AVC decoding, VGA software AVC encoding and an isolated ART probe. |
 
-## CM10.1 baseline
+## Guides
 
-Android 4.2.2 (API 17) for the LG V60 ThinQ (SM8250). The product runs ARMv7
-userspace on the external ARM64 kernel. The hardware composer uses HWC 1.1
-to drive the 1080 × 2460 panel. The GPU build accelerates eligible Views and
-SurfaceFlinger composition. Compatible linear layers can go straight
-from the producer to the Qualcomm display controller. See the [graphics guide](docs/GRAPHICS.md).
+The CM10.1 [graphics guide](docs/GRAPHICS.md) describes the original bridge
+design. KitKat uses the platform EGL loader and HWC 1.2. The ARM64 kernel
+runs the 32-bit Android userspace and the device-specific workers.
 
 | Task | Guide |
 | --- | --- |
@@ -36,7 +34,7 @@ from the producer to the Qualcomm display controller. See the [graphics guide](d
 | Run hardware probes | [Tests](tests/README.md) |
 | Prepare the optional graphics runtime | [GPU build](gpu/README.md) |
 
-## CM10.1 installation reference
+## Installation
 
 Use the V60 boot, system and vendor package described in the build guide.
 The generated userdata image is a host test fixture. Keep it off the device.
