@@ -45,13 +45,33 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
         c.takePicture(null, null, this);
     }
 
+    // The device encoder uses a little-endian IFD0 with orientation as
+    // the only tag. Locate the APP1 segment without assuming a JFIF length.
+    private static int orientation(byte[] data) {
+        for (int i = 2; i + 4 <= data.length && (data[i] & 255) == 255;) {
+            int tag = data[i + 1] & 255;
+            if (tag == 218 || tag == 217) break;
+            int length = ((data[i + 2] & 255) << 8) | (data[i + 3] & 255);
+            if (length < 2 || i + length + 2 > data.length) break;
+            int start = i + 4;
+            if (tag == 225 && length >= 34 && data[start] == 'E' &&
+                    data[start + 6] == 'I' && data[start + 7] == 'I' &&
+                    data[start + 16] == 0x12 && data[start + 17] == 1) {
+                return data[start + 24] & 255;
+            }
+            i += 2 + length;
+        }
+        return 0;
+    }
+
     public void onPictureTaken(byte[] data, Camera c) {
         check(data != null && data.length > 4 && (data[0] & 255) == 255 &&
                 (data[1] & 255) == 216 && (data[data.length - 2] & 255) == 255 &&
                 (data[data.length - 1] & 255) == 217, "JPEG markers");
+        check(orientation(data) == 6, "JPEG EXIF rotation");
         Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length);
         check(b != null && b.getWidth() == 1920 && b.getHeight() == 1440, "JPEG decode");
-        System.out.println("JPEG decoded 1920x1440 bytes=" + data.length);
+        System.out.println("JPEG decoded 1920x1440 rotation=90 bytes=" + data.length);
         b.recycle();
         shots++;
         frames = 0;
