@@ -12,4 +12,5 @@ include $(LOCAL_PATH)/hardware/sensors/module.mk
 include $(LOCAL_PATH)/hardware/camera/module.mk
 include $(LOCAL_PATH)/hardware/audio/module.mk
 include $(LOCAL_PATH)/hardware/display/module.mk
+include $(LOCAL_PATH)/gpu/egl/module.mk
 endif

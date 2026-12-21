@@ -55,7 +55,7 @@ PRODUCT_COPY_FILES += $(foreach feature,$(TIMELM_FEATURES),\
 PRODUCT_COPY_FILES += \
     device/lge/timelm/configs/permissions/android.hardware.microphone.xml:system/etc/permissions/android.hardware.microphone.xml
 
-PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm
+PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm libGLES_timelm_dispatch
 PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
 # Only declare codecs implemented by this build. Venus is probed separately.
 PRODUCT_COPY_FILES += device/generic/goldfish/camera/media_codecs.xml:system/etc/media_codecs.xml
