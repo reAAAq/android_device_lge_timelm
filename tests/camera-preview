@@ -46,6 +46,11 @@ if [ "${1:-normal}" = launcher ]; then
 else
     am start -W -a "$action" | grep 'Status: ok'
 fi
+# ActivityManager can return before the Keyguard window loses focus.
+for i in $(seq 1 30); do
+    if in_camera; then break; fi
+    sleep 0.1
+done
 in_camera
 for i in $(seq 1 15); do
     sleep 1
