@@ -341,7 +341,7 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
         return 0;
     }
     if (op==PLAN || op==MIX)
-        return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0,r->outputs!=NULL) ? 0 : -EINVAL;
+        return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0,r->outputs) ? 0 : -EINVAL;
     Buffer *target=findBuffer(r->target);
     if (r->target && (!target || target->locked)) return -EINVAL;
     int err=commitDpu(target ? target->id : 0,r->outputs);

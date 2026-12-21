@@ -91,11 +91,14 @@ int main() {
     int angles[]={0,HWC_TRANSFORM_ROT_90,HWC_TRANSFORM_ROT_180,HWC_TRANSFORM_ROT_270};
     for (int i=0;i<4;++i) { check<uint16_t>(angles[i]); check<uint32_t>(angles[i]); }
     timelm::Slice s[3]={};
-    for (int i=0;i<3;++i) { s[i].blend=HWC_BLENDING_NONE; s[i].frame.right=WIDTH; }
+    for (int i=0;i<3;++i) { s[i].alpha=255; s[i].blend=HWC_BLENDING_NONE; s[i].frame.right=WIDTH; }
     s[0].frame.bottom=s[1].frame.top=75;
     s[1].frame.bottom=s[2].frame.top=2316;
     s[2].frame.bottom=HEIGHT;
     assert(covered(s,3));
+    s[1].alpha=127;
+    assert(!planStack(s,3));
+    s[1].alpha=255;
     s[1].blend=HWC_BLENDING_PREMULT; assert(!covered(s,3));
     s[1].blend=HWC_BLENDING_NONE; --s[1].frame.right; assert(!covered(s,3));
     ++s[1].frame.right;
@@ -109,6 +112,7 @@ int main() {
     ++s[1].frame.top;
     timelm::Slice home[]={s[1],s[1],s[0],s[2]};
     home[0].blend=HWC_BLENDING_NONE;
+    home[1].alpha=128;
     home[2].blend=HWC_BLENDING_PREMULT;
     assert(planStack(home,4) && home[1].blend==HWC_BLENDING_PREMULT &&
            home[2].blend==HWC_BLENDING_NONE);

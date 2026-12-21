@@ -247,7 +247,7 @@ static int present(Device *dev,size_t displays,List **lists) {
 static void dump(Device *dev,char *out,int size) {
     Composer *c=self(dev);
     if (!out || size<=0) return;
-    int n=snprintf(out,size,"  timelm HWC 1.1 software=%d held=%d full=%d mixed=%d waits=%d failures=%d hwVsync=%d timer=%d\n",
+    int n=snprintf(out,size,"  timelm HWC 1.2 software=%d held=%d full=%d mixed=%d waits=%d failures=%d hwVsync=%d timer=%d\n",
                    c->software,c->held,c->overlays,c->blends,c->waits,c->failures,c->hwTicks,c->timerTicks);
     if (n<=0 || n>=size) return;
     Request r={NULL,out+n,size-n,NULL};
@@ -274,7 +274,7 @@ int openComposer1(const hw_module_t *module,const gralloc_module_t *gralloc,hw_d
     int err=framebuffer_open(&gralloc->common,&c->fb);
     if (err) { free(c); return err; }
     c->device.common.tag=HARDWARE_DEVICE_TAG;
-    c->device.common.version=HWC_DEVICE_API_VERSION_1_1;
+    c->device.common.version=HWC_DEVICE_API_VERSION_1_2;
     c->device.common.module=const_cast<hw_module_t *>(module);
     c->device.common.close=closeDevice;
     c->device.prepare=prepare;

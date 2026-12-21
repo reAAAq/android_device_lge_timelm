@@ -33,6 +33,7 @@ bool describe(const hwc_layer_t &l, Slice *s) {
     bool swap=l.transform & HWC_TRANSFORM_ROT_90;
     if (!inside(v,WIDTH,HEIGHT) || v.left<f.left || v.top<f.top ||
         v.right>f.right || v.bottom>f.bottom) return false;
+    s->alpha=255;
     s->blend=l.blending;
     s->rotation=l.transform;
     s->frame=v;
@@ -72,7 +73,7 @@ bool planStack(Slice *s, int n) {
             s[i].width()*s[i].height()>=WIDTH*HEIGHT/2) return false;
     }
     for (int i=0;i<n;++i) {
-        if (s[i].blend!=HWC_BLENDING_PREMULT) continue;
+        if (s[i].alpha!=255 || s[i].blend!=HWC_BLENDING_PREMULT) continue;
         const hwc_rect_t &r=s[i].frame;
         int j=0;
         for (;j<i;++j) {
@@ -94,7 +95,7 @@ bool covered(const Slice *s, int n) {
             int end=x;
             for (int i=0;i<n;++i) {
                 const hwc_rect_t &r=s[i].frame;
-                if (s[i].blend!=HWC_BLENDING_NONE || r.top>y || r.bottom<=y) continue;
+                if (s[i].alpha!=255 || s[i].blend!=HWC_BLENDING_NONE || r.top>y || r.bottom<=y) continue;
                 if (r.bottom<bottom) bottom=r.bottom;
                 if (r.left<=x && r.right>end) end=r.right;
             }

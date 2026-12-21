@@ -27,7 +27,7 @@ if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfa
    [ "$(getprop ro.sf.lcd_density)" = 480 ] &&
    grep -qx 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' /data/e84/kms.log &&
    grep -q 'Hardware Composer state' /run/check-display &&
-   grep -Eq 'timelm HWC 1[.]1 software=[1-9]' /run/check-display &&
+   grep -Eq 'timelm HWC 1[.]2 software=[1-9]' /run/check-display &&
    grep -q 'timelm SDE ready=0 planes=0 active=0 commits=0' /run/check-display &&
    ! grep -q 'FAIL' /data/e84/kms.log; then
     echo 'PASS timelm boot completed'

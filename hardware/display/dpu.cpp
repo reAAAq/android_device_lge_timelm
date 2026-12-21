@@ -150,7 +150,8 @@ static bool drain(State &d) {
 }
 }
 
-bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bool fences) {
+bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, const hwc_layer_1_t *outputs) {
+    bool fences=outputs!=NULL;
     State &d=state;
     d.pending=0;
     if (!drain(d)) return false;
@@ -174,7 +175,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
     Slice *layers=d.source;
     d.first=first;
     if (first) {
-        Placement primary={base,0,0,WIDTH,HEIGHT,1};
+        Placement primary={base,0,0,WIDTH,HEIGHT,1,255};
         d.plan[0]=primary;
     }
     bool rotated=false;
@@ -189,6 +190,8 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
             d.flags=l.flags; d.rects=l.visibleRegionScreen.numRects;
             return false;
         }
+        // HWC 1.2 plane alpha uses the same 0..255 range as the SDE mixer.
+        if (outputs) layers[i].alpha=outputs[i-first].planeAlpha;
         if (layers[i].rotation) rotated=true;
     }
     d.resizing=false;
@@ -227,6 +230,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, bo
         p.srcX=slot.generation ? s.crop.left : 0;
         p.srcY=slot.generation ? s.crop.top : 0;
         p.srcW=s.bufferWidth(); p.srcH=s.bufferHeight();
+        p.alpha=s.alpha;
         p.blend=s.blend==HWC_BLENDING_NONE ? 1 : 2;
     }
     ++d.tests;
@@ -347,7 +351,7 @@ int restorePrimary(unsigned fb) {
     State &d=state;
     if (!drain(d)) return -EIO;
     if (!d.active) return 0;
-    Placement p={fb,0,0,WIDTH,HEIGHT,1};
+    Placement p={fb,0,0,WIDTH,HEIGHT,1,255};
     int err=d.mixer.submit(&p,1,d.active,false);
     if (err) { problem("restore",err); return err; }
     for (int i=0;i<MAX_LAYERS;++i) retire(d,i);

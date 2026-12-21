@@ -122,7 +122,7 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64
             (uint32_t)p.srcX<<16,(uint32_t)p.srcY<<16,
             (uint32_t)(p.srcW ? p.srcW : p.width)<<16,
             (uint32_t)(p.srcH ? p.srcH : p.height)<<16,
-            (uint32_t)z,255,(uint32_t)p.blend};
+            (uint32_t)z,(uint32_t)p.alpha,(uint32_t)p.blend};
         counts[i]=PLANE_FIELDS;
         for (int k=0;k<PLANE_FIELDS;++k) {
             props[offset]=planes[i].property[k];

@@ -16,7 +16,7 @@ struct Request {
 int control(const gralloc_module_t *, int op, ...);
 
 // All access below is serialized by the display lock in drm.cpp.
-bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *, unsigned base, bool fences);
+bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *, unsigned base, const hwc_layer_1_t *outputs);
 int commitDpu(unsigned base, hwc_layer_1_t *outputs);
 int restorePrimary(unsigned fb);
 void reportDpu(char *out, int size);

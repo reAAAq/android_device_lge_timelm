@@ -4,9 +4,9 @@ set -eu
 log=$1
 grep -aq 'PASS timelm boot completed' "$log"
 grep -aq 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' "$log"
-grep -aEq 'timelm HWC 1[.]1 software=[1-9][0-9]* .*failures=0' "$log"
+grep -aEq 'timelm HWC 1[.]2 software=[1-9][0-9]* .*failures=0' "$log"
 if grep -aEq 'failed to lock buffer|FAIL (repeated slot|display initialization|present)|eglSwapBuffers.*failed' "$log"; then
     echo 'FAIL compositor buffer ownership' >&2
     exit 1
 fi
-echo 'PASS HWC 1.1 virtual scanout'
+echo 'PASS HWC 1.2 virtual scanout'

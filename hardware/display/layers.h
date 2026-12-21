@@ -23,7 +23,7 @@ bool lookupLayer(buffer_handle_t h, Source *out);
 struct Slice {
     Source src;
     hwc_rect_t crop, frame;
-    int rotation, blend, bytes;
+    int rotation, blend, bytes, alpha;
     int bufferWidth() const { return rotation ? width() : crop.right-crop.left; }
     int bufferHeight() const { return rotation ? height() : crop.bottom-crop.top; }
     bool scaled() const { return bufferWidth()!=width() || bufferHeight()!=height(); }
