@@ -1,0 +1,34 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# The legacy OTA encodes a file installation. On timelm the signed files
+# belong in an ext4 image, alongside the exact boot used for the build.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+stage=$(realpath "${1:?PatchROM workspace}")
+cd "$stage"
+mkdir images
+cd images
+ota=../color-update.zip
+unzip -tq "$ota"
+unzip -q "$ota" 'system/*' boot.img
+boot=boot.img
+unzip -p "$ota" META-INF/com/google/android/updater-script >installer.txt
+grep -Fq 'Use the timelm split package' installer.txt
+mkdir rev102-empty-dtbo
+mv "$boot" rev102-empty-dtbo/boot.img
+cmp rev102-empty-dtbo/boot.img ../boot.img
+cp ../packed/{ramdisk.cpio.gz,system-map} .
+python3 -B "$here/check.py" "$stage" "${WORK:?}/out/target/product/timelm"
+bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
+    --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$WORK/out" /mnt \
+    --bind "$PWD" /tmp/images --clearenv --chdir /tmp/images \
+    --setenv PATH /mnt/host/linux-x86/bin:/usr/bin:/bin --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib \
+    make_ext4fs -l 1192992768 -a system system.img system
+test "$(stat -c %s system.img)" = 1192992768
+e2fsck -pf system.img >normalize.log 2>&1 || test $? = 1
+e2fsck -fn system.img >e2fsck.log 2>&1
+sha256sum rev102-empty-dtbo/boot.img ramdisk.cpio.gz system.img >SHA256SUMS
+sha256sum -c SHA256SUMS
+cd ..
+sha256sum color-update.zip >OTA.sha256
+sha256sum -c OTA.sha256
