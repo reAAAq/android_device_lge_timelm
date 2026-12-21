@@ -151,30 +151,36 @@ typedef struct {
         void *data;
     } value;
 } MetadataEntry;
-static void *previewSettings(const void *settings) {
+typedef struct {
+    void *data;
+    void (*release)(void *);
+} SessionSettings;
+
+static int previewSettings(SessionSettings *out, const void *settings) {
+    static void *lib;
     if (!settings)
-        return NULL;
-    void *lib = dlopen("libcamera_metadata.so", RTLD_NOW);
+        return -1;
     if (!lib)
-        return NULL;
+        lib = dlopen("libcamera_metadata.so", RTLD_NOW);
+    if (!lib)
+        return -1;
     void *(*clone)(const void *) = dlsym(lib, "clone_camera_metadata");
     int (*get)(void *, uint32_t, MetadataEntry *) = dlsym(lib, "find_camera_metadata_entry");
-    if (!clone || !get)
-        return NULL;
-    // This allocation has session lifetime. Its process exits after close.
-    void *copy = clone(settings);
+    out->release = dlsym(lib, "free_camera_metadata");
+    if (!clone || !get || !out->release)
+        return -1;
+    out->data = clone(settings);
     MetadataEntry e;
     const unsigned controlAeTargetFpsRange = 0x10005;
-    if (!copy || get(copy, controlAeTargetFpsRange, &e) || e.type != 1 || e.count != 2 ||
-        e.value.i32[1] != 30)
-        return NULL;
+    if (!out->data || get(out->data, controlAeTargetFpsRange, &e) || e.type != 1 ||
+        e.count != 2 || e.value.i32[1] != 30)
+        return -1;
     e.value.i32[0] = 30;
-    return copy;
+    return 0;
 }
 
-static int pump(int fd, Device *d, Stream *s) {
-    const void *settings = previewSettings(d->ops->defaults(d, 1));
-    if (!settings || s->max < 3)
+static int pump(int fd, Device *d, Stream *s, SessionSettings *settings) {
+    if (s->max < 3 || previewSettings(settings, d->ops->defaults(d, 1)))
         return 10;
     unsigned n = s->max < SLOTS ? s->max : SLOTS;
     QDesc desc = {
@@ -224,7 +230,7 @@ static int pump(int fd, Device *d, Stream *s) {
             if (submit & (1u << i)) {
                 Buffer output = {s, &buffers[i], 0, -1, -1};
                 Request request = {
-                    .number = ++count, .settings = settings, .count = 1, .out = &output};
+                    .number = ++count, .settings = settings->data, .count = 1, .out = &output};
                 if (d->ops->request(d, &request))
                     return 16;
             }
@@ -252,6 +258,12 @@ static int enumerate(Mod **module) {
 }
 
 static int session(Mod *m, int fd) {
+    // Only one client runs at a time. The prior close completed before
+    // this session can register callbacks or reuse any slot.
+    SessionSettings settings = {0};
+    freeSlots = ready = 0;
+    failed = 0;
+    memset(buffers, 0, sizeof(buffers));
     Device *d = 0;
     if (((Methods *)m->methods)->open(m, "0", &d) || !d)
         return 6;
@@ -264,17 +276,20 @@ static int session(Mod *m, int fd) {
                 .id = ""};
     Stream *p = &s;
     Config cfg = {1, &p, 0, NULL};
-    if (!d->ops->init(d, &cb) && !d->ops->config(d, &cfg) && !setupalloc()) {
-        rc = pump(fd, d, &s);
+    if (!d->ops->init(d, &cb) && !d->ops->config(d, &cfg) && (g.bm || !setupalloc())) {
+        rc = pump(fd, d, &s, &settings);
         if (d->ops->flush(d))
             rc = 17;
         else
             for (unsigned i = 0; i < SLOTS; i++)
-                if (buffers[i])
-                    g.release(g.bm, buffers[i]);
+                if (buffers[i] && g.release(g.bm, buffers[i]))
+                    rc = 19;
     }
     if (d->close(d))
         rc = 18;
+    if (settings.data)
+        settings.release(settings.data);
+    memset(frame, 0, sizeof(frame));
     return rc;
 }
 
