@@ -120,7 +120,10 @@ CM_METHODS = {
     "ActivityManagerService$8$1": {"run"},
     "AlarmManagerService": {"<init>"},
     "AlarmManagerService$UninstallReceiver": {"onReceive"},
-    "PowerManagerService": {"systemReady"},
+    # The V60 has no OPPO capacitive key LEDs. CM initializes and
+    # controls button lights as part of the normal display policy.
+    "PowerManagerService": {"systemReady", "sendPendingNotificationsLocked",
+                            "updateUserActivitySummaryLocked"},
     "WindowManagerService": {"<init>", "main"},
     "WindowManagerService$2": {"run"},
     "WindowState": {"hideLw", "showLw"},
