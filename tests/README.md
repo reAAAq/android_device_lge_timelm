@@ -358,3 +358,12 @@ measures USB state, temperature, power and kernel counters before and
 after a framework sleep request. Compare the difference between elapsed
 and uptime clocks with the alarm deadline and kernel wake source. A
 successful suspend count alone cannot establish residency or RTC wake.
+
+## Built-in camera lifecycle
+
+Run `tests/camera-preview` with `/bin/sh` on an awake phone. Use `lock`
+on the lock screen and `normal` from the unlocked launcher. Both open
+the real viewfinder briefly. Neither presses the shutter. The script
+checks successful window submissions and camera release on Back.
+After testing both entries check the system log for delayed pause errors
+and try one screen-off and wake cycle.
