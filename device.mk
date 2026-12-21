@@ -57,8 +57,8 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += gralloc.timelm hwcomposer.timelm libGLES_timelm_dispatch
 PRODUCT_COPY_FILES += device/lge/timelm/configs/idc/touch_dev.idc:system/usr/idc/touch_dev.idc
-# Only declare codecs implemented by this build. Venus is probed separately.
-PRODUCT_COPY_FILES += device/generic/goldfish/camera/media_codecs.xml:system/etc/media_codecs.xml
+PRODUCT_PACKAGES += libstagefrighthw
+PRODUCT_COPY_FILES += device/lge/timelm/configs/media/media_codecs.xml:system/etc/media_codecs.xml
 
 PRODUCT_PACKAGES += sdcard
 PRODUCT_COPY_FILES += device/lge/timelm/rootdir/fstab.timelm:root/fstab.timelm
