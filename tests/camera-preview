@@ -1,0 +1,49 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Opens the real camera. Run on an idle, awake phone facing a test target.
+# This test never triggers the shutter, records a screen, or reads pixels.
+set -eu
+export PATH=/bin:/system/bin
+case "${1:-normal}" in
+    normal) action=android.media.action.STILL_IMAGE_CAMERA
+            activity=com.android.camera.CameraActivity ;;
+    lock)   action=android.media.action.STILL_IMAGE_CAMERA_SECURE
+            activity=com.android.camera.SecureCameraActivity ;;
+    *) exit 2 ;;
+esac
+focus() { dumpsys window windows | grep mCurrentFocus | tail -1; }
+in_camera() { focus | grep -qF "com.android.gallery3d/$activity}"; }
+leave() { if in_camera; then input keyevent 4; fi; }
+queued() {
+    dumpsys media.camera | sed -n 's/.*preview=1 .*queued=\([0-9]*\).*/\1/p'
+}
+dumpsys power | grep -q 'mScreenOn=true'
+dumpsys input | grep -q 'DispatchEnabled: 1'
+dumpsys media.camera | grep -q 'Device is closed'
+if [ "${1:-normal}" = normal ]; then
+    if focus | grep -q Keyguard; then echo 'Unlock the screen first'; exit 2; fi
+else
+    focus | grep -q Keyguard
+fi
+trap leave EXIT
+am start -W -a "$action" | grep 'Status: ok'
+in_camera
+for i in $(seq 1 15); do
+    sleep 1
+    before=$(queued)
+    [ "${before:-0}" -gt 0 ] && break
+done
+[ "${before:-0}" -gt 0 ]
+sleep 2
+after=$(queued)
+[ "${after:-0}" -gt "$before" ]
+echo "queued=$before..$after"
+dumpsys SurfaceFlinger | grep '640, *480.*SurfaceView' | head -1
+in_camera
+input keyevent 4
+trap - EXIT
+sleep 3
+focus
+if focus | grep -Eq 'Application (Error|Not Responding)|com.android.camera.*CameraActivity'; then exit 1; fi
+dumpsys media.camera | grep 'Device is closed'
+echo "PASS $activity"

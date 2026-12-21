@@ -38,29 +38,49 @@ metadata
 for part in dtbo_a recovery_a vbmeta_a; do check "$by/$part" "$(field "$part")"; done
 work=$(mktemp -d /tmp/timelm.XXXXXX)
 mapped=0
+vmapped=0
 cleanup() {
-    if [ "$mapped" = 1 ]; then "$work/system-map" d || return 1; fi
+    if [ "$vmapped" = 1 ]; then "$work/vendor-map" d || ui 'Vendor unmap failed'; fi
+    if [ "$mapped" = 1 ]; then "$work/system-map" d || ui 'System unmap failed'; fi
     rm -rf "$work"
 }
 trap cleanup EXIT
-unzip -p "$zip" tools/system-map >"$work/system-map"
-check "$work/system-map" "$(field system-map)"
-chmod 0700 "$work/system-map"
+for tool in system-map vendor-map; do
+    unzip -p "$zip" "tools/$tool" >"$work/$tool"
+    check "$work/$tool" "$(field "$tool")"
+    chmod 0700 "$work/$tool"
+done
 "$work/system-map" w
 mapped=1
+"$work/vendor-map" w
+vmapped=1
 sleep 1
 set -- /sys/class/block/sda25/holders/*
-[ "$#" = 1 ] && [ "$(cat "$1/dm/name")" = timelm-install ] || fail 'Unexpected linear target'
-sys=/dev/block/${1##*/}
+[ "$#" = 2 ] || fail 'Unexpected linear target count'
+sys=
+vendor=
+for holder in "$@"; do
+    dev=/dev/block/${holder##*/}
+    case "$(cat "$holder/dm/name")" in
+        timelm-install) sys=$dev ;;
+        timelm-vendor) vendor=$dev ;;
+        *) fail 'Unexpected linear target' ;;
+    esac
+    [ "$(blockdev --getro "$dev")" = 0 ] || fail 'Read-only installer mapping'
+done
 size "$sys" 1192992768
-[ "$(blockdev --getro "$sys")" = 0 ] || fail 'Read-only installer mapping'
-ui 'Verifying boot and system payloads'
-for name in boot system; do
+size "$vendor" 375083008
+ui 'Verifying boot, system and vendor payloads'
+for name in boot system vendor; do
     unzip -p "$zip" "$name.img" >"$work/$name"
     check "$work/$name" "$(field "$name-target")"
 done
 [ "$(stat -c %s "$work/boot")" = 100663296 ] || fail 'Truncated boot'
 [ "$(stat -c %s "$work/system")" = 1192992768 ] || fail 'Truncated system'
+[ "$(stat -c %s "$work/vendor")" = 375083008 ] || fail 'Truncated vendor'
+oldvendor=$(digest "$vendor")
+newvendor=$(field vendor-target)
+[ "$oldvendor" = "$(field vendor-source)" ] || [ "$oldvendor" = "$newvendor" ] || fail 'Source vendor changed'
 oldboot=$(digest "$boot")
 oldsys=$(digest "$sys")
 newboot=$(field boot-target)
@@ -79,6 +99,11 @@ if [ "$oldsys" != "$newsys" ]; then
     write_image "$work/system" "$sys" "$newsys" || fail 'System write failed. Stay in Recovery.'
 fi
 metadata
+ui 'Writing bounded vendor_a and checking readback'
+if [ "$oldvendor" != "$newvendor" ]; then
+    write_image "$work/vendor" "$vendor" "$newvendor" || fail 'Vendor write failed. Stay in Recovery.'
+fi
+metadata
 ui 'Activating boot_a'
 if [ "$oldboot" != "$newboot" ]; then
     write_image "$work/boot" "$boot" "$newboot" || fail 'Boot write failed. Stay in Recovery.'
@@ -86,3 +111,4 @@ fi
 metadata
 ui "Installed $newboot"
 ui "Verified system_a $newsys"
+ui "Verified vendor_a $newvendor"

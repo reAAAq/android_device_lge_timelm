@@ -21,6 +21,9 @@ for i in "${!args[@]}"; do
         String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
         String app = android.app.ActivityThread.currentPackageName();
         if (app == null) return false;
+        // Gallery owns a separate GLSurfaceView. Keep its UI canvas off
+        // the single-context app bridge while the camera is active.
+        if (app.equals("com.android.gallery3d") || app.equals("com.android.camera")) return false;
         boolean home = app.equals("com.miui.home");
         boolean ui = mode.equals("ui") || mode.equals("apps");
         boolean selected = uid == 1000 ? ui && app.equals("com.android.settings")
@@ -44,11 +47,13 @@ JAVA
             exit 0 ;;
     esac
 done
-# GNU Make 3.81 propagates target-specific variables to prerequisites.
-# On a clean build this can include core-junit, ext and other Java libs.
+# On a clean build GNU make propagates target-specific TARGET_JAVAC to
+# framework prerequisites (core-junit, ext, ...). Compile those normally.
 for arg in "${args[@]}"; do
     case "$arg" in
-        @*/framework_intermediates/*) echo "unexpected framework source list" >&2; exit 1 ;;
+        @*/framework_intermediates/*) break ;;
+        @*/java-source-list-uniq) exec "${JAVA_HOME:?}/bin/javac" "${args[@]}" ;;
     esac
 done
-exec "${JAVA_HOME:?}/bin/javac" "${args[@]}"
+echo "timelm: framework sources missing" >&2
+exit 1

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.camera" android:versionCode="40001" android:versionName="1.1.40001">
+    <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
+    <uses-feature android:name="android.hardware.camera" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.PREVENT_POWER_KEY" />
+
+    <application android:name="com.android.gallery3d.app.GalleryAppImpl"
+        android:label="@string/camera_label" android:icon="@mipmap/ic_launcher_camera"
+        android:largeHeap="true" android:hardwareAccelerated="false">
+        <activity android:name=".CameraActivity" android:theme="@style/Theme.Camera"
+            android:taskAffinity="com.android.camera.CameraActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:clearTaskOnLaunch="true" android:windowSoftInputMode="stateAlwaysHidden|adjustPan">
+            <intent-filter>
+                <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+                <action android:name="android.media.action.IMAGE_CAPTURE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="com.android.keyguard.layout" android:resource="@layout/keyguard_widget" />
+        </activity>
+        <activity-alias android:name=".Camera" android:targetActivity=".CameraActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".SecureCameraActivity" android:theme="@style/Theme.CameraSecure"
+            android:taskAffinity="com.android.camera.SecureCameraActivity"
+            android:excludeFromRecents="true" android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustPan">
+            <intent-filter>
+                <action android:name="android.media.action.STILL_IMAGE_CAMERA_SECURE" />
+                <action android:name="android.media.action.IMAGE_CAPTURE_SECURE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="com.android.keyguard.layout" android:resource="@layout/keyguard_widget" />
+        </activity>
+        <receiver android:name=".CameraButtonIntentReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.CAMERA_BUTTON" />
+            </intent-filter>
+        </receiver>
+        <activity android:name=".ProxyLauncher" android:theme="@style/Theme.ProxyLauncher" />
+    </application>
+</manifest>

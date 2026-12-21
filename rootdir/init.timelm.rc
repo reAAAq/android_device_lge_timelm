@@ -131,3 +131,11 @@ service timelm_gpu /system/bin/timelm-gpu
     user root
     socket timelm_gpu seqpacket 0666 root root
     disabled
+
+# Enumerate CamX in the background. Only a media client can open the
+# sensor for streaming. The worker supervisor handles vendor faults.
+service timelm_cam /bin/busybox unshare -m --propagation private /bin/sh /system/etc/timelm-camera/launch
+    class main
+    user root
+    socket timelm_cam stream 0600 media camera
+    oneshot
