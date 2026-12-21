@@ -121,6 +121,19 @@ def action_bar_listeners(root):
         path.write_text(".method ".join(parts))
 
 
+def check_window_layouts(root, table):
+    window = root / "oppo-framework.jar.out/smali/com/android/internal/policy/impl/OppoPhoneWindow.smali"
+    # The three branches select overlay, normal and startup decor in that order.
+    names = ("oppo_screen_action_bar_overlay", "oppo_screen_action_bar", "android_screen_simple")
+    expected = []
+    for name in names:
+        value, = re.findall(r"spec resource (0x[0-9a-f]+) oppo:layout/" + name + ":", table)
+        expected.append(int(value, 16))
+    actual = re.findall(r"(?m)^\s*const p1, (0x0?c09[0-9a-f]{4})\b", window.read_text())
+    if [int(value, 16) for value in actual] != expected:
+        raise ValueError("OppoPhoneWindow does not select the compiled decor layouts")
+
+
 def retarget(stage):
     root = stage / "smali"
     internal = "com/oppo/internal"
@@ -166,6 +179,7 @@ def retarget(stage):
         if source != updated:
             file.write_text(updated)
             count += 1
+    check_window_layouts(root, table)
     seekbar_resources(root)
     theme_flag(root, table)
     action_bar_listeners(root)

@@ -6,6 +6,16 @@ set -eu
 zip -q -0 update.zip boot.img
 make -j1 getsmali resource
 aapt dump resources out/oppo-framework-res.apk >out/oppo-resources.txt
+# Both decor variants must satisfy ActionBarImpl.init and OPPO selection mode.
+for name in oppo_screen_action_bar oppo_screen_action_bar_overlay; do
+    aapt dump xmltree out/oppo-framework-res.apk "res/layout/$name.xml" >"out/$name.txt"
+    for view in ActionBarContainer OppoActionBarView OppoActionBarContextView; do
+        grep -Fq "E: com.android.internal.widget.$view " "out/$name.txt"
+    done
+    for id in 0x102035a 0x102035b 0x102035c 0x102035d; do
+        grep -Fq "=@$id" "out/$name.txt"
+    done
+done
 # Verify the compiled views used by VolumePanel, including the large layout.
 for folder in layout layout-sw720dp; do
     aapt dump xmltree out/oppo-framework-res.apk "res/$folder/oppo_volume_adjust_item.xml" >"out/$folder.txt"
