@@ -40,7 +40,8 @@ def check(system):
             require(b"Miui" in apk.read("classes.dex"), jar)
             if jar == "framework":
                 require(b"android.media.videoeditor." not in apk.read("preloaded-classes"), "preload")
-    for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk"):
+    for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk",
+                 "media/theme/default/icons"):
         require(("/system/" + path).encode() + b"\0" in (system / "lib/libdvm.so").read_bytes(), path)
     print("PASS MIUI 6, 68 MiCode apps, 22 product apps, 5 patched jars, native runtime and display")
 
