@@ -49,7 +49,15 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     // AssetAtlasService writes through a texture and shares it with app
     // processes. A per-process snapshot of ashmem would lose that upload.
     const bool atlas = usage == GRALLOC_USAGE_HW_TEXTURE && format == HAL_PIXEL_FORMAT_RGBA_8888;
-    const bool linear = atlas || (usage & TIMELM_LINEAR_USAGE);
+    // ImageWallpaper uses Surface.lockCanvas(). Its wide RGBX texture
+    // travels through BufferQueue without the EGL driver's private bit.
+    // Give CPU producers a cacheable buffer that SDE can import directly.
+    const int displayUsage = GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_COMPOSER;
+    const bool panorama = (usage & displayUsage) == displayUsage &&
+        (usage & GRALLOC_USAGE_SW_WRITE_MASK) && !(usage & GRALLOC_USAGE_PROTECTED) &&
+        format == HAL_PIXEL_FORMAT_RGBX_8888 && w <= 4096 && h <= 4096 &&
+        ((w > WIDTH && h >= HEIGHT) || (h > WIDTH && w >= HEIGHT));
+    const bool linear = atlas || panorama || (usage & TIMELM_LINEAR_USAGE);
     if (linear) {
         if (w > 4096 || h > 4096 || bpp == 3) return -EINVAL;
         row = linear_stride(w, bpp) * bpp;
