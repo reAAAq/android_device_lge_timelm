@@ -31,6 +31,13 @@ count only when the first choice is empty. It keeps RGBA8888 and the
 
 ## Application integration
 
+- The framework reads the compiled `isOPPOTheme` attribute. The regular,
+  overlay and startup window layouts are assigned to a parameter register
+  in OppoPhoneWindow. Rebinding only local registers selected an unrelated
+  power menu row for a normal window. Check the three assignments against
+  aapt and inspect the compiled action bar views in both decor variants.
+- The file and video search headers need the same voice button as the
+  regular search field, even when that button starts hidden.
 - The first stream change must reach AudioService's UI handler before
   using the volume panel. Panel resources carry an OppoSeekBar and
   expansion controls per row. Both layout variants are checked after aapt.
@@ -57,6 +64,18 @@ test injects power keys and horizontal swipes.
 - `coloros-glassboard 3` checks the stock host, the restricted input
   flag, a normal swipe, the return to unrestricted input and process
   continuity. It exits when a secure credential is selected.
-- Check the clock, wallpaper and navigation area visually. Exercise
-  volume down and up, then compare stream indices and the system_server
-  PID. Check startup logs for widget inflation and receiver failures.
+- Check the clock, wallpaper and navigation area visually. Check startup
+  logs for widget inflation and receiver failures.
+- From the unlocked home screen, run `tests/audio/coloros-volume` with
+  speaker ring volume at least two steps above zero. It checks the panel,
+  stream restoration and process continuity. Run `tests/app/coloros-launch`
+  to open nine launcher entries and return home after each. This checks
+  foreground windows and delayed initialization only.
+
+## Boot animation
+
+The pinned ColorSystem media directory supplies audio and themes. The
+current system image inherits CM's `vendor/cm/prebuilt/common/bootanimation/720.zip`
+as `/system/media/bootanimation.zip` (720 × 720 at 24 fps). SurfaceFlinger
+requests the `bootanim` service through `ctl.start`. The presence of both
+the executable and the ZIP in the image does not confirm visible playback.
