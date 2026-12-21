@@ -2,7 +2,7 @@
 
 The test target is a Timelm LAO revision 1.02 on slot A. The product is
 `cm_timelm-eng` (Android 4.4.4, API 19, KTU84Q) using Dalvik. The results
-below cover the KitKat bring-up builds through `c5f41aa`. See the
+below combine several KitKat bring-up builds. See the
 [CM10.1 report](CM10.1-VALIDATION.md) for the previous platform.
 
 ## Boot and installation
@@ -32,10 +32,24 @@ below cover the KitKat bring-up builds through `c5f41aa`. See the
 | Recording | A three-second rear capture produced 67 VGA AVC samples and 139 AAC samples. The measured track durations were 2.63 and 2.97 seconds. The level 3 encoder is software. The test unlinks the temporary file before recording. |
 | Decode | After a cold boot, MediaCodec explicitly selected the Venus component. The 120-frame fixtures passed in 1092 ms at 720p and 2262 ms at 1080p. The Google decoder remains first for general applications. |
 | Runtime | The isolated class and arithmetic probe passed with both libdvm and libart. The system-wide runtime remained Dalvik. |
-
 | Sensors | Accelerometer, gyroscope, compass, gravity, light and proximity events were observed. Proximity did not return an initial value in every run. An isolated SSC check sometimes returned an unavailable state. The HAL only reports valid near and far readings. |
 | Power | The temporary brightness override restored the original panel value. PowerManager slept and woke the screen. An app RTC_WAKEUP alarm fired within 2 ms of its deadline while awake. |
 | USB | The host recognized NCM, MTP and authenticated FunctionFS ADB. After reconnect, a host-side MTP session opened, reported one store and closed successfully. |
+
+## Suspend and wakeup
+
+With USB disconnected and Bluetooth on, the timed probe measured 0 ms
+suspended. The Bluetooth process held `/dev/ttyHS0` and the
+`998000.qcom,qup_uart` wake source remained active. The vendor library
+keeps the GENI clock vote until close. Releasing it safely requires a
+working controller wake protocol.
+
+With Bluetooth temporarily off, the same alarm trial measured 8,373 ms
+suspended. The kernel recorded two successful suspends across the
+unplugged interval and one aborted attempt (`-EBUSY`). IRQ 393
+(`pm8xxx_rtc_alarm`) woke the device. Android delivered the alarm
+1,428 ms after its deadline and the screen came back on. Bluetooth was
+restored. These short samples do not establish standby battery life.
 
 ## Coverage limits
 
