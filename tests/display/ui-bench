@@ -1,0 +1,88 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Start on the unlocked workspace with all probes in this directory.
+# Compare matched captures on USB power at fixed brightness and charge.
+set -eu
+export PATH=/system/bin:/bin:/sbin CLASSPATH=$PWD/timelm-api19.jar
+test "$(getprop ro.product.device)" = timelm
+test "$(getprop ro.build.version.sdk)" = 19
+dumpsys window | grep -q 'mCurrentFocus=.*com.cyanogenmod.trebuchet/'
+old=$(getprop debug.hwui.profile)
+test -z "$old" || { echo "Disable HWUI profiling before the baseline"; exit 1; }
+
+capture() {
+    mode=$1
+    tag=$2
+    n=$3
+    if [ "$mode" = home ]; then
+      pkg=com.cyanogenmod.trebuchet; input keyevent 3
+    else
+      pkg=com.android.settings; am start -W -a android.settings.SETTINGS | grep 'Status:'
+    fi
+    sleep 1
+    dumpsys window |grep "mCurrentFocus=.*$pkg" || exit 1
+    name=$(dumpsys SurfaceFlinger --list|grep "^$pkg/"|head -1)
+    echo "window=$name"
+    [ -n "$name" ] || exit 2
+    ./display-planes |grep 'CRTC_W=1080' >$tag.planes
+    if [ "$mode" = home ];then
+     plane=$(awk '/CRTC_H=2460 zpos=1 /{split($1,id,"=");print id[2];exit}' $tag.planes)
+    else
+     plane=$(awk '/CRTC_H=[1-9][0-9]* zpos=0 /{split($1,id,"=");print id[2];exit}' $tag.planes)
+    fi
+    test -n "$plane"
+    dumpsys SurfaceFlinger|grep ' timelm ' >$tag.before
+    dumpsys gfxinfo "$pkg"|tail -16 >$tag.g0
+    dumpsys SurfaceFlinger --latency-clear "$name" >/dev/null
+    sh usb-samples $((n*20/3)) >$tag.pwr &
+    meter=$!
+    ./display-cadence $((n * 2)) "$plane" >$tag.cad &
+    obs=$!
+    if [ "$mode" = home ]; then
+      wall=$(awk '/CRTC_H=2460 zpos=0 /{split($1,id,"=");print id[2];exit}' $tag.planes)
+      test -n "$wall"
+      ./display-cadence $((n * 2)) "$wall" >$tag.wall &
+      obsw=$!
+    fi
+    pair=0
+    while [ $pair -lt $n ]; do
+      if [ "$mode" = home ]; then
+        app_process /system/bin TimelmSwipe 910 1240 130 1240;usleep 330000
+        app_process /system/bin TimelmSwipe 140 1240 940 1240;usleep 330000
+      else
+        app_process /system/bin TimelmSwipe 544 1900 544 750;usleep 460000
+        app_process /system/bin TimelmSwipe 544 750 544 1900;usleep 460000
+      fi
+      pair=$((pair+1))
+    done
+    wait "$obs"
+    wait "$meter"
+    if [ "$mode" = home ];then wait "$obsw";fi
+    dumpsys SurfaceFlinger --latency "$name" >$tag.lat
+    dumpsys SurfaceFlinger |grep ' timelm ' >$tag.after
+    dumpsys gfxinfo "$pkg" >$tag.gfx
+    dumpsys window | grep "mCurrentFocus=.*$pkg"
+}
+
+capture home warm 1
+for i in 1 2;do
+    capture home h$i 4
+    capture settings s$i 4
+done
+input keyevent 3; sleep 1
+sh transitions 3 > transitions.log
+profile() {
+    setprop debug.hwui.profile "$1"
+    # Notify existing ViewRootImpl instances via IBinder.SYSPROPS_TRANSACTION.
+    service call activity 1599295570 >/dev/null
+    sleep 1
+}
+trap 'profile "$old"' EXIT
+profile true
+capture home hp 3
+capture settings sp 3
+profile "$old"
+trap - EXIT
+input keyevent 3
+sleep 1
+sh stack-transitions > stack.log
