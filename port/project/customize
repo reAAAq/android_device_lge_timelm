@@ -12,3 +12,6 @@ sed -e 's|<swap></swap>|<swap>false</swap>|' \
 mkdir -p update/META-INF/com/google/android
 cp "$p/obj/EXECUTABLES/updater_intermediates/updater" update/META-INF/com/google/android/update-binary
 echo 'abort("Use the timelm split package for V60");' >update/META-INF/com/google/android/updater-script
+# Follow the language used on the existing V4 install for a fresh profile.
+sed -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
+    -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' "$p/system/build.prop" >custom-update/system/build.prop
