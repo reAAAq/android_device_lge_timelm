@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+./configure
+(cd "$p"; zip -q -0 -y -r /tmp/port/timelm/update.zip system)
+zip -q -0 update.zip boot.img
+make -j1 getsmali resource
+mv smali pristine
+./customize
