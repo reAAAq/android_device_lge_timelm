@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+args=("$@")
+last=$(($# - 1))
+source=${args[last]}
+test "$source" = external/sqlite/android/sqlite3_android.cpp
+args[last]="${0%/*}/register.cpp"
+exec "${args[@]}" -iquote "${source%/*}"

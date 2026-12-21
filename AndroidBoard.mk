@@ -57,3 +57,8 @@ $(timelm_seapp): override PRIVATE_DEBUG_CFLAGS += -include $(timelm_aids)
 timelm_svc_mgr := $(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/servicemanager_intermediates/service_manager.o
 $(timelm_svc_mgr): $(TARGET_DEVICE_DIR)/compat/binder/compile-servicemanager
 $(timelm_svc_mgr): override PRIVATE_CC := $(TARGET_DEVICE_DIR)/compat/binder/compile-servicemanager $(TARGET_CC)
+
+# The MIUI contacts provider needs Android's pre-KitKat index function.
+timelm_sqlite := $(TARGET_OUT_INTERMEDIATES)/STATIC_LIBRARIES/libsqlite3_android_intermediates/sqlite3_android.o
+$(timelm_sqlite): $(wildcard $(TARGET_DEVICE_DIR)/compat/sqlite/*)
+$(timelm_sqlite): override PRIVATE_CXX := $(TARGET_DEVICE_DIR)/compat/sqlite/compile-android $(TARGET_CXX)
