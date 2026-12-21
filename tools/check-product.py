@@ -84,7 +84,7 @@ def main():
                  b"/system/framework/telephony-common.jar", b"/system/framework/services.jar"):
         require(item in init, item.decode())
     data = ramdisk["bin/timelm-data"][1]
-    require(b"root=$host/.timelm-cm10.1\n" in data and b"timelm-cm10.1-v1" in data,
+    require(b"root=$host/.timelm-coloros\n" in data and b"timelm-coloros-v1" in data,
             "isolated userdata")
     require(b"debug.timelm.gpu" in (system/"lib/libEGL.so").read_bytes(), "EGL driver policy")
     require(not (system/"bin/hciattach").exists(), "obsolete kernel H4 adapter")
