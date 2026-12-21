@@ -252,7 +252,10 @@ def lockscreen_visibility(target):
     if-ne v0, v1, :timelm_reject
     invoke-virtual {p2}, Landroid/os/Parcel;->readInt()I
     move-result v1
-    if-eqz v1, :timelm_set
+    if-nez v1, :timelm_true
+    const/4 v1, 0x0
+    goto :timelm_set
+    :timelm_true
     const/4 v1, 0x1
     :timelm_set
     iget-object v0, p0, Lcom/android/server/wm/WindowManagerService;->mPolicy:Landroid/view/WindowManagerPolicy;
