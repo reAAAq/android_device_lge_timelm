@@ -72,6 +72,37 @@ posts, even when the client is Adreno. Inspect the GLES line as well.
 `copied` CPU layer snapshots, and `reused` unchanged layers. These
 counters exclude texture uploads and application-side rasterization.
 
+## KitKat display changes
+
+The CM11 device tree extends the CM10.1 path described above. Keep
+the three window buffers and the original 32-bit gralloc handle layout.
+
+* A CPU-written RGBX panorama with texture and composer usage receives a
+  cached ION allocation. Lock and unlock bracket CPU access. An unrotated
+  wallpaper uses the full source image and a moving SDE crop. If direct
+  import fails, the staging bank holds a full copy for the lifetime of
+  the current layer. A different buffer generation invalidates the copy.
+* After swap, a known native slot can record its next FRAME_SELECT and
+  subsequent commands in the same batch. The client waits for the pending
+  release fence before sending the ticket. New imports and resizes still
+  select synchronously. The worker rejects the batch on selection failure.
+  Measure the plane update intervals alongside gfxinfo because a wait can
+  move outside eglSwapBuffers.
+* HWC 1.2 passes the mixed target release fence through FramebufferSurface.
+  A single flip may be outstanding when outgoing buffers are protected.
+  The completion thread checks the page flip cookie before signaling them.
+  Unprotected targets and software handoffs retain the blocking path.
+* The scaler handles one unrotated rectangle between 0.25x and 2x, subject
+  to atomic validation. A fifth physical pipe can keep wallpaper, launcher,
+  animated window and both system bars on the DPU. It must be unbound at
+  discovery, have the current CRTC bit and be independent of Smart DMA
+  children. Failed five-plane tests retry with a smaller overlay suffix.
+
+In the SurfaceFlinger dump, `directPans` counts crop moves on an imported
+panorama. `clientFences` and `mixedQueued` track protected client targets
+and nonblocking mixed commits. Release totals include client targets.
+`fivePlane` and `fiveRejected` distinguish accepted and rejected plans.
+
 ## Incremental build checks
 
 The runtime must rebuild all seven renderer-dependent JNI units when
