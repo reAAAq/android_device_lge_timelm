@@ -5,6 +5,7 @@ ifeq ($(TARGET_DEVICE),timelm)
 # Keep LOCAL_PATH at the device root for platform sources and generated files.
 include $(LOCAL_PATH)/rootdir/module.mk
 include $(LOCAL_PATH)/hardware/lights/module.mk
+include $(LOCAL_PATH)/hardware/health/module.mk
 include $(LOCAL_PATH)/services/adb/module.mk
 include $(LOCAL_PATH)/hardware/wifi/module.mk
 include $(LOCAL_PATH)/hardware/bluetooth/module.mk
