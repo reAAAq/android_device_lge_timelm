@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+#define LOG_TAG "TimelmVenus"
+#include <utils/Log.h>
+#include <errno.h>
 #include <media/hardware/OMXPluginBase.h>
 #include <media/stagefright/MediaDefs.h>
 #include <utils/String8.h>
@@ -62,7 +65,8 @@ protected:
         }
         return SoftVideoDecoderOMXComponent::internalSetParameter(index,params);
     }
-    void fail() {
+    void fail(const char *stage) {
+        ALOGE("%s failed at %ux%u (errno %d)", stage, mWidth, mHeight, errno);
         resetSession();
         done=true;
         notify(OMX_EventError,OMX_ErrorHardware,0,NULL);
@@ -72,7 +76,7 @@ protected:
         List<BufferInfo *> &out=getPortQueue(kOutputPortIndex);
         if (done || out.empty() || (!session && in.empty())) return;
         if (!session) session=venus_open(mWidth,mHeight);
-        if (!session) return fail();
+        if (!session) return fail("open");
         unsigned stalls=0;
         while (!done && !out.empty()) {
             BufferInfo *o=*out.begin();
@@ -80,7 +84,7 @@ protected:
             int64_t us=0;
             int eos=0;
             int received=venus_read(session,dst->pBuffer,dst->nAllocLen,&us,&eos);
-            if (received<0) return fail();
+            if (received<0) return fail("receive");
             if (received) {
                 stalls=0;
                 dst->nOffset=0;
@@ -98,13 +102,13 @@ protected:
                 BufferInfo *i=*in.begin();
                 OMX_BUFFERHEADERTYPE *src=i->mHeader;
                 if (src->nOffset>src->nAllocLen || src->nFilledLen>src->nAllocLen-src->nOffset)
-                    return fail();
+                    return fail("input bounds");
                 bool last=(src->nFlags&OMX_BUFFERFLAG_EOS)!=0;
                 int sent=1;
                 if (src->nFilledLen || last)
                     sent=venus_send(session,src->pBuffer+src->nOffset,src->nFilledLen,
                         src->nTimeStamp,!!(src->nFlags&OMX_BUFFERFLAG_CODECCONFIG),last);
-                if (sent<0) return fail();
+                if (sent<0) return fail("send");
                 if (sent) {
                     stalls=0;
                     draining=last;
@@ -115,7 +119,7 @@ protected:
                 }
             }
             // Bound the wait for a driver event so flush and shutdown can run.
-            if (++stalls>4 || venus_wait(session,!draining)) return fail();
+            if (++stalls>4 || venus_wait(session,!draining)) return fail("poll");
         }
     }
 };
