@@ -55,12 +55,16 @@ public final class TimelmRecord {
                     reader.unselectTrack(i);
                     System.out.println(mime + " durationUs=" + duration + " samples=" + samples);
                     if (duration<2000000 || duration>5500000) throw new Exception("Duration");
+                    if (mime.startsWith("video/")) {
+                        System.out.println("Encoded size=" + format.getInteger(MediaFormat.KEY_WIDTH)
+                                + "x" + format.getInteger(MediaFormat.KEY_HEIGHT));
+                    }
                     if ("video/avc".equals(mime) && samples>=45 &&
                         format.getInteger(MediaFormat.KEY_WIDTH)==640 &&
                         format.getInteger(MediaFormat.KEY_HEIGHT)==480) video=true;
                     if ("audio/mp4a-latm".equals(mime) && samples>=60) audio=true;
                 }
-                if (!video || !audio) throw new Exception("Incomplete capture");
+                if (!video || !audio) throw new Exception("Incomplete capture: video=" + video + " audio=" + audio);
                 System.out.println("PASS MediaRecorder AVC and AAC");
             } finally {
                 reader.release();
