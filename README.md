@@ -11,12 +11,20 @@ The [MiCode manifest](https://github.com/MiCode/patchrom/tree/jellybean42)
 selects the Jelly Bean 4.2 patches. The XHDPI system payload is
 [13097086](https://github.com/MiCode/patchrom_miui/commit/13097086a8f50690d910276a5dc4782eac31696a)
 from 24 August 2014. The project includes 57 MiCode system apps and
-14 base packages. CM's installd implements the package service's four
+15 base packages. CM's installd implements the package service's four
 argument install command.
 
 [The source lock](port/sources.lock) lists each repository, branch and
 exact object ID. This is an independent device port. Vendor archives,
 firmware, runtime binaries and debug keys stay on the build host.
+
+## Rear camera
+
+The [camera guide](docs/CAMERA.md) covers the standalone JB camera and
+the arm64 worker. Prepare the [shared vendor tree](docs/VENDOR.md)
+under `$CM10/vendor/lge/timelm`. Stage the worker and EROFS tools under
+this branch’s device checkout. The split installer takes all three images
+from the same build. The legacy file-based OTA omits the vendor partition.
 
 ## Full build
 
@@ -49,7 +57,7 @@ Validate the hashes in `OTA.sha256` and `images/SHA256SUMS`. Boot the
 images in the test VM and check the log with `tools/check-display-log`.
 Use `images/` as the release directory for the [paired installer](docs/BUILD.md).
 It requires a source hash manifest for the installed system. Writes are
-limited to `system_a` and `boot_a`. Data and cache use `.timelm-miui-v5`
+limited to `system_a`, `vendor_a` and `boot_a`. Data and cache use `.timelm-miui-v5`
 on the existing ext4 volume. Recovery and other ROM profiles are retained.
 
 The historical performance data in [graphics](docs/GRAPHICS.md) and
