@@ -1,0 +1,2 @@
+genfscon configfs / u:object_r:timelm_configfs:s0
+genfscon functionfs / u:object_r:timelm_functionfs:s0
