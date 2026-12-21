@@ -4,10 +4,10 @@
 set -eu
 export PATH=/system/bin:/bin:/sbin
 focus() {
-    dumpsys window | grep -q "mCurrentFocus=.*$1/"
+    dumpsys window | grep mCurrentFocus | grep -Fq " $1}"
 }
-home=com.cyanogenmod.trebuchet
-settings=com.android.settings
+home=com.cyanogenmod.trebuchet/org.cyanogenmod.trebuchet.CustomHomeLauncher
+settings=com.android.settings/com.android.settings.Settings
 focus "$home" || exit 2
 planes=$(./display-planes | awk '/^plane=/{split($1,id,"="); print id[2]}')
 set -- $planes

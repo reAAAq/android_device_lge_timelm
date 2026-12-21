@@ -29,6 +29,17 @@ def counters(text):
     return {k: int(v) for k, v in re.findall(r"\b(\w+)=(\d+)", text)}
 
 
+def check_windows(root):
+    log = root / "run.log"
+    if not log.exists():
+        return  # The device script also checks focus at both boundaries.
+    home = "com.cyanogenmod.trebuchet/org.cyanogenmod.trebuchet.CustomHomeLauncher"
+    settings = "com.android.settings/com.android.settings.Settings"
+    names = re.findall(r"^window=(.+)$", log.read_text(), re.M)
+    if names != [home] + [home, settings] * 3:
+        raise ValueError(f"unexpected benchmark windows in {log}")
+
+
 def bench(root, prefix):
     times, power, temps, load = [], [], [], []
     totals = dict.fromkeys(("copied", "directPans", "errors", "failures"), 0)
@@ -112,6 +123,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="+", type=Path)
     for run in parser.parse_args().runs:
+        check_windows(run)
         print(run)
         for prefix in ("h", "s"):
             bench(run, prefix)

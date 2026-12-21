@@ -6,7 +6,12 @@ set -eu
 export PATH=/system/bin:/bin:/sbin CLASSPATH=$PWD/timelm-api19.jar
 test "$(getprop ro.product.device)" = timelm
 test "$(getprop ro.build.version.sdk)" = 19
-dumpsys window | grep -q 'mCurrentFocus=.*com.cyanogenmod.trebuchet/'
+home=com.cyanogenmod.trebuchet/org.cyanogenmod.trebuchet.CustomHomeLauncher
+settings=com.android.settings/com.android.settings.Settings
+focus() {
+    dumpsys window | grep mCurrentFocus | grep -F " $1}"
+}
+focus "$home"
 old=$(getprop debug.hwui.profile)
 test -z "$old" || { echo "Disable HWUI profiling before the baseline"; exit 1; }
 
@@ -15,15 +20,15 @@ capture() {
     tag=$2
     n=$3
     if [ "$mode" = home ]; then
-      pkg=com.cyanogenmod.trebuchet; input keyevent 3
+      name=$home; input keyevent 3
     else
-      pkg=com.android.settings; am start -W -a android.settings.SETTINGS | grep 'Status:'
+      name=$settings; am start -W -a android.settings.SETTINGS | grep 'Status:'
     fi
     sleep 1
-    dumpsys window |grep "mCurrentFocus=.*$pkg" || exit 1
-    name=$(dumpsys SurfaceFlinger --list|grep "^$pkg/"|head -1)
+    pkg=${name%%/*}
+    focus "$name" || exit 1
+    dumpsys SurfaceFlinger --list | grep -Fxq "$name" || exit 2
     echo "window=$name"
-    [ -n "$name" ] || exit 2
     ./display-planes |grep 'CRTC_W=1080' >$tag.planes
     if [ "$mode" = home ];then
      plane=$(awk '/CRTC_H=2460 zpos=1 /{split($1,id,"=");print id[2];exit}' $tag.planes)
@@ -61,7 +66,7 @@ capture() {
     dumpsys SurfaceFlinger --latency "$name" >$tag.lat
     dumpsys SurfaceFlinger |grep ' timelm ' >$tag.after
     dumpsys gfxinfo "$pkg" >$tag.gfx
-    dumpsys window | grep "mCurrentFocus=.*$pkg"
+    focus "$name"
 }
 
 capture home warm 1

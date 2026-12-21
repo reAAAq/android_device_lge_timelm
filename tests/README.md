@@ -102,7 +102,9 @@ jar, the executable probes `display-planes`, `display-cadence` and
 `transitions` and `usb-samples` together in a fresh directory on the phone.
 Start at the unlocked portrait workspace with HWUI profiling disabled and
 `debug.hwui.profile` unset. Keep brightness, charge and USB source fixed.
-Run `sh ui-bench` there and leave the phone idle until the script exits.
+Run `sh ui-bench >run.log` there and leave the phone idle until the script
+exits. Keep the log with the captures. The script checks the exact window
+at both boundaries so a Settings subpage will invalidate a run.
 Check for a successful exit and verify that profiling is off again.
 Pull the complete directory for each build.
 
