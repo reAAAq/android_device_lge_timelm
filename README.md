@@ -12,11 +12,12 @@ from the producer to the Qualcomm display controller. See the [graphics guide](d
 | Find a HAL, service or tool | [Device tree guide](docs/ARCHITECTURE.md) |
 | Review hardware results and limitations | [Validation](docs/VALIDATION.md) |
 | Build the arm64 rear camera worker | [Camera guide](docs/CAMERA.md) |
+| Prepare the separate vendor image | [Vendor inputs](docs/VENDOR.md) |
 | Run hardware probes | [Tests](tests/README.md) |
 | Prepare the optional graphics runtime | [GPU build](gpu/README.md) |
 
 ## Installation
 
-Use the paired V60 boot and system package described in the build guide.
+Use the V60 boot, system and vendor package described in the build guide.
 The generated userdata image is a host test fixture. Keep it off the device.
 Hardware binaries, private keys and build outputs stay outside this repository.

@@ -10,12 +10,10 @@ restarts preview. JPEG quality and rotation are configurable.
 
 ## Device requirements
 
-The reference LAO slot A layout has a matching read-only `vendor_a` and
-Android 16 `system_b` runtime. The camera launcher verifies the known
-super metadata block and loop offset before mounting the latter read-only
-with journal replay disabled. The metadata check identifies the partition
-layout only. Replacing either OS runtime may break this ABI. The paired
-installer updates A only. Keep the working B runtime in place.
+The [vendor image](VENDOR.md) bundles the selected Kona libraries and
+the matching arm64 runtime in the read-only `vendor_a` filesystem.
+The camera service uses this runtime without mounting the inactive slot.
+Install the corresponding system and vendor images together.
 
 The launcher uses a private mount namespace. Camera nodes exist with
 camera-only permissions inside it. Other namespaces retain their original
@@ -43,7 +41,7 @@ Build the worker on a current host with Android NDK r27 and Python 3
 before running the CM10.1 build. Set `ANDROID_NDK_HOME` to the NDK root.
 The worker and process-local properties go into the ignored `out/camera`
 directory in the device tree. Keep the two files together when copying
-to a separate build machine. Proprietary libraries stay on the phone.
+to a separate build machine. The selected binary dependencies live in the vendor checkout.
 
 The following check opens the rear camera, receives NV21 callbacks and
 decodes a JPEG in RAM and resumes preview. Run only when the

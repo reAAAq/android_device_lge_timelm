@@ -15,7 +15,9 @@ retains the CM7 build and its historical tests.
 Place this checkout at `device/lge/timelm` in a complete CM10.1 checkout.
 Use a legacy Linux environment with Java 6, Python 2.7, GNU Make 3.81,
 the 32-bit host libraries and the tree's arm-linux-androideabi 4.6
-toolchain. Start with an output directory dedicated to CM10.1. Packaging also requires AArch64 GNU binutils for the GENI helper.
+toolchain. Start with an output directory dedicated to CM10.1. Packaging also requires AArch64 GNU binutils for the GENI helper
+and a cross GCC with Linux headers for the vendor mapping helper.
+Prepare the [vendor inputs and host tools](VENDOR.md) before building.
 
 First build the [rear camera worker](CAMERA.md) with Android NDK r27 and
 Python 3 on a modern host. Run `device/lge/timelm/hardware/camera/build-worker`
@@ -31,7 +33,7 @@ make -j18
 
 The common product omits ROM Manager and Android Terminal when the old
 vendor prebuilts are unavailable. The output includes a raw ext4 system
-image and the Android root directory. The small userdata image is a host
+image, the raw EROFS vendor image and the Android root directory. The small userdata image is a host
 fixture. **Never flash it to the phone.**
 
 ## Optional app GPU runtime
@@ -70,7 +72,7 @@ T=device/lge/timelm
 R=$(mktemp -d)
 python3 "$T/tools/check-product.py" "$PRODUCT"
 python3 "$T/tools/pack-timelm" "$TEMPLATE" "$PRODUCT/root" "$BOOT_TOOLS" "$R"
-cp --sparse=always "$PRODUCT/system.img" "$R/system.img"
+cp --sparse=always "$PRODUCT/system.img" "$PRODUCT/vendor.img" "$R/"
 e2fsck -pf "$R/system.img" || test "$?" = 1
 e2fsck -fn "$R/system.img"
 python3 "$T/tools/split-ota.py" "$R" "$SOURCE_MANIFEST" "$R/timelm"
@@ -78,8 +80,8 @@ python3 "$T/tools/split-ota.py" "$R" "$SOURCE_MANIFEST" "$R/timelm"
 
 Use the copy for filesystem normalization, VM boot testing and packaging.
 The source manifest contains SHA-256 records for `/dev/block/by-name/boot_a`,
-`recovery_a`, `dtbo_a`, `vbmeta_a` under the same directory and
-`/dev/block/mapper/system_a`. Each line uses the standard sha256sum format.
+`recovery_a`, `dtbo_a`, `vbmeta_a` under the same directory, plus
+`/dev/block/mapper/system_a` and `/dev/block/mapper/vendor_a`. Each line uses the standard sha256sum format.
 Sign the resulting `timelm.zip` using the matching CM10.1 host tools.
 
 ```sh
@@ -90,11 +92,12 @@ java -Xmx3g -jar out/host/linux-x86/framework/signapk.jar -w \
 
 These builds use public Android test keys and a device-specific USB debug
 configuration. Keep the images local. The installer requires this tested
-partition layout and matching source hashes. It verifies the boot and
-system payloads, board revision, power, metadata, partition mappings and
+partition layout and matching source hashes. It verifies the boot, system and
+vendor payloads, board revision, power, metadata, partition mappings and
 protected partition hashes. `TIMELM_CHECK_ONLY=1` stops before writes.
-Installation updates the bounded 1,192,992,768-byte system_a extent, then
-boot_a, with SHA-256 readback of both. Retain a working recovery path.
+Installation updates the bounded 1,192,992,768-byte system_a extent and
+375,083,008-byte vendor_a extent before boot_a. Each change gets SHA-256
+readback. Retain a working recovery path.
 
 ## Runtime design
 
