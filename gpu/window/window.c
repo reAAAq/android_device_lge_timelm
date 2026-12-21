@@ -139,7 +139,10 @@ int begin_window(unsigned id)
         if (reset) slot=0;
         const int bytes=t->format==HAL_PIXEL_FORMAT_RGB_565 ? 2 : 4;
         if (b->width<1 || b->width>4096 || b->height<1 || b->height>4096 ||
-            b->stride!=linear_stride(b->width,bytes) || b->format!=t->format ||
+            /* The DPU allocates framebuffer lines at 32-pixel alignment.
+             * A normal RGBA producer only needs 16-pixel alignment. */
+            b->stride!=((b->usage&GRALLOC_USAGE_HW_FB) ?
+                ((b->width+31)&~31) : linear_stride(b->width,bytes)) || b->format!=t->format ||
             (uint64_t)b->stride*linear_rows(b->height)*bytes>MAX_IMPORT ||
             !handle || handle->numFds!=1 || handle->numInts!=6 ||
             handle->data[1]!=0x3141592 || handle->data[4] ||
