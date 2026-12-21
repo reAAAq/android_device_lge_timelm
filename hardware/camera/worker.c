@@ -44,7 +44,10 @@ static struct {
     void (*torch)(const void *, const char *, int);
 } moduleCB = {status, torch};
 
-enum { SLOTS = 8 };
+// CamX accepts eight buffers but blocks the request thread while the
+// queue drains. Bound in-flight capture so the same thread can service
+// the HAL1 socket once per sensor frame.
+enum { SLOTS = 4 };
 static const Handle *buffers[SLOTS];
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 // Free and completed buffers are disjoint. A returned handle is reused only
