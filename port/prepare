@@ -22,7 +22,7 @@ for module in framework-res miuisystem framework.jar.out framework2.jar.out \
     cp -r "${PATCHROM:?}/nexus5/$module" .
     touch "$module"
 done
-cp -r "$here/../overlay/frameworks/base/core/res" overlay-res
+cp -r "$here/../overlay/frameworks/base/core/res/res" overlay-res
 mkdir -p overlay/framework-res
 mv overlay-res overlay/framework-res/res
 # The upstream script deletes out/temp_for_preloaded on each call.
@@ -31,3 +31,10 @@ sed 's|^TEMPDIR=out/temp_for_preloaded$|TEMPDIR=out/temp_for_preloaded_$$|' \
     "$PATCHROM/tools/prepare_preloaded_classes.sh" >preload
 grep -Fqx 'TEMPDIR=out/temp_for_preloaded_$$' preload
 chmod +x preload
+"$here/sandbox" "$PWD" '
+    for jar in framework framework2 services android.policy telephony-common; do
+        apktool --quiet d -f "$p/system/framework/$jar.jar" -o "cm/$jar" &
+        jobs="$jobs $!"
+    done
+    for pid in $jobs; do wait "$pid"; done'
+python3 -B "$here/framework.py"
