@@ -186,3 +186,23 @@ device. The waiting child used 147,280 KiB RSS.
 | Twelve immediate reopens | 408 ms median, 354–419 ms range |
 | Lock-screen camera | 60 buffer submissions in a two-second sample, returned to Keyguard |
 | After close | Sensor powered down, 49 descriptors, 24 threads, 174,664 KiB RSS in the child |
+
+## Standalone camera on CM10.1
+
+The V60 LAO rev 1.02 ran device tree `01624d3` with the shared vendor
+inputs from `fc231c6`. Recovery verified the three partition hashes.
+PackageManager resolved the desktop alias and four photo intents to
+`/system/app/Camera.apk` without a duplicate Gallery2 camera target.
+
+| Check | Result |
+| --- | --- |
+| API 17 open to first preview callback | 346 ms |
+| Twelve consecutive reopens | 407.5 ms median |
+| In-memory capture | 1920 × 1440 JPEG decoded with 90° EXIF orientation |
+| First callback after capture | 2 ms after restarting preview |
+| Desktop, still and secure preview | 60, 60 and 60 submissions in separate two-second samples |
+
+On the first desktop run the viewfinder stayed open after Back. A repeat
+run returned to Trebuchet and released the device.
+The callback timings measure the camera API with the provider running.
+The checks did not measure icon-to-preview latency or verify a gallery save.
