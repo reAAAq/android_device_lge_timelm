@@ -25,3 +25,9 @@ done
 cp -r "$here/../overlay/frameworks/base/core/res" overlay-res
 mkdir -p overlay/framework-res
 mv overlay-res overlay/framework-res/res
+# The upstream script deletes out/temp_for_preloaded on each call.
+# Give each jar a distinct scratch directory during parallel assembly.
+sed 's|^TEMPDIR=out/temp_for_preloaded$|TEMPDIR=out/temp_for_preloaded_$$|' \
+    "$PATCHROM/tools/prepare_preloaded_classes.sh" >preload
+grep -Fqx 'TEMPDIR=out/temp_for_preloaded_$$' preload
+chmod +x preload

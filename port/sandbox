@@ -11,6 +11,7 @@ exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:?}" / \
  --ro-bind "$src/build" /tmp/port/build \
  --ro-bind "$src/android" /tmp/port/android \
  --ro-bind "$src/tools" /tmp/port/tools \
+ --ro-bind "$st/preload" /tmp/port/tools/prepare_preloaded_classes.sh \
  --ro-bind "$src/miui" /tmp/port/miui \
  --bind "$st" /tmp/port/timelm \
  --ro-bind "${PATCHROM_JDK:-$work/jdk8}" /tmp/java --ro-bind "$tree" /tmp/tree --clearenv --bind "$st/home" /home/admin \
