@@ -33,6 +33,7 @@ grep -qx ro.miui.ui.version.name=V6 build.prop
 grep -qx ro.product.mod_device=timelm build.prop
 sed -i -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
     -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' build.prop
+cd ..
 # Slot updates never format userdata. Seed only the bundled MIUI data
 # assets on first boot, without third-party data applications.
 mkdir SYSTEM/etc/timelm-miui
@@ -42,7 +43,6 @@ unzip -p SYSTEM/priv-app/Browser.apk lib/armeabi-v7a/libbrowser_arch_indicator.s
 unzip -p SYSTEM/app/KingSoftCleaner.apk lib/armeabi/libkcmutil.so > SYSTEM/lib/libkcmutil.so
 # The CM manifest includes unrelated unit test and CTS keys. Sign the
 # actual package set with the merged MiCode and product certificates.
-cd ..
 python - <<'PY'
 import os
 import re
