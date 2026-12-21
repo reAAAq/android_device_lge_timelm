@@ -18,6 +18,7 @@ mkdir rev102-empty-dtbo
 mv "$boot" rev102-empty-dtbo/boot.img
 cmp rev102-empty-dtbo/boot.img ../boot.img
 cp ../packed/{ramdisk.cpio.gz,system-map} .
+python3 -B "$here/jni.py" system
 python3 -B "$here/check.py" "$stage" "${WORK:?}/out/target/product/timelm"
 bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
     --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$WORK/out" /mnt \
