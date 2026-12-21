@@ -57,3 +57,4 @@ TARGET_PROVIDES_LIBAUDIO := true
 BOARD_SEPOLICY_DIRS += device/lge/timelm/sepolicy
 BOARD_SEPOLICY_UNION += file_contexts timelm.te
 BOARD_HAL_STATIC_LIBRARIES += libhealthd.timelm
+BOARD_SEPOLICY_REPLACE += access_vectors

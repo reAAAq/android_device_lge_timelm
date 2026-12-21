@@ -7,3 +7,11 @@ allow { appdomain surfaceflinger system } timelm_gpu_socket:sock_file { getattr 
 
 type timelm_qos_device, dev_type;
 allow system timelm_qos_device:chr_file { open write };
+
+# mmap is checked in addition to the underlying open/read/write access.
+allow domain { rootfs system_file properties_device selinuxfs }:file map;
+allow domain { ashmem_device binder_device }:chr_file map;
+allow zygote zygote_exec:file map;
+allow { zygote installd appdomain system } { dalvikcache_data_file apk_data_file }:file map;
+allow { zygote installd } system_data_file:file map;
+allow zygote zygote_tmpfs:file map;

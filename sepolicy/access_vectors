@@ -1,0 +1,5 @@
+# KitKat predates the separate mmap permission checked by Linux 4.19.
+# Extend the common file vector once and keep the platform class ordering.
+pushdef(`mounton', ``mounton' map')
+include(`external/sepolicy/access_vectors')
+popdef(`mounton')
