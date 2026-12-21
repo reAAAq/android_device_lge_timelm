@@ -1,0 +1,12 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# The mirror uses a backticked PWD in make conditionals and repeats the
+# device prefix in its custom-update glob. Use absolute make paths instead.
+set -eu
+sed -e 's/^PWD=`pwd`$/PWD := $(CURDIR)/' \
+    -e 's|${PWD}/${CUSTOM_UPDATE}|${CUSTOM_UPDATE}|g' \
+    -e 's|\${PORT_TOOLS}/apktool |\${PORT_TOOLS}/apktool -JXmx1024m |g' \
+    -e 's|\${PORT_TOOLS}/resign.sh dir|/bin/bash -e \${PORT_TOOLS}/resign.sh dir|' \
+    "$PORT_ROOT/device/makefile" > makefile
+grep -Fq 'PWD := $(CURDIR)' makefile
+grep -Fq 'wildcard ${CUSTOM_UPDATE}' makefile
