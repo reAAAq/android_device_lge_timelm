@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Run with app_process on the test phone. No frames are written to disk.
+// Run with instrumentation on the test phone. No frames are written to disk.
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.hardware.Camera;
@@ -116,11 +116,6 @@ public final class TimelmCamera implements Camera.PreviewCallback,
 
     public static void main(String[] args) throws Exception {
         Looper.prepare();
-        try {
-            new TimelmCamera().execute();
-        } catch (Throwable failure) {
-            failure.printStackTrace(System.out);
-            System.exit(1);
-        }
+        new TimelmCamera().execute();
     }
 }

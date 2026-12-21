@@ -9,9 +9,9 @@ import java.io.File;
 /** Three second recording test. Unlink the recording before the first frame. */
 public final class TimelmRecord {
     public static void main(String[] args) throws Exception {
-        if (args.length != 1 || !"--camera-and-mic".equals(args[0]))
+        if (args.length != 2 || !"--camera-and-mic".equals(args[0]))
             throw new IllegalArgumentException("Requires explicit camera and microphone selection");
-        File clip = File.createTempFile("timelm-", ".mp4", new File("/data/local/tmp"));
+        File clip = File.createTempFile("timelm-", ".mp4", new File(args[1]));
         java.io.RandomAccessFile file = new java.io.RandomAccessFile(clip, "rw");
         try {
             if (!clip.delete()) throw new Exception("Unable to unlink recording");

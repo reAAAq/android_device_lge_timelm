@@ -4,7 +4,7 @@ import android.os.SystemClock;
 import java.io.FileInputStream;
 import java.io.IOException;
 
-/** Exercise the Android 4.2 adapter manager without logging nearby identities. */
+/** Exercise the Android 4.4 adapter manager without logging nearby identities. */
 public final class TimelmBluetooth {
     private static void checkPower(int target) throws IOException {
         int expected = target == BluetoothAdapter.STATE_ON ? '1' : '0';
@@ -57,6 +57,5 @@ public final class TimelmBluetooth {
                 }
             }
         }
-        System.exit(0);
     }
 }
