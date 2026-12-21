@@ -41,8 +41,9 @@ struct Slot {
         unsigned fmt=s.bytes==2 ? DRM_FORMAT_BGR565 :
             s.blend==HWC_BLENDING_NONE ? DRM_FORMAT_XBGR8888 : DRM_FORMAT_ABGR8888;
         uint64_t wanted=direct ? s.src.generation : 0;
-        int w=direct ? s.src.width : s.bufferWidth();
-        int h=direct ? s.src.height : s.bufferHeight();
+        bool whole=direct || s.panorama();
+        int w=whole ? s.src.width : s.bufferWidth();
+        int h=whole ? s.src.height : s.bufferHeight();
         if (fb && generation==wanted && width==w && height==h && fmt==format) return 0;
         drop(fd);
         width=w;
@@ -110,7 +111,7 @@ struct State {
         hwc_rect_t crop;
         int rotation, blend;
     } shown[MAX_LAYERS];
-    unsigned reused, copied, scaled, scaleRejected;
+    unsigned reused, copied, scaled, scaleRejected, pans, directPans;
     bool resizing;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
@@ -208,7 +209,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
         const Slice &s=layers[i];
         const State::Snapshot &last=d.shown[i];
         bool same=i<d.active && last.generation && last.generation==s.src.generation &&
-            (d.live[i] || !memcmp(&last.crop,&s.crop,sizeof(s.crop))) &&
+            (d.live[i] || s.panorama() || !memcmp(&last.crop,&s.crop,sizeof(s.crop))) &&
             last.rotation==s.rotation && last.blend==s.blend;
         bool prime=direct && s.src.dma>=0 && s.src.generation && !s.rotation &&
             !(s.src.stride*s.bytes%64);
@@ -227,8 +228,9 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
         p.width=s.width(); p.height=s.height();
         // HWC crops exclude the status/navigation bars even for a full
         // size producer. Import the real FB and program its visible region.
-        p.srcX=slot.generation ? s.crop.left : 0;
-        p.srcY=slot.generation ? s.crop.top : 0;
+        bool whole=slot.generation || s.panorama();
+        p.srcX=whole ? s.crop.left : 0;
+        p.srcY=whole ? s.crop.top : 0;
         p.srcW=s.bufferWidth(); p.srcH=s.bufferHeight();
         p.alpha=s.alpha;
         p.blend=s.blend==HWC_BLENDING_NONE ? 1 : 2;
@@ -271,7 +273,16 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         int dma=d.source[i].src.dma;
         if (dma>=0) err=cpuAccess(dma,true);
         if (!err) {
-            copySlice(d.source[i],slot.base,slot.pitch);
+            // When PRIME import is unavailable, stage the complete
+            // panorama once. A new buffer or intervening client frame
+            // invalidates the snapshot even if the address is reused.
+            Slice copy=d.source[i];
+            if (copy.panorama()) {
+                copy.crop.left=copy.crop.top=0;
+                copy.crop.right=copy.src.width;
+                copy.crop.bottom=copy.src.height;
+            }
+            copySlice(copy,slot.base,slot.pitch);
             if (dma>=0) err=cpuAccess(dma,false);
         }
         int end=cpuAccess(slot.dma,false);
@@ -303,7 +314,15 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         return err;
     }
     for (int i=0;i<MAX_LAYERS;++i) {
-        if (i>=d.first && i<count && d.next[i]==d.bank[i]) continue;
+        if (i>=d.first && i<count && d.next[i]==d.bank[i]) {
+            const Slice &s=d.source[i];
+            if (s.panorama() && (d.shown[i].crop.left!=s.crop.left ||
+                                 d.shown[i].crop.top!=s.crop.top)) {
+                ++d.pans;
+                if (d.live[i]) ++d.directPans;
+            }
+            continue;
+        }
         if (cookie) d.completion.outgoing[i]=d.live[i];
         else retire(d,i);
         d.live[i]=created[i];
@@ -369,11 +388,12 @@ void reportDpu(char *out,int size) {
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
         "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
+        "  timelm pan moves=%u directPans=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
         d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
-        d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
+        d.pans,d.directPans,d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
 }

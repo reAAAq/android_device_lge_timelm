@@ -7,6 +7,11 @@
 namespace timelm {
 enum { MAX_LAYERS = 4 };
 
+inline bool panoramic(int w, int h) {
+    return w<=4096 && h<=4096 &&
+        ((w>WIDTH && h>=HEIGHT) || (h>WIDTH && w>=HEIGHT));
+}
+
 struct Source {
     const void *pixels;
     int width, height, stride, format;
@@ -29,6 +34,12 @@ struct Slice {
     bool scaled() const { return bufferWidth()!=width() || bufferHeight()!=height(); }
     int width() const { return frame.right-frame.left; }
     int height() const { return frame.bottom-frame.top; }
+    // Keep the source rectangle in image coordinates while the consumer
+    // holds this buffer. SDE can then pan by changing SRC_X/Y alone.
+    bool panorama() const {
+        return !rotation && src.format==HAL_PIXEL_FORMAT_RGBX_8888 &&
+               panoramic(src.width,src.height);
+    }
 };
 bool describe(const hwc_layer_t &layer, Slice *out);
 bool planStack(Slice *slices, int n);

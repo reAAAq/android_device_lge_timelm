@@ -55,8 +55,7 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     const int displayUsage = GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_COMPOSER;
     const bool panorama = (usage & displayUsage) == displayUsage &&
         (usage & GRALLOC_USAGE_SW_WRITE_MASK) && !(usage & GRALLOC_USAGE_PROTECTED) &&
-        format == HAL_PIXEL_FORMAT_RGBX_8888 && w <= 4096 && h <= 4096 &&
-        ((w > WIDTH && h >= HEIGHT) || (h > WIDTH && w >= HEIGHT));
+        format == HAL_PIXEL_FORMAT_RGBX_8888 && timelm::panoramic(w,h);
     const bool linear = atlas || panorama || (usage & TIMELM_LINEAR_USAGE);
     if (linear) {
         if (w > 4096 || h > 4096 || bpp == 3) return -EINVAL;
