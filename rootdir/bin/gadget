@@ -1,0 +1,79 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Retain the authenticated NCM transport during USB function changes.
+set -eu
+export PATH=/bin:/sbin:/system/bin
+[ ! -e /run/e7-vm ] || exit 0
+exec >>/run/gadget.log 2>&1
+g=/config/usb_gadget/timelm
+c=configs/c.1
+ffs=/dev/usb-ffs/adb
+for i in $(seq 1 150); do
+    [ -s /run/hostkey ] && [ -L "$g/$c/f1" ] && break
+    sleep 0.1
+done
+cd "$g"
+[ -L "$c/f1" ] || exit 1
+bind() {
+    echo a600000.dwc3 >UDC || return 1
+    ip link set dev usb0 up
+    ip addr show dev usb0 | grep -qF 'inet 192.168.79.2/30 ' ||
+        ip addr add 192.168.79.2/30 dev usb0
+}
+detach() {
+    if [ -n "$(cat UDC)" ]; then echo '' >UDC; fi
+    rm -f "$c/f2" "$c/f3"
+}
+recover() {
+    trap - EXIT
+    set +e
+    echo "Restoring NCM after USB setup failure"
+    setprop ctl.stop adbd
+    detach
+    bind
+    setprop sys.usb.state none
+}
+start_adb() {
+    [ "$(getprop ro.adb.secure)" = 1 ] || return 1
+    mkdir -p functions/ffs.adb "$ffs"
+    if ! grep -q " $ffs functionfs " /proc/mounts; then
+        mount -t functionfs -o uid=2000,gid=2000 adb "$ffs"
+    fi
+    # Never let KitKat's adbd select its TCP fallback.
+    [ -e "$ffs/ep0" ] || return 1
+    setprop ctl.start adbd
+    for i in $(seq 1 60); do
+        [ -e "$ffs/ep2" ] && return 0
+        sleep 0.05
+    done
+    return 1
+}
+while :; do
+    mode=$(getprop sys.usb.config)
+    echo "Request $mode"
+    case "$mode" in
+        none|adb|mtp|mtp,adb|ptp|ptp,adb) ;;
+        *) echo "Unsupported USB mode"; exit 1 ;;
+    esac
+    trap recover EXIT
+    case "$mode" in
+        *adb) start_adb ;;
+        *) setprop ctl.stop adbd ;;
+    esac
+    detach
+    case "$mode" in
+        mtp*|ptp*)
+            media=${mode%%,*}
+            mkdir -p "functions/$media.gs0"
+            ln -s "$g/functions/$media.gs0" "$c/f2"
+            ;;
+    esac
+    case "$mode" in
+        *adb) ln -s "$g/functions/ffs.adb" "$c/f3" ;;
+    esac
+    bind
+    trap - EXIT
+    echo "Active $mode with NCM"
+    setprop sys.usb.state "$mode"
+    [ "$(getprop sys.usb.config)" != "$mode" ] || break
+done

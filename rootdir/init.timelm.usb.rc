@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# This board has configfs, not the legacy android_usb function switches.
+on property:persist.sys.usb.config=*
+    setprop sys.usb.config ${persist.sys.usb.config}
+
+on property:sys.usb.config=*
+    start timelm_gadget
+
+service timelm_gadget /bin/sh /bin/timelm-gadget
+    class late_start
+    user root
+    disabled
+    oneshot

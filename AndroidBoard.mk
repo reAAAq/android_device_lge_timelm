@@ -6,7 +6,7 @@ $(INSTALLED_RAMDISK_TARGET): \
     $(TARGET_ROOT_OUT)/ueventd.timelm.rc \
     $(TARGET_ROOT_OUT_SBIN)/timelm_nodes
 
-TIMELM_RAMDISK_TOOLS := prepare fs check usb gpu-ready mount-system data
+TIMELM_RAMDISK_TOOLS := prepare fs check usb gadget gpu-ready mount-system data
 $(INSTALLED_RAMDISK_TARGET): $(addprefix $(TARGET_ROOT_OUT)/bin/timelm-,$(TIMELM_RAMDISK_TOOLS))
 
 # The platform does not track changes to WANTS_EMMC_BOOT in LOCAL_CFLAGS.

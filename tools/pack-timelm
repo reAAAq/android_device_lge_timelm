@@ -99,11 +99,11 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
     sp.run(["aarch64-linux-gnu-ld", "-static", "-s", "-z", "noexecstack",
             "-o", temp/"vote", temp/"vote.o"], check=True)
     record("bin/geni-vote", stat.S_IFREG | 0o755, (temp/"vote").read_bytes())
-    # The legacy adbd falls back to unauthenticated TCP on kernels without
-    # android_adb. Only expose the key-authenticated USB transport here.
+    check(b"ro.adb.secure=1" in (a.root/"default.prop").read_bytes().splitlines(), "ADB authentication")
+    check(b"service timelm_gadget " in (a.root/"init.usb.rc").read_bytes(), "USB policy")
     for path in sorted(a.root.rglob("*")):
         name = str(path.relative_to(a.root))
-        if name in ("sbin/adbd", "etc") or name in records:
+        if name == "etc" or name in records:
             continue
         if path.is_symlink():
             record(name, stat.S_IFLNK | 0o777, path.readlink().as_posix().encode())
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
             mode = 0o755 if name == "init" or name.startswith(("sbin/", "bin/")) else 0o644
             record(name, stat.S_IFREG | mode, path.read_bytes())
     for name in ["init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "init.timelm.rc", "ueventd.rc", "ueventd.timelm.rc",
-                 "sbin/ueventd", "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-check",
+                 "sbin/ueventd", "sbin/adbd", "bin/timelm-gadget", "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-check",
                  "bin/timelm-usb", "bin/timelm-fs", "bin/timelm-mount-system", "bin/timelm-data",
                  "bin/system-map", "bin/sh", "lib/timelm/timelm_alarm.ko", "root/.ssh/authorized_keys"]:
         check(name in records, "missing "+name)
