@@ -145,6 +145,19 @@ def service_hooks(body):
     return body.replace(anchor, anchor + "\n\n" + hook)
 
 
+def miui_resources(target):
+    # Keep CM's display-specific ResourcesKey but return the resource type
+    # expected by MiCode's package-aware getTopLevelResources overload.
+    path = target / "framework.jar.out/smali/android/app/ActivityThread.smali"
+    text = path.read_text()
+    for op in ("new-instance v12, ", "invoke-direct {v12, v7, v9, v8, v0}, "):
+        base = op + "Landroid/content/res/Resources;"
+        if text.count(base) != 1:
+            raise ValueError("unexpected CM Resources constructor")
+        text = text.replace(base, op + "Landroid/content/res/MiuiResources;")
+    path.write_text(text)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -159,6 +172,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    miui_resources(target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
