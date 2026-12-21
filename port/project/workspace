@@ -1,0 +1,10 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+(cd "$p"; zip -q -0 -y -r /tmp/port/timelm/stockrom.zip system)
+zip -q -0 stockrom.zip boot.img
+# framework_ext is supplied by MiCode. Only the four Android jars have
+# originals on a single-framework CM10.1 target.
+make -j1 workspace JARS_OUTDIR="framework.jar.out android.policy.jar.out services.jar.out telephony-common.jar.out"
+mkdir pristine
+mv *.jar.out pristine/
