@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
         compiler.append("--sysroot=" + os.environ["SYSROOT"])
     sp.run(compiler + ["-DTIMELM_VENDOR_INSTALLER", "-static", "-ffreestanding",
             "-nostdlib", "-fno-stack-protector", "-fno-pie", "-no-pie", "-Os",
-            "-s", "-Wl,--build-id=none", "-o", out/"vendor-map", mapper], check=True)
+            "-s", "-Wl,--build-id=none,-z,max-page-size=4096", "-o", out/"vendor-map", mapper], check=True)
     # Run the one native UART ioctl without requiring a second C runtime.
     vote = Path(__file__).resolve().parents[1]/"hardware/bluetooth/geni-vote.S"
     sp.run(["aarch64-linux-gnu-as", "-o", temp/"vote.o", vote], check=True)

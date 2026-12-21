@@ -5,11 +5,13 @@
 #include <asm-generic/unistd.h>
 
 _Static_assert(sizeof(struct dm_ioctl) == 312, "dm ioctl ABI");
+// Keep the writable PT_LOAD file-backed. The LAO Recovery kernel faults
+// on first access to a zero-length segment beyond the end of this ELF.
 static struct {
     struct dm_ioctl io;
     struct dm_target_spec target;
     char params[64];
-} request;
+} request __attribute__((section(".data")));
 
 static long call(long nr, long a, long b, long c, long d) {
     register long x8 asm("x8") = nr;
