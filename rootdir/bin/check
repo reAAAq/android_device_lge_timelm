@@ -33,6 +33,16 @@ for i in $(seq 1 90); do
         tail -5 /data/e84/kms.log
     fi
 done
+shell_pid=$(pidof shelld)
+if ! /system/bin/service check miui.shell | grep -q ': found' ||
+   [ -z "$shell_pid" ] ||
+   [ "$(awk '/^Uid:/ {print $3}' "/proc/$shell_pid/status" 2>/dev/null)" != 1000 ] ||
+   [ "$(awk '/^Gid:/ {print $3}' "/proc/$shell_pid/status" 2>/dev/null)" != 1000 ]; then
+    echo 'FAIL miui.shell unavailable or running with unexpected credentials'
+    poweroff -f
+    exit 1
+fi
+echo 'PASS miui.shell registered as system'
 /system/bin/service list |sed -n "1,16p"
 /system/bin/dumpsys window |grep -E 'mCurrentFocus|mFocusedApp|NavigationBar' |tail -6
 cat /data/e84/kms.log |tail -8
