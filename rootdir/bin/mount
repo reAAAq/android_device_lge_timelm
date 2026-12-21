@@ -21,6 +21,15 @@ if [ -e /run/e7-vm ]; then
 else
     /bin/sh /bin/timelm-data || fail userdata
 fi
+# The old file OTA would write /data directly. Populate the isolated MIUI
+# profile once and preserve user changes on subsequent boots.
+if [ ! -e /data/miui ] && [ ! -L /data/miui ]; then
+    seed=$(/bin/busybox mktemp -d /data/.miui-XXXXXX) || fail miui
+    cp -R /system/etc/timelm-miui/. "$seed"/ || fail miui
+    chmod 0755 "$seed" || fail miui
+    chown -R 1000:1000 "$seed" || fail miui
+    mv "$seed" /data/miui || fail miui
+fi
 mkdir -p /data/e84
 mount -t tmpfs -o size=16m,nosuid,nodev,mode=0750,uid=1000,gid=1003 tmpfs /data/e84 || fail display
 if [ -e /run/e7-vm ]; then

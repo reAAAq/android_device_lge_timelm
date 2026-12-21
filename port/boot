@@ -11,5 +11,6 @@ cp -a "$p/root" .
 # both system MIUI class providers to Zygote and dexopt through init.
 grep -q 'export BOOTCLASSPATH .*framework2.jar' root/init.environ.rc
 sed -i '/export BOOTCLASSPATH /s|$|:/system/app/miui.apk:/system/app/miuisystem.apk|' root/init.environ.rc
+cp "$tree/rootdir/bin/mount" root/bin/timelm-fs
 cp "$tree/rootdir/bin/check" root/bin/timelm-check
 python3 -B "$tree/tools/pack-timelm" "${BOOT_TEMPLATE:?}" root "${BOOT_TOOLS:?}" packed
