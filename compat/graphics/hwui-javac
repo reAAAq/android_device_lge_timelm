@@ -21,6 +21,9 @@ for i in "${!args[@]}"; do
         String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
         String app = android.app.ActivityThread.currentPackageName();
         if (app == null) return false;
+        // Gallery owns a separate GLSurfaceView. Keep its UI canvas off
+        // the single-context app bridge while the camera is active.
+        if (app.equals("com.android.gallery3d")) return false;
         boolean home = app.equals("com.cyanogenmod.trebuchet");
         boolean ui = mode.equals("ui") || mode.equals("apps");
         boolean selected = uid == 1000 ? ui && app.equals("com.android.settings")
