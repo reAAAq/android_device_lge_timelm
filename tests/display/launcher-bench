@@ -8,7 +8,7 @@ tag=$1
 case "${2:-legacy}" in
     legacy) swipe() { input swipe "$@"; } ;;
     drag)
-        export CLASSPATH="$PWD/timelm-api17.jar"
+        export CLASSPATH="$PWD/timelm-api19.jar"
         swipe() { app_process /system/bin TimelmSwipe "$@"; }
         ;;
     *) exit 1 ;;

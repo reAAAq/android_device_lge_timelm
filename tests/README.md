@@ -1,13 +1,13 @@
-# Hardware probes on Android 4.2.2
+# Hardware probes on Android 4.4.4
 
-Run `device/lge/timelm/tests/build-api17 out` from the platform source root
-in the Java 6 build environment. Transfer `out/timelm-api17.jar` to the connected
-engineering image. These probes use the private API 17 framework.
+Run `device/lge/timelm/tests/build-api19 out` from the platform source root
+in the Java 6 build environment. Transfer `out/timelm-api19.jar` to the connected
+engineering image. These probes use the private API 19 framework.
 
 ```sh
-adb push out/timelm-api17.jar /data/local/tmp/timelm-api17.jar
-adb shell 'CLASSPATH=/data/local/tmp/timelm-api17.jar app_process /system/bin TimelmSensors'
-adb shell 'CLASSPATH=/data/local/tmp/timelm-api17.jar app_process /system/bin TimelmAudio'
+adb push out/timelm-api19.jar /data/local/tmp/timelm-api19.jar
+adb shell 'CLASSPATH=/data/local/tmp/timelm-api19.jar app_process /system/bin TimelmSensors'
+adb shell 'CLASSPATH=/data/local/tmp/timelm-api19.jar app_process /system/bin TimelmAudio'
 ```
 
 `TimelmAudio` streams silence at two sample rates. `TimelmLoopback acoustic`
@@ -62,7 +62,7 @@ tree to the same directory on the device. Make the binaries executable.
 Focus the portrait Trebuchet workspace. From that directory run
 `sh launcher-bench run1`. Wait for the foreground and plane checks to
 pass. Pull run1.cad and run1.pwr to the host alongside one another.
-Use `sh launcher-bench run2 drag` with the API 17 jar in that same directory
+Use `sh launcher-bench run2 drag` with the API 19 jar in that same directory
 to send a paced 256 ms drag that lifts at its destination. Inspect the
 printed input timing and keep the two workloads separate. For Settings
 use four pairs of vertical TimelmSwipe calls with endpoints
@@ -131,7 +131,7 @@ z positions and blend modes of the active planes. The HWC counter
 `rejected` counts unsupported layer stacks. Inspect `errors` separately.
 
 For an automated HWUI regression run, put `tests/display/rotation-check`,
-`out/timelm-tests/display-rotation` and `out/timelm-api17.jar` in the same
+`out/timelm-tests/display-rotation` and `out/timelm-api19.jar` in the same
 directory on the phone. Make display-rotation executable. Open Settings
 in portrait with the device flat and run `sh rotation-check` there. It
 uses the three framebuffer IDs from the current boot, makes twelve changes
@@ -361,7 +361,7 @@ successful suspend count alone cannot establish residency or RTC wake.
 
 ## Built-in camera lifecycle
 
-Run `TimelmCameraEntries` with the API 17 test jar to verify the exported
+Run `TimelmCameraEntries` with the API 19 test jar to verify the exported
 launcher, still, capture and secure intents. The check accepts user-installed
 camera apps and rejects duplicate camera targets from Gallery2.
 
