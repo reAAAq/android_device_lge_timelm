@@ -22,7 +22,7 @@ struct client {
     struct elements *indices;
     unsigned mirrored;
     struct array array[LIMIT];
-    unsigned vbo, ebo, unit, pack, unpack, error;
+    unsigned vbo, ebo, unit, pack, unpack, error, transport_error;
     char *strings[5];
 };
 static struct client states[SLOTS], *state = states;
@@ -145,7 +145,14 @@ GLenum glGetError(void)
 {
     if (state->error) { unsigned e = state->error; state->error = 0; return e; }
     uint32_t e = call(GET_VALUES, ARGS(0), NULL, 0);
-    return answer.error ? GL_INVALID_OPERATION : e;
+    // HWUI drains errors in a loop. A dead worker cannot clear its queue.
+    if (answer.error) {
+        if (state->transport_error) return GL_NO_ERROR;
+        state->transport_error = 1;
+        return GL_INVALID_OPERATION;
+    }
+    state->transport_error = 0;
+    return e;
 }
 // Mesa advertises the worker's extension set. Keep format and shader
 // capabilities that use core API calls. Never advertise unforwarded entry
