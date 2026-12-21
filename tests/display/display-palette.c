@@ -54,8 +54,8 @@ int main(int argc, char **argv)
     if (!c.crtc_id || !c.fb_id) return 1;
     struct drm_mode_fb_cmd fb={.fb_id=c.fb_id};
     GET(MODE_GETFB,fb);
-    if (!fb.handle || fb.width!=1080 || fb.height!=(client ? 2460u : 2316u) || fb.bpp!=bits ||
-        fb.pitch<1080*bits/8 || fb.pitch>8192) return 1;
+    if (!fb.handle || fb.width!=720 || fb.height!=(client ? 1640u : 1544u) || fb.bpp!=bits ||
+        fb.pitch<720*bits/8 || fb.pitch>8192) return 1;
     struct drm_prime_handle buf={.handle=fb.handle,.flags=DRM_CLOEXEC};
     GET(PRIME_HANDLE_TO_FD,buf);
     size_t bytes=fb.pitch*fb.height;
@@ -66,10 +66,10 @@ int main(int argc, char **argv)
     static const unsigned rgb[]={0xff0000,0x00ff00,0x0000ff,0xffff00,0x00ffff,0xff00ff,0xffffff};
     unsigned colors=0,grays=0;
     for (unsigned i=0;i<7;i++)
-        colors+=check(base,&fb,756,(2*i+1)*2316/16,rgb[i],0);
+        colors+=check(base,&fb,504,(2*i+1)*1544/16,rgb[i],0);
     /* Allow one quantization step for dithered 565 gray. */
     for (unsigned i=0;i<16;i++)
-        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*2316/16,0x111111*i,source==16 ? 9 : 0);
+        grays+=check(base,&fb,(2*i+1)*fb.width/32,15*1544/16,0x111111*i,source==16 ? 9 : 0);
     access=5; /* DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ */
     if (ioctl(buf.fd,_IOW('b',0,uint64_t),&access)) return 1;
     munmap((void *)base,bytes);

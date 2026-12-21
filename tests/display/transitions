@@ -9,7 +9,7 @@ tmp=transition-$$
 focus() {
     dumpsys window | /bin/busybox awk '/mCurrentFocus=/ {
         if (index($0,"com.android.settings/")) print "Settings"
-        else if (index($0,"trebuchet")) print "Home"
+        else if (index($0,"com.oppo.launcher")) print "Home"
         else print "Other"
     }'
 }
@@ -20,7 +20,7 @@ state() {
     echo "$page"
     [ "$page" = "$1" ] || exit 2
     dumpsys SurfaceFlinger | grep '  timelm '
-    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|^com.cyanogenmod.trebuchet$|^com.android.settings$|timelm-ld64$/ {print $2}'); do
+    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|^com.oppo.launcher$|^com.android.settings$|timelm-ld64$/ {print $2}'); do
         if [ -r "/proc/$p/stat" ]; then
             /bin/busybox awk '{print "P",$1,$14+$15}' "/proc/$p/stat"
         fi

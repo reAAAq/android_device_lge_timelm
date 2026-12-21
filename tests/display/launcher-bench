@@ -14,12 +14,12 @@ case "${2:-legacy}" in
     *) exit 1 ;;
 esac
 home() {
-    dumpsys window | grep -q 'mWallpaperTarget=Window.*com.cyanogenmod.trebuchet' &&
-    dumpsys window | grep -q 'mCurrentFocus=Window.*com.cyanogenmod.trebuchet'
+    dumpsys window | grep -q 'mWallpaperTarget=Window.*com.oppo.launcher' &&
+    dumpsys window | grep -q 'mCurrentFocus=Window.*com.oppo.launcher'
 }
 stats() {
     dumpsys SurfaceFlinger | grep '  timelm '
-    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|^com.cyanogenmod.trebuchet$|timelm-ld64$/ {print $2}');do
+    for p in $(ps | /bin/busybox awk '$NF~/surfaceflinger$|^com.oppo.launcher$|timelm-ld64$/ {print $2}');do
         /bin/busybox awk '{print $1,$2,$14+$15}' "/proc/$p/stat" || :
     done
 }
@@ -31,8 +31,8 @@ stats
 sh usb-samples 27 >"$tag.pwr" & s=$!
 ./display-cadence 8 "$plane" >"$tag.cad" & p=$!
 for i in 1 2 3 4;do
-    swipe 910 1240 130 1240
-    swipe 140 1240 940 1240
+    swipe 610 820 90 820
+    swipe 90 820 610 820
 done
 wait "$p"
 stats

@@ -28,9 +28,9 @@ int main(void)
         if (read_access(fb,1)) return 1;
         unsigned b=0;
         /* 18 x 38 points above the portrait navigation area. */
-        for (int y=30;y<2280;y+=60) {
+        for (int y=20;y<1520;y+=40) {
             const uint32_t *row=(const uint32_t *)(fb->base+y*fb->pitch);
-            for (int x=30;x<1080;x+=60) {
+            for (int x=20;x<720;x+=40) {
                 uint32_t d=row[x];
                 b+=((d&0xff00ff)==0 && (d&0xff00)>=0xc000);
             }
