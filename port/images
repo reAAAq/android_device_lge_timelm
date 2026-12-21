@@ -22,6 +22,7 @@ cp ../packed/{ramdisk.cpio.gz,system-map,vendor-map} .
 cp --sparse=always "${WORK:?}/out/target/product/timelm/vendor.img" .
 python3 -B "$here/../tools/check-vendor.py" vendor.img
 python3 -B "$here/jni.py" system
+python3 -B "$here/../tools/check-camera.py" system
 python3 -B "$here/check.py" "$stage" "${WORK:?}/out/target/product/timelm"
 bwrap --die-with-parent --unshare-all --ro-bind "${ROOTFS:?}" / \
     --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$WORK/out" /mnt \
