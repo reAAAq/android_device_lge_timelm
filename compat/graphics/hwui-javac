@@ -44,5 +44,11 @@ JAVA
             exit 0 ;;
     esac
 done
-echo "timelm: framework sources missing" >&2
-exit 1
+# GNU Make 3.81 propagates target-specific variables to prerequisites.
+# On a clean build this can include core-junit, ext and other Java libs.
+for arg in "${args[@]}"; do
+    case "$arg" in
+        @*/framework_intermediates/*) echo "unexpected framework source list" >&2; exit 1 ;;
+    esac
+done
+exec "${JAVA_HOME:?}/bin/javac" "${args[@]}"
