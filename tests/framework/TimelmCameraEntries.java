@@ -28,7 +28,16 @@ public final class TimelmCameraEntries {
         System.out.println("PASS " + intent.getAction() + " -> " + activity);
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        try {
+            verify();
+        } catch (Throwable failure) {
+            failure.printStackTrace(System.out);
+            System.exit(1);
+        }
+    }
+
+    private static void verify() throws Exception {
         check(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), "Camera");
         check(new Intent("android.media.action.STILL_IMAGE_CAMERA"), "CameraActivity");
         check(new Intent("android.media.action.IMAGE_CAPTURE"), "CameraActivity");
