@@ -230,6 +230,26 @@ def oppo_resources(target):
     path.write_text(text.replace(block, factory, 1))
 
 
+def shared_apk_dex(target):
+    # On eng builds an APK is normally optimized when its process starts.
+    # Launcher and LockScreenManager inflate foreign views in their own
+    # processes. Only PackageManager can populate the shared Dalvik cache.
+    pms = "Lcom/android/server/pm/PackageManagerService;"
+    path = target / "services.jar.out/smali/com/android/server/pm/PackageManagerService.smali"
+    text = path.read_text()
+    method = members(text)[(".method", "performBootDexOpt()V")]
+    line = "    .prologue\n"
+    if method.count(line) != 1 or "    .locals 10" not in method:
+        raise ValueError("Unexpected Jelly Bean boot dex pass")
+    code = ""
+    for package in ("LockScreenGlassBoard", "OppoPasswordUnlock", "OppoPatternUnlock",
+                    "OppoSimUnlockScreen", "widget.smallweather", "widget.moodalbum",
+                    "widget.digitalclock"):
+        code += '    const-string v0, "com.oppo.' + package + '"\n'
+        code += '    invoke-virtual {p0, v0}, ' + pms + '->performDexOpt(Ljava/lang/String;)Z\n'
+    path.write_text(text.replace(method, method.replace(line, line + code, 1), 1))
+
+
 def volume_panel(target):
     # CM creates its panel from AudioService's anonymous Handler callbacks.
     # The donor sends updates to a second field with the same name but
@@ -396,6 +416,7 @@ if __name__ == "__main__":
     light_count(clean, target)
     stream_count(clean, target)
     volume_panel(target)
+    shared_apk_dex(target)
     oppo_resources(target)
     activity_power(clean, target)
     policy_family(clean, target)
