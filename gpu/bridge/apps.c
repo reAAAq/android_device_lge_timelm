@@ -17,7 +17,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { MAX_CLIENTS = 24, MAX_PER_UID = 3 };
+enum { MAX_CLIENTS = 24, MAX_PER_UID = 3, MAX_SYSTEM = 8 };
 static struct slot { pid_t pid; uid_t uid; } slots[MAX_CLIENTS];
 
 static int alloc_slot(uid_t uid)
@@ -27,7 +27,8 @@ static int alloc_slot(uid_t uid)
         if (!slots[i].pid) available = i;
         else if (slots[i].uid == uid) used++;
     }
-    return used < MAX_PER_UID ? available : -1;
+    // SF, the atlas service and system-UID apps each own a context.
+    return used < (uid == 9999 ? MAX_SYSTEM : MAX_PER_UID) ? available : -1;
 }
 
 static int worker(int client, uid_t uid, pid_t parent, int (*run)(int))
