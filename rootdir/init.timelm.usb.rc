@@ -3,6 +3,11 @@
 on property:persist.sys.usb.config=*
     setprop sys.usb.config ${persist.sys.usb.config}
 
+# Preserve the early NCM link while Android starts. Replay the latest
+# request when the framework has finished booting.
+on property:sys.boot_completed=1
+    start timelm_gadget
+
 on property:sys.usb.config=*
     start timelm_gadget
 

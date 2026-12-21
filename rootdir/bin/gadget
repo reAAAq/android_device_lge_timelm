@@ -4,7 +4,14 @@
 set -eu
 export PATH=/bin:/sbin:/system/bin
 [ ! -e /run/e7-vm ] || exit 0
+[ "$(getprop sys.boot_completed)" = 1 ] || exit 0
 exec >>/run/gadget.log 2>&1
+udc=/sys/class/udc/a600000.dwc3
+log() {
+    echo "$*"
+    echo "<5>timelm-gadget: $*" >/dev/kmsg
+}
+
 g=/config/usb_gadget/timelm
 c=configs/c.1
 ffs=/dev/usb-ffs/adb
@@ -27,7 +34,7 @@ detach() {
 recover() {
     trap - EXIT
     set +e
-    echo "Restoring NCM after USB setup failure"
+    log "Restoring NCM after USB setup failure"
     setprop ctl.stop adbd
     detach
     bind
@@ -50,11 +57,13 @@ start_adb() {
 }
 while :; do
     mode=$(getprop sys.usb.config)
-    echo "Request $mode"
+    log "Request $mode"
+    [ "$mode" != "$(getprop sys.usb.state)" ] || exit 0
     case "$mode" in
         none|adb|mtp|mtp,adb|ptp|ptp,adb) ;;
         *) echo "Unsupported USB mode"; exit 1 ;;
     esac
+    previous=$(cat "$udc/state" 2>/dev/null || :)
     trap recover EXIT
     case "$mode" in
         *adb) start_adb ;;
@@ -72,8 +81,23 @@ while :; do
         *adb) ln -s "$g/functions/ffs.adb" "$c/f3" ;;
     esac
     bind
-    trap - EXIT
-    echo "Active $mode with NCM"
     setprop sys.usb.state "$mode"
+    # A successful UDC bind alone does not prove the host accepted a
+    # composite configuration. Recover a previously working NCM link if
+    # enumeration stalls. An offline phone can boot without a USB host.
+    if [ "$previous" = configured ] && [ "$mode" != none ]; then
+        for i in $(seq 1 100); do
+            [ "$(getprop sys.usb.config)" = "$mode" ] || break
+            [ "$(cat "$udc/state")" != configured ] || break
+            sleep 0.1
+        done
+        if [ "$(getprop sys.usb.config)" = "$mode" ] &&
+           [ "$(cat "$udc/state")" != configured ]; then
+            log "Host did not enumerate $mode"
+            exit 1
+        fi
+    fi
+    trap - EXIT
+    log "Active $mode with NCM"
     [ "$(getprop sys.usb.config)" != "$mode" ] || break
 done
