@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Use on an idle, slide-only test profile. No changes to lock settings.
+set -eu
+export PATH=/bin:/system/bin
+export CLASSPATH=/run/timelm-api17.jar
+test -s "$CLASSPATH"
+keyguard() { app_process /system/bin TimelmKeyguard "$@"; }
+focus() { dumpsys window windows |grep mCurrentFocus |tail -1; }
+panel() { cat /sys/class/backlight/panel0-backlight/brightness; }
+on() { dumpsys power |grep -q 'mScreenOn=true'; }
+lock_focused() { focus |grep -qi 'oppo lockscreen hostview'; }
+
+test "$(settings get system oppo_unlock_change_pkg)" = com.oppo.LockScreenGlassBoard.OppoLockScreenGlassBoard
+keyguard |grep -F 'secure=false'
+system=$(pidof system_server)
+ui=$(pidof com.android.systemui)
+test -n "$system" && test -n "$ui"
+for run in $(seq 1 "${1:-3}"); do
+    if on && ! lock_focused; then
+        input keyevent 26
+        sleep 2
+        test "$(panel)" = 0
+    fi
+    if ! on; then input keyevent 26; fi
+    for t in $(seq 1 20); do
+        if lock_focused && [ "$(panel)" -gt 0 ]; then break; fi
+        sleep 0.1
+    done
+    lock_focused
+    test "$(panel)" -gt 0
+    dumpsys input |grep -q 'DispatchEnabled: 1'
+    keyguard locked |grep -Fx 'locked=true restricted=true secure=false'
+    focus
+    # RotateController expects a horizontal movement over 220 logical pixels.
+    lock_focused
+    app_process /system/bin TimelmSwipe 88 796 663 796
+    sleep 1
+    focus
+    keyguard unlocked |grep -Fx 'locked=false restricted=false secure=false'
+    ! lock_focused || exit 1
+    test "$system" = "$(pidof system_server)"
+    test "$ui" = "$(pidof com.android.systemui)"
+    echo "PASS GlassBoard cycle $run"
+    sleep 1
+done
