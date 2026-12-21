@@ -15,9 +15,10 @@ below combine several KitKat bring-up builds. See the
 - Recovery checked the source and target digests, ran a dry run, installed
   the A-slot package and checked the installed hashes. The CM11 data and
   cache directories remained separate from older systems.
-- On hardware, verify the foreground launcher, a stopped boot animation,
-  stable framework processes and a working Settings activity. The first
-  image could report boot completion even while HWUI clients crashed.
+- On hardware, the launcher reached the foreground, the boot animation
+  stopped and Settings opened. The first image could report boot completion
+  even while HWUI clients crashed. Exposing the ES 2.0 client version kept
+  KitKat HWUI from using unsupported pixel buffer operations.
 
 ## Results on hardware
 
@@ -30,10 +31,10 @@ below combine several KitKat bring-up builds. See the
 | Audio | 44.1 and 48 kHz AudioTrack streams completed. The acoustic probe recovered both distinct tones from the handset microphone. |
 | Camera | All seven launch intents resolved. Camera2 queued 61 preview frames in two seconds. HAL1 first callback took 376 ms in one run. A 1920 × 1440 JPEG decoded with the expected EXIF orientation and preview resumed. |
 | Recording | A three-second rear capture produced 67 VGA AVC samples and 139 AAC samples. The measured track durations were 2.63 and 2.97 seconds. The level 3 encoder is software. The test unlinks the temporary file before recording. |
-| Decode | After a cold boot, MediaCodec explicitly selected the Venus component. The 120-frame fixtures passed in 1092 ms at 720p and 2262 ms at 1080p. The Google decoder remains first for general applications. |
+| Decode | After booting `c0121a0`, MediaCodec explicitly selected the Venus component. The 120-frame fixtures passed in 1149 ms at 720p and 2298 ms at 1080p. The Google decoder remains first for general applications. |
 | Runtime | The isolated class and arithmetic probe passed with both libdvm and libart. The system-wide runtime remained Dalvik. |
 | Sensors | Accelerometer, gyroscope, compass, gravity, light and proximity events were observed. Proximity did not return an initial value in every run. An isolated SSC check sometimes returned an unavailable state. The HAL only reports valid near and far readings. |
-| Power | The temporary brightness override restored the original panel value. PowerManager slept and woke the screen. An app RTC_WAKEUP alarm fired within 2 ms of its deadline while awake. |
+| Power | The temporary brightness override restored the original panel value. PowerManager slept and woke the screen. An app RTC_WAKEUP alarm fired within 2 ms of its deadline while awake. BatteryService reported USB power, a full battery and 30.3 °C on the final boot. |
 | USB | The host recognized NCM, MTP and authenticated FunctionFS ADB. After reconnect, a host-side MTP session opened, reported one store and closed successfully. |
 
 ## Suspend and wakeup
