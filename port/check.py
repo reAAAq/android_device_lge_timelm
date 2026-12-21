@@ -17,7 +17,8 @@ def check(system):
     miui = Path(os.environ["PATCHROM"]) / "miui/XXHDPI/system"
     props = (system / "build.prop").read_text().splitlines()
     for prop in ("ro.product.device=timelm", "ro.build.version.sdk=19",
-                 "ro.miui.ui.version.name=V6", "ro.sf.lcd_density=480"):
+                 "ro.miui.ui.version.name=V6", "ro.sf.lcd_density=480",
+                 "ro.bq.gpu_to_cpu_unsupported=1"):
         require(prop in props, prop)
     stock = {a.name for a in miui.glob("*app/*.apk")}
     apps = [a for a in system.glob("*app/*.apk")]
