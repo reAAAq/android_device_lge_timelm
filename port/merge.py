@@ -333,24 +333,6 @@ def systemui_canvas(target):
     dst.write_text(text.replace(original, updated, 1))
 
 
-def action_bar_decor(target):
-    # Some OPPO activities combine windowIsFloating with FEATURE_ACTION_BAR.
-    # Android's floating title template lacks the required container, action
-    # and context views. Keep overlay selection and OPPO's layout hook intact.
-    path = target / "android.policy.jar.out/smali/com/android/internal/policy/impl/PhoneWindow.smali"
-    text = path.read_text()
-    method, = [v for (kind, name), v in members(text).items()
-               if kind == ".method" and name.startswith("generateLayout(")]
-    branch = "    if-eqz v19, :cond_25\n"
-    if method.count(branch) != 1 or ":cond_25\n    and-int/lit16 v0, v7, 0x100" not in method:
-        raise ValueError("unexpected floating window branch")
-    updated = method.replace(branch, branch + """
-    and-int/lit16 v0, v7, 0x100
-    if-nez v0, :cond_25
-""", 1)
-    path.write_text(text.replace(method, updated, 1))
-
-
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -366,7 +348,6 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
-    action_bar_decor(target)
     systemui_canvas(target)
     framework_resources(rom, clean, target)
     theme_colors(target)

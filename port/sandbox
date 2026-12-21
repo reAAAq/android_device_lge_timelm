@@ -11,6 +11,7 @@ test -d "$sandbox"
 exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:-$HOME/build/cm7-env/rootfs}" / \
  --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$out" /mnt \
  --ro-bind "$base/patchrom" /tmp/port --bind "$sandbox" /tmp/port/timelm \
+ --ro-bind "$sandbox/oppo_public.xml" /tmp/port/build/res-build/oppo-framework-res/res/values/oppo_public.xml \
  --ro-bind "$tree" /tmp/tree \
  --clearenv --tmpfs /home/admin --setenv HOME /home/admin --setenv USER timelm --setenv LANG C.UTF-8 --setenv LC_ALL C.UTF-8 \
  --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
