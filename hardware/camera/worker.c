@@ -233,7 +233,7 @@ static int pump(int fd, Device *d, Stream *s) {
     return 0;
 }
 
-static int session(int fd) {
+static int enumerate(Mod **module) {
     void *lib = dlopen("/vendor/lib64/hw/camera.kona.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib)
         return 1;
@@ -247,6 +247,11 @@ static int session(int fd) {
     Info info = {0};
     if (m->info(0, &info) || info.facing != 0 || info.angle != 90 || info.version != 0x305)
         return 5;
+    *module = m;
+    return 0;
+}
+
+static int session(Mod *m, int fd) {
     Device *d = 0;
     if (((Methods *)m->methods)->open(m, "0", &d) || !d)
         return 6;
@@ -305,7 +310,10 @@ int main(void) {
             setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
             // A blocked vendor operation must never prevent the next open.
             alarm(25);
-            int rc = session(fd);
+            Mod *module = NULL;
+            int rc = enumerate(&module);
+            if (!rc)
+                rc = session(module, fd);
             close(fd);
             // Do not run process-wide CamX destructors after camera3 close.
             _exit(rc);
