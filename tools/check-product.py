@@ -40,17 +40,17 @@ def main():
     system = product/"system"
     props = (system/"build.prop").read_text().splitlines()
     for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
-               "ro.build.version.release=4.2.2", "ro.build.version.sdk=17",
-               "ro.config.disable_hw_accel=false", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
+               "ro.build.version.release=4.4.4", "ro.build.version.sdk=19",
+               "ro.zygote.disable_gl_preload=true", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
         require(kv in props, kv)
-    require(any(line.startswith("ro.cm.version=10.1") for line in props), "CM version")
-    for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",
-                 "app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
-                 "etc/media_codecs.xml", "etc/vold.fstab", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
+    require(any(line.startswith("ro.cm.version=11") for line in props), "CM version")
+    for path in ("framework/framework.jar", "framework/services.jar", "priv-app/SystemUI.apk",
+                 "priv-app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
+                 "etc/media_codecs.xml", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/wpa_supplicant", "bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
-                 "lib/libandroid_runtime.so", "lib/libhwui.so",
+                 "lib/libandroid_runtime.so", "lib/egl/libGLES.so",
                  "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/camera.timelm.so", "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
@@ -69,12 +69,8 @@ def main():
         source = tree/("hardware/camera" if name == "launch" else "out/camera")/name
         require(source.read_bytes() == (camera/name).read_bytes(), "camera " + name)
     runtime = (system/"lib/libandroid_runtime.so").read_bytes()
-    require(b"libhwui.so" in runtime and b"uirenderer" in runtime, "HWUI JNI objects")
-    for resource in (b"EP8SkBitmap", b"EP6SkPath", b"EPNS0_10SkiaShaderE", b"EPNS0_15SkiaColorFilterE"):
-        require(b"ResourceCache10destructor" + resource in runtime,
-                "missing HWUI resource destructor " + resource.decode())
-    require(b"ResourceCache7recycleEP8SkBitmap" in runtime, "HWUI bitmap recycling")
-    require(b"debug.timelm.hwui" in (system/"lib/libEGL.so").read_bytes(), "HWUI routing")
+    driver = (system/"lib/egl/libGLES.so").read_bytes()
+    require(b"debug.timelm.hwui" in driver and b"eglGetProcAddress" in driver, "EGL dispatch")
     require(b"BLUETOOTH_VENDOR_LIB_INTERFACE" in (system/"lib/libbt-vendor.so").read_bytes(),
             "Bluedroid vendor interface")
     require((system/"etc/permissions/android.hardware.bluetooth.xml").is_file(), "Bluetooth feature")
@@ -83,25 +79,24 @@ def main():
         require(token in legacy, str(token))
     require(not (system/"bin/timelm-touch").exists(), "stale touch bridge")
     ramdisk = read_ramdisk(product/"ramdisk.img")
-    for path in ("init", "init.rc", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
+    for path in ("init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
                  "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
     require(b"androidboot.emmc\0" in ramdisk["init"][1], "init built with WANTS_EMMC_BOOT")
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
     require(b"service wpa_supplicant /system/bin/wpa_supplicant " in ramdisk["init.timelm.rc"][1],
-            "CM10.1 BSS delimiter support")
-    require(b"service sdcard /system/bin/sdcard /data/media /mnt/shell/emulated 1023 1023\n    class main"
+            "CM11 BSS delimiter support")
+    require(b"service sdcard /system/bin/sdcard -u 1023 -g 1023 -l /data/media /mnt/shell/emulated\n    class main"
             in ramdisk["init.timelm.rc"][1], "emulated storage startup")
     require(b"socket timelm_cam stream 0600 media camera" in ramdisk["init.timelm.rc"][1],
             "camera socket ownership")
-    init = ramdisk["init.rc"][1]
+    init = ramdisk["init.rc"][1] + ramdisk["init.environ.rc"][1]
     for item in (b"/init.${ro.hardware}.rc", b"export BOOTCLASSPATH",
                  b"/system/framework/telephony-common.jar", b"/system/framework/services.jar"):
         require(item in init, item.decode())
     data = ramdisk["bin/timelm-data"][1]
-    require(b"root=$host/.timelm-cm10.1\n" in data and b"timelm-cm10.1-v1" in data,
+    require(b"root=$host/.timelm-cm11\n" in data and b"timelm-cm11-v1" in data,
             "isolated userdata")
-    require(b"debug.timelm.gpu" in (system/"lib/libEGL.so").read_bytes(), "EGL driver policy")
     require(not (system/"bin/hciattach").exists(), "obsolete kernel H4 adapter")
     require(ramdisk["bin/timelm-gpu-ready"][1] ==
             (product/"root/bin/timelm-gpu-ready").read_bytes(), "GPU readiness script")
@@ -110,10 +105,9 @@ def main():
     require(gpu == manifest.is_file(), "GPU product and local runtime disagree")
     require(gpu == (system/"lib/egl/libGLES_timelm.so").exists(), "EGL client selection")
     if gpu:
-        require(b"debug.timelm.sf" in (system/"lib/libEGL.so").read_bytes(), "SF routing")
+        require(b"debug.timelm.sf" in driver, "SF routing")
         require("debug.timelm.sf=gpu" in props, "SF GPU policy")
-        require((system/"lib/egl/egl.cfg").read_text().splitlines() ==
-                ["0 0 android", "0 1 timelm"], "software fallback and hardware EGL")
+        require((system/"lib/libhwui.so").is_file() and b"libhwui.so" in runtime, "HWUI JNI")
         require(b"socket timelm_gpu seqpacket 0666 root root" in ramdisk["init.timelm.rc"][1],
                 "GPU service socket")
         require(b"/dev/socket/timelm_gpu" in (system/"lib/egl/libGLES_timelm.so").read_bytes(),
@@ -133,7 +127,7 @@ def main():
     with img.open("rb") as f:
         f.seek(1080)
         require(f.read(2) == b"\x53\xef", "ext4 magic")
-    print("PASS cm_timelm API 17, ARM32 HALs, native init, raw system_a")
+    print("PASS cm_timelm API 19, ARM32 HALs, native init, raw system_a")
 
 
 if __name__ == "__main__":

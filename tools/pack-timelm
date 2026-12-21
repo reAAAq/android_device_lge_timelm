@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Join a CM10.1 root with the tested rev102 kernel and its ARM64 support files."""
+"""Join a CM11 root with the tested rev102 kernel and its ARM64 support files."""
 import argparse
 import gzip
 import hashlib
@@ -14,7 +14,7 @@ import tempfile
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("template", type=Path, help="tested rev102 split boot image")
-p.add_argument("root", type=Path, help="CM10.1 target/product/timelm/root")
+p.add_argument("root", type=Path, help="CM11 target/product/timelm/root")
 p.add_argument("tools", type=Path, help="directory containing mkbootimg.py and avbtool.py")
 p.add_argument("output", type=Path)
 a = p.parse_args()
@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
             if name == "lib/timelm/geni-h4":
                 continue
             if name == "bin/usb-debug":
-                data = data.replace(b"V60 CM7 test NCM", b"V60 CM10.1 NCM")
+                data = data.replace(b"V60 CM7 test NCM", b"V60 CM11 NCM")
             check(len(data) > 0 or not stat.S_ISREG(f[1]), "empty "+name)
             record(name, f[1], data, f[2], f[3], f[9], f[10])
             if name == "bin/system-map":
@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory(dir=out) as scratch:
         else:
             mode = 0o755 if name == "init" or name.startswith(("sbin/", "bin/")) else 0o644
             record(name, stat.S_IFREG | mode, path.read_bytes())
-    for name in ["init", "init.rc", "init.timelm.rc", "ueventd.rc", "ueventd.timelm.rc",
+    for name in ["init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "init.timelm.rc", "ueventd.rc", "ueventd.timelm.rc",
                  "sbin/ueventd", "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-check",
                  "bin/timelm-usb", "bin/timelm-fs", "bin/timelm-mount-system", "bin/timelm-data",
                  "bin/system-map", "bin/sh", "lib/timelm/timelm_alarm.ko", "root/.ssh/authorized_keys"]:
