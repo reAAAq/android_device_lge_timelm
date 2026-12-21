@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# Inside the CM10.1 build container, link engineering probes against the product.
+# Inside the CM11 build container, link engineering probes against the product.
 set -euo pipefail
 top=device/lge/timelm
 obj=out/target/product/timelm/obj/lib

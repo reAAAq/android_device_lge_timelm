@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run in the Java 6 build environment after a full platform build.
+set -euo pipefail
+out=${1:-out}
+here=$(cd "$(dirname "$0")" && pwd)
+java_libs=$out/target/common/obj/JAVA_LIBRARIES
+boot="$java_libs/core_intermediates/classes.jar:$java_libs/framework_intermediates/classes.jar:$java_libs/framework2_intermediates/classes.jar:$java_libs/telephony-common_intermediates/classes.jar"
+classes=$(mktemp -d)
+trap 'rm -rf "$classes"' EXIT
+javac -source 1.6 -target 1.6 -bootclasspath "$boot" -d "$classes" \
+    "$here"/framework/Timelm{Camera,Record,CameraEntries,Reopen,Swipe,Rotation,Media,Power,Screen,Audio,Loopback,Sensors,Network,Wifi,Bluetooth,Discovery}.java
+java -jar "$out/host/linux-x86/framework/dx.jar" --dex \
+    --output="${2:-$out/timelm-api19.jar}" "$classes"

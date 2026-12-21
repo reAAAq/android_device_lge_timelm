@@ -18,8 +18,8 @@ public final class TimelmMedia {
     private static void decode(String name, DataInputStream in) throws Exception {
         if (in.readInt() != 0x56363059) throw new IllegalArgumentException("V60Y");
         int w = word(in), h = word(in), frames = word(in);
-        if (w != 1280 || h != 720 || frames != 120)
-            throw new IllegalArgumentException("Use the 720p fixture");
+        if (!((w == 1280 && h == 720) || (w == 1920 && h == 1080)) || frames != 120)
+            throw new IllegalArgumentException("Use the 720p or 1080p fixture");
         int[] sums = new int[frames];
         byte[] payload = new byte[1024*1024], row = new byte[w];
         MediaCodec codec = MediaCodec.createByCodecName(name);
@@ -71,7 +71,7 @@ public final class TimelmMedia {
                 }
             }
             if (done != frames) throw new Exception("Received " + done);
-            System.out.println("PASS " + name + " 720p frames=" + done +
+            System.out.println("PASS " + name + " " + h + "p frames=" + done +
                                " elapsed_ms=" + (SystemClock.elapsedRealtime() - start));
         } finally {
             codec.release();
@@ -92,9 +92,9 @@ public final class TimelmMedia {
             }
         }
         if (first == null) throw new Exception("No AVC decoder registered");
-        if (args.length == 1) {
+        if (args.length >= 1) {
             DataInputStream in = new DataInputStream(new FileInputStream(args[0]));
-            try { decode(first, in); } finally { in.close(); }
+            try { decode(args.length > 1 ? args[1] : first, in); } finally { in.close(); }
         }
         System.exit(0);
     }
