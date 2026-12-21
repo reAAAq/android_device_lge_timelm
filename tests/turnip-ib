@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the Mesa inline reservation logic at the KGSL dword limit."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import re
+import subprocess
+import sys
+
+header = (Path(sys.argv[1]) / "src/freedreno/vulkan/tu_cs.h").read_text()
+program = r"""
+#include <stdint.h>
+#include <assert.h>
+#define MIN2(a,b) ((a) < (b) ? (a) : (b))
+enum mode { TU_CS_MODE_GROW, TU_CS_MODE_SUB_STREAM, TU_CS_MODE_EXTERNAL };
+struct tu_cs { enum mode mode; uint32_t *start, *cur, *end; };
+"""
+for name in ("tu_cs_get_size", "tu_cs_get_space"):
+    match = re.search(r"(?ms)^static inline uint32_t\n" + name + r"\(.*?^\}", header)
+    if not match:
+        raise ValueError(name)
+    program += match.group() + "\n"
+program += r"""
+int main(void) {
+    static uint32_t bo[0x100000];
+    struct tu_cs cs = { TU_CS_MODE_GROW, bo, bo, bo + 0x100000 };
+    assert(tu_cs_get_space(&cs) == 0xfffff);
+    cs.cur = bo + 0xffffe;
+    assert(tu_cs_get_space(&cs) == 1);
+    cs.cur++;
+    assert(tu_cs_get_space(&cs) == 0);
+    cs.start = cs.cur;
+    assert(tu_cs_get_space(&cs) == 1);
+    cs.start = cs.cur = bo;
+    cs.mode = TU_CS_MODE_SUB_STREAM;
+    assert(tu_cs_get_space(&cs) == 0x100000);
+    cs.mode = TU_CS_MODE_EXTERNAL;
+    assert(tu_cs_get_space(&cs) == 0x100000);
+    cs.mode = TU_CS_MODE_GROW;
+    cs.end = bo + 64;
+    assert(tu_cs_get_space(&cs) == 64);
+}
+"""
+with TemporaryDirectory() as tmp:
+    binary = str(Path(tmp) / "test")
+    subprocess.run(["cc", "-std=c99", "-Wall", "-Werror", "-x", "c", "-", "-o", binary],
+                   input=program, text=True, check=True)
+    subprocess.run([binary], check=True)
+print("PASS Turnip KGSL entry limit, reuse, sub-streams and external buffers")
