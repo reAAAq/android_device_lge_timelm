@@ -30,7 +30,16 @@ m=$fw/modem/image
 for f in "$v/firmware/a650_gmu.bin" "$v/etc/wifi/WCNSS_qcom_cfg.ini" \
          "$m/amss20.bin" "$m/m3.bin" "$m/ipa_fws.mdt"; do [ -s "$f" ]; done
 cd /lib/firmware
-# Keep modern vendor HALs outside Gingerbread's dynamic linker search path.
+# The kernel opens Venus firmware with its first client's credentials.
+# KitKat mediaserver has primary group audio. Stage only this signed image
+# in the boot rootfs before init remounts it read-only. Keep modem_a private.
+for f in "$m"/venus.mdt "$m"/venus.b[0-9][0-9]; do
+    [ -f "$f" ] || continue
+    cp "$f" .
+    chown 0:1005 "${f##*/}"
+    chmod 0440 "${f##*/}"
+done
+# Keep modern vendor HALs outside KitKat's dynamic linker search path.
 ln -s "$m" qca6390
 for f in "$m"/* "$v"/firmware/*; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
@@ -39,6 +48,6 @@ done
 mkdir -p wlan/qca_cld
 ln -s "$v/etc/wifi/WCNSS_qcom_cfg.ini" wlan/qca_cld/
 for f in "$v"/etc/wifi/GLOBAL/bdwlan*.elf; do ln -s "$f" wlan/qca_cld/; done
-# No firmware uevent helper in the CM7 ramdisk. Optional files must fail fast.
+# Use direct firmware loading. Optional files must fail fast.
 echo 1 >/sys/class/firmware/timeout
 touch /run/timelm-fw
