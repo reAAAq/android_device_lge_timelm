@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<features>
+    <bool name="is_pad">false</bool>
+    <bool name="is_xiaomi">false</bool>
+    <bool name="is_hongmi">false</bool>
+    <bool name="support_emulated_storage">true</bool>
+    <bool name="support_erase_external_storage">false</bool>
+    <bool name="support_headset">true</bool>
+    <bool name="support_ir">false</bool>
+    <bool name="is_read_cpu4_freq">false</bool>
+    <bool name="support_cit">false</bool>
+    <string name="vendor">qcom</string>
+</features>
