@@ -17,6 +17,8 @@ data = init.read_text()
 anchor = "/system/framework/framework.jar:"
 if data.count(anchor) != 1 or "/system/framework/framework_ext.jar" in data:
     raise SystemExit("unexpected CM BOOTCLASSPATH")
+# MiCode embeds all 37 MMS classes in framework.jar.
+data = data.replace("/system/framework/mms-common.jar:", "")
 init.write_text(data.replace(anchor, anchor + "/system/framework/framework_ext.jar:"))
 PY
 python3 -B "$here/../tools/pack-timelm" "${BOOT_TEMPLATE:?}" "$stage/root" "${BOOT_TOOLS:?}" "$stage/packed"
