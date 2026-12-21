@@ -355,16 +355,53 @@ void glBufferSubData(GLenum t, GLintptr off, GLsizeiptr n, const void *p)
     }
     enqueue(BUFFER,ARGS(t,n,off,1),p,n);
 }
+/* A full MIUI wallpaper can exceed the command area. Allocate the level
+ * once, then send whole rows with the original GL_UNPACK_ALIGNMENT. */
+static void upload_texture(GLenum t, GLint level, GLint internal, GLint x, GLint y,
+                           GLsizei w, GLsizei h, GLint border, GLenum f, GLenum type,
+                           const void *p, int sub)
+{
+    const unsigned limit = REGION - sizeof(struct command);
+    unsigned align = state->unpack;
+    uint32_t size = image_bytes(w,h,f,type,align);
+    if (size == UINT32_MAX || (sub && size && !p)) {
+        fail_gl(GL_INVALID_VALUE);
+        return;
+    }
+    if (!p || size <= limit) {
+        enqueue(UPLOAD,ARGS(t,level,sub ? x : internal,w,h,sub ? y : border,f,type,sub,align),
+                p,p ? size : 0);
+        return;
+    }
+    uint32_t row = image_bytes(w,1,f,type,align);
+    uint32_t pitch = (row + align - 1) & ~(align - 1);
+    if (!pitch || pitch > limit || x < 0 || y < 0 || y > INT32_MAX-(h-1) || border) {
+        fail_gl(GL_INVALID_VALUE);
+        return;
+    }
+    if (!sub && !queue(UPLOAD,ARGS(t,level,internal,w,h,0,f,type,0,align),NULL,0)) {
+        fail_gl(GL_OUT_OF_MEMORY);
+        return;
+    }
+    GLsizei rows = limit / pitch;
+    for (GLsizei first=0; first<h; first+=rows) {
+        GLsizei count = h-first < rows ? h-first : rows;
+        if (!queue(UPLOAD,ARGS(t,level,x,w,count,y+first,f,type,1,align),
+                   (const uint8_t *)p + (size_t)first*pitch,image_bytes(w,count,f,type,align))) {
+            fail_gl(GL_OUT_OF_MEMORY);
+            return;
+        }
+    }
+}
 void glTexImage2D(GLenum t, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border,
                   GLenum f, GLenum type, const void *p)
 {
-    enqueue(UPLOAD,ARGS(t,level,internal,w,h,border,f,type,0,state->unpack),p,
-            p ? image_bytes(w,h,f,type,state->unpack) : 0);
+    upload_texture(t,level,internal,0,0,w,h,border,f,type,p,0);
 }
 void glTexSubImage2D(GLenum t, GLint level, GLint x, GLint y, GLsizei w, GLsizei h,
                      GLenum f, GLenum type, const void *p)
 {
-    enqueue(UPLOAD,ARGS(t,level,x,w,h,y,f,type,1,state->unpack),p,image_bytes(w,h,f,type,state->unpack));
+    upload_texture(t,level,0,x,y,w,h,0,f,type,p,1);
 }
 void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type, void *p)
 {
