@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 mkdir -p custom-update/system/{etc,app}
-for app in InputDevices LatinIME SharedStorageBackup UserDictionaryProvider; do
+# Use the paired JB gallery to keep a single MAIN and image capture target.
+for app in Camera Gallery2 InputDevices LatinIME SharedStorageBackup UserDictionaryProvider; do
     cp "update/system/app/$app.apk" custom-update/system/app/
 done
 # MountService exposes a single emulated volume. Declaring an unmounted
