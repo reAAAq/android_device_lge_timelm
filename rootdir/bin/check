@@ -19,15 +19,15 @@ for i in $(seq 1 120); do
     sleep 4
     echo "timelm check $i: $(pidof servicemanager) $(pidof surfaceflinger) $(pidof zygote) $(pidof system_server) $(getprop sys.boot_completed)"
     [ "$(getprop sys.boot_completed)" != 1 ] || { sleep 10; break; }
-    if [ "$i" = 4 ] || [ "$i" = 12 ] || [ $((i % 15)) = 0 ]; then
+    if [ "$i" = 4 ] || [ "$i" = 7 ] || [ "$i" = 12 ] || [ $((i % 15)) = 0 ]; then
         /system/bin/ps | grep -E 'zygote|dexopt|system_server'
         for dump in /data/tombstones/tombstone*; do
             [ ! -f "$dump" ] || head -22 "$dump"
         done
         cat /run/mount.log
-        for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
+        for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -85; done
         for f in /run/main.log /run/system.log; do
-            tr '\000' '\n' <"$f" |grep -E 'FATAL|Exception|Caused by|UnsatisfiedLinkError|Abort|Fatal signal' |tail -15
+            tr '\000' '\n' <"$f" |grep -E 'FATAL|Exception|Caused by|LinkError|NoSuch|ClassDefFound|JNI ERROR|not find method|Abort|Fatal signal' |tail -32
         done
         tail -5 /data/e84/kms.log
     fi
