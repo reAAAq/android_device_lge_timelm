@@ -1,0 +1,11 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+tree=$(cd "$(dirname "$0")/.." && pwd)
+p=${WORK:?}/out/target/product/timelm
+cd "${1:?stage}"
+python3 -B "$tree/tools/check-product.py" "$p"
+cmp "$p/root/bin/timelm-data" "$tree/services/mount-data"
+cp -a "$p/root" .
+cp "$tree/rootdir/bin/check" root/bin/timelm-check
+python3 -B "$tree/tools/pack-timelm" "${BOOT_TEMPLATE:?}" root "${BOOT_TOOLS:?}" packed

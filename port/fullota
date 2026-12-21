@@ -1,0 +1,24 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+cd "${WORK:?}"
+exec 9>build.lock
+flock -n 9
+"$here/verify-sources"
+stage=$(mktemp -d "$PWD/port-XXXXXXXX")
+echo "$stage" >current-stage
+echo "PatchROM workspace $stage"
+"$here/boot" "$stage"
+"$here/prepare" "$stage"
+# Build independent smali archives in parallel. The remaining legacy
+# rules share APKTool's cache, the staging tree and release metadata.
+"$here/sandbox" "$stage" 'make -j4 out/{framework,framework2,services,android.policy,telephony-common}.jar'
+"$here/sandbox" "$stage" 'make -j1 fullota'
+cd "$stage"
+unzip -tq out/target_files.zip
+unzip -tq out/fullota.zip
+unzip -p out/fullota.zip META-INF/com/google/android/updater-script >installer.txt
+grep -F 'Use the timelm split package' installer.txt
+sha256sum out/{fullota,target_files}.zip >OTA.sha256
