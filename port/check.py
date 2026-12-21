@@ -35,6 +35,9 @@ def check(system):
                  "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud",
                  "lib64/timelm/libvulkan_freedreno.so"):
         require((system / path).read_bytes() == (cm / path).read_bytes(), path)
+    staged_gl = Path(__file__).resolve().parents[1] / "gpu/.out/apps/libGLES_timelm.so"
+    require((system / "lib/egl/libGLES_timelm.so").read_bytes() == staged_gl.read_bytes(),
+            "stale GLES bridge in CM11 product")
     with ZipFile(system / "priv-app/MiuiKeyguard.apk") as keyguard:
         require(b"isAdapterReady\0" in keyguard.read("classes.dex"), "BLE guard")
     selinux = (system / "lib/libselinux.so").read_bytes()
@@ -48,7 +51,8 @@ def check(system):
             alias = f"{service}.{slot}"
             require(alias.encode() + b"\0" in manager, alias)
     require((system / "xbin/shelld").stat().st_size > 0, "MIUI theme service")
-    for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml"):
+    for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml",
+                 "media/theme/default/lock_wallpaper"):
         require((system / path).read_bytes() == (miui / path).read_bytes(), path)
     for jar in ("framework", "framework2", "services", "android.policy", "telephony-common"):
         with ZipFile(system / "framework" / (jar + ".jar")) as apk:
