@@ -14,7 +14,9 @@ on `jellybean42`. The manifest is `de8757b` and OppoLauncher reports
 `V2.02.W16989_131227`. This identifies the snapshot without assigning
 a retail firmware version. It retains 78 vendor package names and adds five CM apps.
 The CM build of Gallery2 handles photos while Camera owns the capture
-intents and launcher entry. The CM phone window policy and its keyguard callbacks stay together.
+intents and launcher entry. The CM window policy delegates locking to OPPO's
+mediator and GlassBoard. See [ColorOS integration](docs/COLOROS.md)
+for the window callbacks, application patches and device tests.
 
 [The source lock](port/sources.lock) lists each repository, branch and
 exact object ID. This is an independent device port. Vendor archives,
