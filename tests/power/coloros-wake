@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run via /bin/sh on an idle V60. Exercise the power key without unlocking.
+set -eu
+export PATH=/bin:/system/bin
+light=/sys/class/backlight/panel0-backlight/brightness
+now() { cut -d ' ' -f1 /proc/uptime; }
+screen_on() { dumpsys power |grep -q 'mScreenOn=true'; }
+timeouts() { tr '\000' '\n' </run/system.log |grep -c 'Timeout waiting for drawn:' || :; }
+test "$(getprop sys.boot_completed)" = 1
+test -r "$light"
+initial=$(timeouts)
+failed=0
+for run in $(seq 1 "${1:-3}"); do
+    if screen_on; then input keyevent 26; fi
+    sleep 2
+    if screen_on || [ "$(cat "$light")" -ne 0 ]; then
+        echo 'FAIL did not sleep'
+        exit 1
+    fi
+    start=$(now)
+    input keyevent 26
+    sent=$(now)
+    for i in $(seq 1 120); do
+        [ "$(cat "$light")" -gt 0 ] && break
+        sleep 0.04
+    done
+    end=$(now)
+    awk -v run="$run" -v start="$start" -v sent="$sent" -v end="$end" \
+        'BEGIN {printf "cycle %d command_to_backlight_ms=%.0f after_input_ms=%.0f\n", run,(end-start)*1000,(end-sent)*1000}'
+    sleep 0.5
+    dumpsys power |grep -E 'mDisplayReady=|mScreenOn=|mActualBacklight='
+    dumpsys input |grep -E 'DispatchEnabled:|DispatchFrozen:|FocusedWindow:'
+    dumpsys window windows |grep -E 'mCurrentFocus|Clients waiting for these windows' |tail -3
+    test "$(cat "$light")" -gt 0 || failed=1
+    dumpsys input |grep -q 'DispatchEnabled: 1' || failed=1
+    dumpsys power |grep -q 'mDisplayReady=true' || failed=1
+done
+final=$(timeouts)
+echo "drawn timeouts $initial -> $final"
+test "$final" -le "$initial"
+test "$failed" = 0
