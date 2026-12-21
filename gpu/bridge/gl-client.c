@@ -137,6 +137,7 @@ static void upload_etc1(GLenum target, GLint level, int w, int h, GLint border,
 
 #ifdef TIMELM_APPS
 #include "image-client.h"
+#include "external-shader.h"
 #endif
 #include "encode.inc"
 
@@ -182,12 +183,19 @@ const GLubyte *glGetString(GLenum name)
     if (idx > 4) { fail_gl(GL_INVALID_ENUM); return NULL; }
     if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0)) {
         state->strings[idx] = strdup((char *)output);
-        if (name == GL_EXTENSIONS && state->strings[idx]) filter_extensions(state->strings[idx]);
-    }
+        if (name == GL_EXTENSIONS && state->strings[idx]) {
+            filter_extensions(state->strings[idx]);
 #ifdef TIMELM_APPS
-    if (name==GL_EXTENSIONS && compositor()) return (const GLubyte *)
-        "GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_texture_npot";
+            static const char extra[] = " GL_OES_EGL_image GL_OES_EGL_image_external";
+            size_t len = strlen(state->strings[idx]);
+            char *all = realloc(state->strings[idx], len + sizeof(extra));
+            if (all) {
+                memcpy(all + len, extra, sizeof(extra));
+                state->strings[idx] = all;
+            }
 #endif
+        }
+    }
     return (const GLubyte *)state->strings[idx];
 }
 
@@ -370,6 +378,10 @@ void glShaderSource(GLuint shader, GLsizei count, const GLchar **text, const GLi
         memcpy(src+pos, text[i], n);
         pos += n;
     }
+#ifdef TIMELM_APPS
+    src[total] = 0;
+    external_shader(src);
+#endif
     enqueue(SHADER, ARGS(shader), src, total);
     free(src);
 }

@@ -94,7 +94,7 @@ for name, (ret, types) in sorted(methods.items()):
     if name in ("glEnable", "glDisable", "glBindTexture") or name.startswith("glTexParameter"):
         hook = {"glEnable": "using_external=1;", "glDisable": "using_external=0;",
                 "glBindTexture": "external_name=x1;"}.get(name, "")
-        body += "\n#ifdef TIMELM_APPS\nif (x0==EXTERNAL_TARGET && compositor()) {" + hook + "x0=GL_TEXTURE_2D;}\n#endif\n"
+        body += "\n#ifdef TIMELM_APPS\nif (x0==EXTERNAL_TARGET) {if (compositor() && !timelm_es2()) {" + hook + "}x0=GL_TEXTURE_2D;}\n#endif\n"
     if size:
         idx = len(types)-1
         elem = "1u" if "GLvoid" in types[-1] else f"sizeof(*x{idx})"

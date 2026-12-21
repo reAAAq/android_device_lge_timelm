@@ -63,8 +63,7 @@ const char *eglQueryString(EGLDisplay d, EGLint name)
     /* Do not advertise Mesa's surfaceless EGL extensions as Android APIs. */
     if (name==EGL_EXTENSIONS) {
 #ifdef TIMELM_APPS
-        extern int sf_images(void);
-        if (sf_images()) return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer";
+        return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer";
 #endif
         return "";
     }
@@ -138,9 +137,17 @@ EGLBoolean eglGetConfigAttrib(EGLDisplay d, EGLConfig c, EGLint key, EGLint *val
 }
 QUERY(eglQueryContext, EGLContext, CTX_ATTR)
 QUERY(eglQuerySurface, EGLSurface, SURFACE_ATTR)
+static unsigned char es2[SLOTS];
+int timelm_es2(void) { return es2[ID(current)]; }
+
 EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share, const EGLint *attrs)
 {
-    return (EGLContext)request(d, CONTEXT, ARGS(ID(c), ID(share)), attrs ? attrs : none);
+    uint32_t id = request(d, CONTEXT, ARGS(ID(c), ID(share)), attrs ? attrs : none);
+    if (!id || id >= SLOTS) return EGL_NO_CONTEXT;
+    es2[id] = 0;
+    for (unsigned i=0; attrs && i<128 && attrs[i]!=EGL_NONE; i+=2)
+        if (attrs[i]==EGL_CONTEXT_CLIENT_VERSION) es2[id] = attrs[i+1]>=2;
+    return (EGLContext)id;
 }
 EGLSurface eglCreatePbufferSurface(EGLDisplay d, EGLConfig c, const EGLint *attrs)
 {
