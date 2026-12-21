@@ -6,6 +6,24 @@ from pathlib import Path
 import re
 
 
+# Only explicit, type-preserving renames from the pinned widget library.
+WIDGET_NAMES = {
+    ("attr", "oppoScrollingTabContainerViewStyle"): "OppoScrollingTabContainerViewStyle",
+    ("attr", "oppoPagerTabStripStyle"): "OppoPagerTabStripStyle",
+    ("attr", "oppoOptionMenuBarStyle"): "OppoOptionMenuBarStyle",
+    ("id", "oppo_listview_scrollchoice_checkbox"): "oppolistview_scrollchoice_checkbox",
+    ("id", "oppo_search_src_voice"): "search_voice_btn",
+    ("id", "expand_divider"): "expand_button_divider",
+    ("style", "Animation_OPPO_TextMagnifier_Popup"): "oppo_text_magnifier_popup",
+    ("style", "Animation_OPPO_OppoTouchSearchView_PopupWindow"): "OppoTouchSearch_PopupWindow_Animation",
+    ("drawable", "oppo_alertdialog_content_full_background"): "oppo_popup_alertdialog_content_full",
+    ("drawable", "oppo_divider_horizontal_default"): "oppo_divider_horizontal_dark_opaque",
+}
+for suffix in ("", "_left", "_right", "_middle"):
+    WIDGET_NAMES["drawable", "oppo_optionmenubar_major_btn" + suffix] = (
+        "oppo_option_menu_bar_major_btn" + suffix)
+
+
 def bindings(smali, generated):
     values = {}
     kind = None
@@ -27,6 +45,8 @@ def bindings(smali, generated):
             if old >> 24 != 12:
                 continue
             new = values.get((kind, key))
+            if new is None and (kind, key) in WIDGET_NAMES:
+                new = values[kind, WIDGET_NAMES[kind, key]]
             # The archive dropped the oppo_ prefix from the locale patterns.
             # Bind by name, since two inserted entries shifted only some IDs.
             if (new is None and kind == "string" and key.startswith("oppo_")
@@ -69,6 +89,13 @@ def retarget(stage):
         raise ValueError("unexpected shortcut layout or OPPO theme")
     if ids.get(0x0c0404c9) != 0x0c0404cb or ids.get(0x0c04051a) != 0x0c04051c:
         raise ValueError("date patterns drifted into unrelated OPPO strings")
+    # The OPPO theme sets android:datePickerStyle. The old vendor
+    # attribute at the same number now selects the URL text color.
+    android = root / "framework.jar.out/smali/com/android/internal/R$attr.smali"
+    picker, = re.findall(r" datePickerStyle:I = (0x[0-9a-f]+)", android.read_text())
+    ids[0x0c010406] = int(picker, 16)
+    if ids.get(0x0c02049d) != 0x0c020445 or ids.get(0x0c080062) != 0x0c0800ca:
+        raise ValueError("unexpected search or shortcut widget resources")
     count = 0
     token = re.compile(r"(?m)(^\s*const(?:/high16)? v\d+, |^\.field [^\n]+:I = )"
                        r"(0x0?c[0-9a-f]{6})\b")
