@@ -56,8 +56,11 @@ def main():
     camera = Path("cm/framework") / relatives
     if not (camera / "Camera$CameraDataCallback.smali").is_file():
         raise ValueError("missing CM11 camera data callback")
-    for f in [camera / "Camera.smali"] + sorted(camera.glob("Camera$*.smali")):
-        copyfile(f, Path("framework.jar.out") / relatives / f.name)
+    # Camera notifies Torch if the optional CM service is registered.
+    # Its Binder types are resolved even when no service is published.
+    for family in ("Camera", "ITorchService"):
+        for f in [camera / (family + ".smali")] + sorted(camera.glob(family + "$*.smali")):
+            copyfile(f, Path("framework.jar.out") / relatives / f.name)
 
     # The KitKat maintenance branch uses the Java EXIF implementation.
     # The pre-maintenance version tries to load the removed jhead_jni.
