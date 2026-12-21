@@ -4,3 +4,6 @@ type timelm_cam_socket, file_type;
 type timelm_gpu_socket, file_type, mlstrustedobject;
 allow mediaserver timelm_cam_socket:sock_file write;
 allow { appdomain surfaceflinger system } timelm_gpu_socket:sock_file { getattr write };
+
+type timelm_qos_device, dev_type;
+allow system timelm_qos_device:chr_file { open write };

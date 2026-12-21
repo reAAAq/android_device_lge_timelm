@@ -9,3 +9,4 @@
 /dev/pn547       0660 root nfc
 /dev/tspdrv      0660 system system
 /dev/ttyHS0      0660 bluetooth bluetooth
+/dev/cpu_dma_latency 0220 root system

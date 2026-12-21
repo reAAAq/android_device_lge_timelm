@@ -18,7 +18,7 @@ PRODUCT_COPY_FILES += \
     device/lge/timelm/configs/keylayout/qpnp_pon.kl:system/usr/keylayout/qpnp_pon.kl \
     device/lge/timelm/configs/keylayout/gpio-keys.kl:system/usr/keylayout/gpio-keys.kl
 
-PRODUCT_PACKAGES += lights.timelm
+PRODUCT_PACKAGES += lights.timelm power.timelm
 
 PRODUCT_PACKAGES += timelm-adbd
 

@@ -6,6 +6,7 @@ ifeq ($(TARGET_DEVICE),timelm)
 include $(LOCAL_PATH)/rootdir/module.mk
 include $(LOCAL_PATH)/hardware/lights/module.mk
 include $(LOCAL_PATH)/hardware/health/module.mk
+include $(LOCAL_PATH)/hardware/power/module.mk
 include $(LOCAL_PATH)/services/adb/module.mk
 include $(LOCAL_PATH)/hardware/wifi/module.mk
 include $(LOCAL_PATH)/hardware/bluetooth/module.mk
