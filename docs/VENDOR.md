@@ -1,6 +1,7 @@
 # Vendor image for the V60 LAO rev 1.02
 
-Use the matching `android-4.2.2/cm10.1` device and vendor branches.
+The Android 4.2.2 branches for CM10.1, MIUI V5 and ColorOS share the
+[same vendor branch](https://github.com/reAAAq/android_vendor_lge_timelm/tree/android-4.2.2/cm10.1).
 The binary inputs come from [TheMuppets](https://github.com/TheMuppets/proprietary_vendor_lge_timelm/tree/6802a157e3146c5b84096e7c087cf2b83b8418a2)
 at the revision used for this port of [LineageOS timelm](https://github.com/LineageOS/android_device_lge_timelm/tree/lineage-24.0).
 The upstream `timelm-vendor.mk` targets a different platform build.
@@ -20,19 +21,15 @@ to open `system_b` for the camera. The existing modem firmware mount remains.
 
 ## Prepare on the host
 
-Place this device tree under `device/lge/timelm`. Check out the matching
-vendor branch under `vendor/lge/timelm`. It is a shallow fork of
-`lineage-24.0` with a local `cm10.1/prepare` helper. Keep this helper
-when updating from upstream. A sparse checkout is supported.
-
-Use extracted roots from the matching donor with `lib64` under each root.
-Keep the vendor-side libraries and the system-side linker together.
-The expected hashes are version-specific. The ignored platform directory
-contains only the required files. The original vendor image, device data
-and any other donor files are excluded.
+Place this device tree under `device/lge/timelm`. The vendor checkout
+includes the 79 matched platform files. To refresh them from an extracted
+donor, run `cm10.1/prepare` in the vendor tree with the vendor and system
+roots as arguments. Both the platform hashes and the upstream file hashes
+are checked during the image build.
 
 ```sh
-vendor/lge/timelm/cm10.1/prepare "$VENDOR_ROOT" "$SYSTEM_ROOT"
+git clone --depth=1 --single-branch -b android-4.2.2/cm10.1 \
+    https://github.com/reAAAq/android_vendor_lge_timelm.git vendor/lge/timelm
 # On the x86-64 Linux host, with erofs-utils 1.9 on PATH
 device/lge/timelm/vendor/prepare-host
 ```
