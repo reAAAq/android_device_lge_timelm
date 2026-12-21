@@ -24,3 +24,12 @@ preload = Path("framework.jar.out/unknown/preloaded-classes")
 lines = [x for x in preload.read_text().splitlines()
          if not x.startswith("android.media.videoeditor.")]
 preload.write_text("\n".join(lines) + "\n")
+
+# Only the CM theme engine sends --refresh_theme. The MIUI font path
+# belongs to ThemeManager and has no Typeface.recreateDefaults entry.
+connection = dest / "ZygoteConnection.smali"
+text = connection.read_text()
+call = "    invoke-static {}, Landroid/graphics/Typeface;->recreateDefaults()V"
+if text.count(call) != 1:
+    raise ValueError("Unexpected CM font refresh callback")
+connection.write_text(text.replace(call, "    nop"))
