@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run on an idle, unlocked ColorOS profile. Only open the initial activities.
+set -eu
+export PATH=/bin:/system/bin
+ss=$(pidof system_server)
+ui=$(pidof com.android.systemui)
+launcher=$(pidof com.oppo.launcher)
+test -n "$ss" && test -n "$ui" && test -n "$launcher"
+focus() { dumpsys window windows |grep mCurrentFocus |tail -1; }
+home() { focus |grep -q 'com.oppo.launcher/com.oppo.launcher.Launcher'; }
+home || { echo "Start at the OPPO home screen"; exit 1; }
+for activity in \
+        com.android.contacts/.activities.DialtactsActivity \
+        com.android.mms/.ui.ConversationList \
+        com.oppo.alarmclock/.AlarmClock \
+        com.oppo.filemanager/.Main \
+        com.oppo.video/.VideoListActivity \
+        com.oppo.music/.MainListActivity \
+        oppo.multimedia.soundrecorder/.RecorderActivity \
+        com.android.calculator2/.Calculator \
+        com.android.settings/com.oppo.settings.SettingsActivity; do
+    package=${activity%%/*}
+    echo "Starting $activity"
+    am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$activity"
+    # A delayed query in the dialer and messaging apps initializes
+    # multiselect after the first frame. Check again once it has run.
+    sleep 2
+    window=$(focus)
+    echo "$window"
+    case "$window" in *" $package/"*) ;; *) exit 1 ;; esac
+    input keyevent 3
+    sleep 0.5
+    home
+    test "$ss" = "$(pidof system_server)"
+    test "$ui" = "$(pidof com.android.systemui)"
+    test "$launcher" = "$(pidof com.oppo.launcher)"
+    echo "PASS $package"
+done
