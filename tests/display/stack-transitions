@@ -1,0 +1,35 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run next to display-planes and display-stack from an unlocked launcher.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+focus() {
+    dumpsys window | grep -q "mCurrentFocus=.*$1/"
+}
+home=com.cyanogenmod.trebuchet
+settings=com.android.settings
+focus "$home" || exit 2
+planes=$(./display-planes | awk '/^plane=/{split($1,id,"="); print id[2]}')
+set -- $planes
+[ "$#" = 4 ] || exit 3
+echo "PIPES" "$@"
+dumpsys SurfaceFlinger | grep '  timelm '
+for round in 1 2 3; do
+    for op in open home; do
+        echo "WINDOW $op$round"
+        ./display-stack 2 "$@" &
+        observer=$!
+        usleep 110000
+        if [ "$op" = open ];then
+            am start -W -a android.settings.SETTINGS | grep -E '^Status:|Time:'
+            next=$settings
+        else
+            input keyevent 3
+            next=$home
+        fi
+        wait "$observer"
+        focus "$next" || exit 4
+        dumpsys SurfaceFlinger | grep '  timelm '
+    done
+done
+echo "PASS activity transitions"
