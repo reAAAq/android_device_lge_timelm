@@ -13,7 +13,7 @@
 /* Conservative sampling limits during bring-up. Power and resolution are
  * nominal estimates until the SSC attribute query is implemented. */
 #define SENSOR(label, index, kind, maximum, resolution, delay) \
-    { label, "LG", 1, index + 1, SENSOR_TYPE_##kind, maximum, resolution, 0.5f, delay, {0} }
+    { label, "LG", 1, index + 1, SENSOR_TYPE_##kind, maximum, resolution, 0.5f, delay, 0, 0, {0} }
 static const struct sensor_t list[N_SENSORS] = {
     SENSOR("Timelm accelerometer", ACCEL, ACCELEROMETER, 156.91f, 0.005f, 20000),
     SENSOR("Timelm gyroscope", GYRO, GYROSCOPE, 34.91f, 0.0011f, 20000),
@@ -24,7 +24,7 @@ static const struct sensor_t list[N_SENSORS] = {
 };
 
 struct device {
-    struct sensors_poll_device_t dev;
+    sensors_poll_device_1_t dev;
     struct ssc bus;
     int wake[2], enabled[N_SENSORS], period[N_SENSORS];
     pthread_mutex_t lock;
@@ -66,12 +66,37 @@ static int set_delay(struct sensors_poll_device_t *dev, int h, int64_t ns)
     return update((struct device *)dev, h, -1, ns);
 }
 
+/* The SSC stream has no exported FIFO. Only immediate delivery is valid.
+ * A dry run must never modify subscriptions or wake the poll thread. */
+static int batch(sensors_poll_device_1_t *dev, int handle, int flags,
+                 int64_t period, int64_t latency)
+{
+    if (handle < 1 || handle > N_SENSORS || period < 0 || latency ||
+        (flags & ~SENSORS_BATCH_DRY_RUN)) return -EINVAL;
+    if (flags & SENSORS_BATCH_DRY_RUN) return 0;
+    return update((struct device *)dev, handle, -1, period);
+}
+
+static int flush(sensors_poll_device_1_t *dev, int handle)
+{
+    struct device *d = (struct device *)dev;
+    if (handle < 1 || handle > N_SENSORS) return -EINVAL;
+    pthread_mutex_lock(&d->lock);
+    int enabled = d->enabled[handle - 1];
+    pthread_mutex_unlock(&d->lock);
+    if (!enabled) return -EINVAL;
+    unsigned char marker = handle;
+    ssize_t n;
+    do { n = write(d->wake[1], &marker, 1); } while (n < 0 && errno == EINTR);
+    return n == 1 ? 0 : -errno;
+}
+
 static void report(void *ctx, int i, const float *xyz)
 {
     struct device *d = ctx;
     struct timespec now;
     if (d->used >= d->capacity) return;
-    clock_gettime(CLOCK_MONOTONIC, &now);
+    clock_gettime(CLOCK_BOOTTIME, &now);
     sensors_event_t *event = d->out + d->used++;
     memset(event, 0, sizeof(*event));
     event->version = sizeof(*event);
@@ -117,8 +142,18 @@ static int read_events(struct sensors_poll_device_t *dev, sensors_event_t *out, 
         if (ready < 0 && errno == EINTR) continue;
         if (ready < 0) return -errno;
         if (fds[0].revents & POLLIN) {
-            char buf[64];
-            read(d->wake[0], buf, sizeof(buf));
+            // Each accepted flush consumes one byte and at most one event.
+            unsigned char buf[64];
+            int n = read(d->wake[0], buf, count < 64 ? count : 64);
+            for (int j = 0; j < n; ++j) {
+                if (buf[j] == 'u') continue;
+                sensors_event_t *e = d->out + d->used++;
+                memset(e, 0, sizeof(*e));
+                e->version = META_DATA_VERSION;
+                e->type = SENSOR_TYPE_META_DATA;
+                e->meta_data.what = META_DATA_FLUSH_COMPLETE;
+                e->meta_data.sensor = buf[j];
+            }
             continue;
         }
         if (!ready || !(fds[1].revents & POLLIN) || ssc_read(&d->bus, report, d))
@@ -149,12 +184,15 @@ static int open_device(const struct hw_module_t *module, const char *name,
     pthread_mutex_init(&d->lock, NULL);
     d->bus.fd = -1;
     for (int i = 0; i < N_SENSORS; ++i) d->period[i] = 100000;
+    d->dev.common.version = SENSORS_DEVICE_API_VERSION_1_1;
     d->dev.common.tag = HARDWARE_DEVICE_TAG;
     d->dev.common.module = (struct hw_module_t *)module;
     d->dev.common.close = close_device;
     d->dev.activate = activate;
     d->dev.setDelay = set_delay;
     d->dev.poll = read_events;
+    d->dev.batch = batch;
+    d->dev.flush = flush;
     *out = &d->dev.common;
     return 0;
 }
