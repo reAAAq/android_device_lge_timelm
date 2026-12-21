@@ -1,0 +1,16 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+tree=$(cd "$(dirname "$0")/.." && pwd)
+st=$(realpath "${1:?stage}")
+work=${WORK:?}
+src=${PATCHROM:?}
+mkdir -p "$st/home"
+exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:?}" / \
+ --dev /dev --proc /proc --tmpfs /tmp --ro-bind "$work/out" /mnt \
+ --ro-bind "$src" /tmp/port --bind "$st" /tmp/port/timelm \
+ --ro-bind "$tree" /tmp/tree --clearenv --bind "$st/home" /home/admin \
+ --setenv HOME /home/admin --setenv USER timelm --setenv LANG C.UTF-8 --setenv LC_ALL C.UTF-8 \
+ --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
+ --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib --setenv PYTHONDONTWRITEBYTECODE 1 \
+ --chdir /tmp/port /bin/bash -ec '. build/envsetup.sh -p timelm;cd timelm;export p=/mnt/target/product/timelm;exec /bin/bash -ec "$0"' "${2:?command}"

@@ -1,0 +1,11 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+while read -r dir url branch rev files; do
+    test "$dir" != path || continue
+    path=${PATCHROM:?}/$dir
+    test "$(git -C "$path" rev-parse HEAD)" = "$rev"
+    git -C "$path" diff --quiet HEAD
+    test "$(git -C "$path" ls-files | wc -l)" = "$files"
+    echo "$dir $branch $rev"
+done <"$(dirname "$0")/sources.lock"
