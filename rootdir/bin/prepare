@@ -24,7 +24,9 @@ for stream in main radio events system; do
     (
         exec 3<>"$pipe"
         while :; do
-            head -c 2097152 <&3 >"/run/$stream.log"
+            # Flush short pipe reads immediately, even if a service crashes
+            # before filling a stdio buffer. Bound each log to two MiB.
+            dd bs=1024 count=2048 <&3 >"/run/$stream.log" 2>/dev/null
             mv -f "/run/$stream.log" "/run/$stream.previous"
         done
     ) &
