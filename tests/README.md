@@ -10,21 +10,39 @@ adb shell 'CLASSPATH=/data/local/tmp/timelm-api19.jar app_process /system/bin Ti
 adb shell 'CLASSPATH=/data/local/tmp/timelm-api19.jar app_process /system/bin TimelmAudio'
 ```
 
-`TimelmAudio` streams silence at two sample rates. `TimelmLoopback acoustic`
+`TimelmAudio` streams silence at two sample rates. The `Loopback` instrumentation probe
 plays two short, quiet tones and samples the microphone for two seconds.
 Run it with consent. It retains only signal statistics. `TimelmNetwork`
 needs an already joined network and tests DNS and a TCP connection to
 example.com. Passing `cycle` also disconnects and reconnects Wi-Fi.
 
-The same JAR also provides `TimelmWifi` for a scan through WifiService,
-`TimelmBluetooth status` for a read-only adapter check, and
-`TimelmBluetooth inquiry` for an off → on → inquiry → cancel → off cycle.
-When the adapter is already on, `TimelmDiscovery` performs only the
-inquiry. It checks A2DP connection states before starting and prints
-no Bluetooth device identifiers. Allow the H4 service to finish shutdown
-before checking rfkill and the disappearance of hci0.
+### AppOps and package identity
+
+KitKat checks the process package name when it opens the camera, microphone
+and network services. The API 19 build also emits an instrumentation APK.
+Install it only on a test device. Run one probe at a time.
+
+```sh
+adb install -r out/timelm-probes.apk
+adb shell am instrument -w -e probe Wifi org.cyanogenmod.timelm.probes/.Runner
+adb shell am instrument -w -e probe Bluetooth org.cyanogenmod.timelm.probes/.Runner
+```
+
+The Wi-Fi probe reports a scan count. Bluetooth checks adapter power, starts
+and cancels discovery, and restores the original state without pairing.
+The `Loopback` probe needs permission to play short tones and use the microphone.
+Remove the APK after finishing with `adb uninstall org.cyanogenmod.timelm.probes`.
 
 ## Rear camera
+
+With consent, use `Camera` for a still in memory, `Reopen` for first-frame
+timings, or `RecordWithMic` for a three-second recording. The recorder unlinks
+its temporary MP4 before capture and closes the descriptor after checking both
+tracks. For example, to run the still test on a target in a controlled scene,
+
+```sh
+adb shell am instrument -w -e probe Camera org.cyanogenmod.timelm.probes/.Runner
+```
 
 `TimelmCamera` opens rear camera 0 and checks 31 NV21 callbacks, a decoded
 1920 × 1440 JPEG with EXIF orientation and 31 more callbacks after restart.
@@ -336,7 +354,7 @@ of the Java probes. The tests are separate from the shipping services.
   the angular velocity, acceleration and gravity magnitudes with the
   reference values. Repeat with different orientations before considering
   a change to the factory calibration.
-- Only with the operator's consent, run `TimelmLoopback acoustic` at a
+- Only with the operator's consent, run The `Loopback` instrumentation probe at a
   comfortable media setting. AudioTrack plays two brief low-amplitude
   tones, first left, then right. AudioRecord measures both frequencies in
   memory. Inspect the HAL counters after standby. This checks the signal
