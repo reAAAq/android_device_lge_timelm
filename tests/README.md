@@ -439,3 +439,19 @@ adb -s "$serial" push tests/miui-smoke /data/local/tmp/timelm-miui-smoke
 adb -s "$serial" shell sh /data/local/tmp/timelm-miui-smoke
 adb -s "$serial" shell rm /data/local/tmp/timelm-miui-smoke
 ```
+
+### KitKat texture transport
+
+Run `tests/gles-upload` and `tests/gles-readback` on the build host with
+`CM11` set to the platform checkout. Both compile the bridge entry points
+against the platform GLES headers and simulate the transport. An upload
+must also leave room for its command header. The 8 MiB readback area
+allows a full 8 MiB reply.
+
+Rebuild the client with `gpu/bridge/build`, stage it with `gpu/stage-apps`
+and rerun the product build. On a V60 with the default MIUI theme, sleep
+and wake the phone. Check the colored background behind the clock on
+Keyguard and the launcher after swiping up. A black background with a
+working clock can indicate an oversized texture upload. An entirely black
+screen capture can indicate a separate readback failure. Compare with
+the physical panel before diagnosing scanout.
