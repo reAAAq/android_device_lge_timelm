@@ -6,7 +6,7 @@ out=${OUT:-$base/../.out}
 mesa="$out/dest/usr"
 bin="$out/bridge"
 mkdir -p "$bin"
-python3 "$base/generate.py" "$CM10/frameworks/native/opengl/include" "$bin"
+python3 "$base/generate.py" "$CM11/frameworks/native/opengl/include" "$bin"
 cd "$base"
 worker() {
     aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -std=gnu11 -Wall -Wextra -Werror -O2 \
@@ -17,10 +17,10 @@ worker() {
 }
 worker daemon.c apps.c egl-worker.c gl-worker.c image-worker.c -o "$bin/timelm-gpud"
 worker ../window/check-native.c -o "$bin/check-native"
-bwrap --unshare-all --die-with-parent --ro-bind "$CM10_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
-    --ro-bind "$CM10" /src --ro-bind "$CM10_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
+bwrap --unshare-all --die-with-parent --ro-bind "$CM11_ROOTFS" / --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$CM11" /src --ro-bind "$CM11_PRODUCT" /home/admin --ro-bind "$base/.." /mnt \
     --bind "$bin" /tmp/out --clearenv --setenv LC_ALL C --chdir /src \
-    --setenv PATH /src/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.6/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
+    --setenv PATH /src/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.7/bin:/usr/bin:/bin /bin/bash -s <<'BUILD'
 set -eu
 plat=(-march=armv7-a -mfloat-abi=softfp -mfpu=neon -marm)
 flags=(-std=gnu99 -O2 -Wall -Werror -fPIC -fno-strict-aliasing -fno-short-enums -nostdinc
@@ -53,4 +53,4 @@ probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
-python3 "$base/symbols.py" "$CM10/frameworks/native/opengl/include" "$bin"
+python3 "$base/symbols.py" "$CM11/frameworks/native/opengl/include" "$bin"
