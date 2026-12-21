@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Resolve inlined OPPO resource IDs against this port's aapt output."""
+import sys
+from pathlib import Path
+import re
+def bindings(smali, generated):
+    values = {}
+    kind = None
+    for line in generated.read_text().splitlines():
+        header = re.search(r'class (\w+) *\{', line)
+        if header:
+            kind = header[1]
+        item = re.search(r' int (\w+)\s*=\s*(0x[0-9a-fA-F]+);', line)
+        if item:
+            values[kind, item[1]] = int(item[2], 16)
+    mapping = {}
+    missing = []
+    for file in sorted(smali.glob("R$*.smali")):
+        kind = file.stem.split("$")[1]
+        if kind == "styleable":
+            continue
+        for key, raw in re.findall(r' (\w+):I = (0x[0-9a-f]+)', file.read_text()):
+            old = int(raw, 16)
+            if old >> 24 != 12:
+                continue
+            new = values.get((kind, key))
+            if new is None:
+                missing.append(key)
+            elif old != new:
+                mapping[old] = new
+    return mapping, missing
+
+def retarget(stage):
+    root = stage / "smali"
+    internal = "com/oppo/internal"
+    ids, missing = bindings(root / "framework.jar.out/smali" / internal,
+                            stage / "out/gen-oppo" / internal / "R.java")
+    # These are the Zygote preload arrays in the pinned donor. They occur
+    # after resource entries added in the mirrored OPPO overlay.
+    for old in (0x0c070411, 0x0c070412):
+        if old not in ids:
+            raise ValueError("unrecognized OPPO resource table")
+    count = 0
+    token = re.compile(r"(?m)(^\s*const(?:/high16)? v\d+, |^\.field [^\n]+:I = )"
+                       r"(0x0?c[0-9a-f]{6})\b")
+    def replace(match):
+        value = int(match[2], 16)
+        return match[1] + hex(ids.get(value, value))
+    for file in root.rglob("*.smali"):
+        source = file.read_text()
+        if "0xc0" not in source:
+            continue
+        updated = token.sub(replace, source)
+        if source != updated:
+            file.write_text(updated)
+            count += 1
+    print("Updated", count, "classes using", len(ids), "mapped resource IDs")
+    print("Symbols outside generated R.java", len(missing))
+
+
+if __name__ == "__main__":
+    retarget(Path(sys.argv[1]))
