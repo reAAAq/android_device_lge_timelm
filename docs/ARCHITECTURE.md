@@ -24,5 +24,5 @@ The original CM7-only image helpers are retained in [tools/legacy](../tools/lega
 
 ## Data isolation
 
-[services/mount-data](../services/mount-data) selects `.timelm-cm10.1` on userdata.
+[services/mount-data](../services/mount-data) selects `.timelm-coloros` on userdata.
 Keep the format marker and mount path paired when porting changes across branches.
