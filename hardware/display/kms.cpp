@@ -73,7 +73,11 @@ bool Mixer::discover(int card, uint32_t controller) {
     res.count_planes=64;
     res.plane_id_ptr=(uintptr_t)ids;
     if (ioctl(fd,DRM_IOCTL_MODE_GETPLANERESOURCES,&res) || res.count_planes>64) return false;
-    for (int pass=0;pass<2;++pass) {
+    // Preserve the four-pipe layout for ordinary scenes. On Kona a spare
+    // VIG can be exposed as a primary capable of driving several CRTCs.
+    // Consider only an unbound physical plane with our possible_crtcs bit.
+    // Shared Smart DMA children are filtered by physicalPlane().
+    for (int pass=0;pass<3;++pass) {
         for (unsigned i=0;i<res.count_planes && count<MAX_LAYERS;++i) {
             drm_mode_get_plane q={};
             q.plane_id=ids[i];
@@ -81,7 +85,7 @@ bool Mixer::discover(int card, uint32_t controller) {
             if (pass==0 ? q.crtc_id!=crtc : q.crtc_id!=0 || q.fb_id!=0) continue;
             Plane p={};
             p.id=q.plane_id;
-            if (properties(fd,&p,pass==0)) planes[count++]=p;
+            if (properties(fd,&p,pass!=1)) planes[count++]=p;
         }
         if (!pass && count!=1) return false;
     }
@@ -93,8 +97,8 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64
     uint32_t ids[MAX_LAYERS], counts[MAX_LAYERS], props[MAX_LAYERS*PLANE_FIELDS];
     uint64_t values[MAX_LAYERS*PLANE_FIELDS];
     int objects=n>previous ? n : previous;
-    // The active primary is the VIG pipe. Other physical pipes are
-    // unscaled DMA planes. Swap assignments, never the blend order.
+    // Keep the known VIG scaler on the animated layer. Swap physical
+    // assignments without changing z-order.
     int zoom=-1;
     for (int i=0;i<n;++i) {
         const Placement &p=stack[i];
