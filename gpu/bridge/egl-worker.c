@@ -99,6 +99,9 @@ static int native_command(const struct command *cmd, struct answer *r)
     if (cmd->op==FRAME_SELECT) {
         r->value=eglMakeCurrent(display,f->surface,f->surface,context);
         if (!r->value) r->error=eglGetError();
+        // A batched selection can be followed by draw commands. Stop
+        // before any of them could write to the previous front buffer.
+        if (!r->value && cmd->a[2]) return 0;
     } else {
         r->value=finish_frame(f);
         if (r->value) {

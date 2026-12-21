@@ -4,6 +4,7 @@
 #include <string.h>
 /* Both targets are little endian. No native pointers or long fields. */
 /* FRAME_IMPORT carries surface, slot, stride, width, height, reset.
+ * FRAME_SELECT carries surface, slot and a fail-closed batch flag.
  * This layout participates in the generated handshake version. */
 enum { FRAME_SLOTS = 3, REGION = 8*1024*1024, WORDS = 12, SLOTS = 256 };
 /* Imported ashmem travels by descriptor, never through the RPC payload.
