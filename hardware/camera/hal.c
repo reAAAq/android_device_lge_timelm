@@ -15,6 +15,9 @@
 #include <time.h>
 #include "wire.h"
 #include "image.h"
+#include "record.h"
+
+enum { VIDEO_SLOTS = 6 };
 
 static const char defaults[] =
     "preview-size=640x480;preview-size-values=640x480;preview-format=yuv420sp;"
@@ -31,11 +34,13 @@ static const char defaults[] =
     "exposure-compensation=0;min-exposure-compensation=0;max-exposure-compensation=0;"
     "exposure-compensation-step=1;zoom-supported=false;smooth-zoom-supported=false;"
     "video-snapshot-supported=false;video-stabilization-supported=false;"
-    "video-size=640x480;preferred-preview-size-for-video=640x480;recording-hint=false";
+    "video-size=640x480;video-size-values=640x480;video-frame-format=yuv420p;"
+    "preferred-preview-size-for-video=640x480;recording-hint=false";
 
 typedef struct {
     camera_notify_callback notify;
     camera_data_callback data;
+    camera_data_timestamp_callback timestamp;
     camera_request_memory alloc;
     void *user;
     int32_t mask;
@@ -50,7 +55,8 @@ typedef struct {
     Callbacks callbacks;
     char *params;
     int quality, rotation;
-    int quit, active, shot, fd;
+    int quit, active, shot, fd, recording;
+    camera_memory_t *video[VIDEO_SLOTS];
     unsigned generation, frames, queued, pictures;
 } Camera;
 
@@ -182,6 +188,31 @@ static void disconnect(Camera *c) {
 }
 // Only this thread closes the descriptor. Stop can interrupt recv, without
 // ever blocking a CameraService lock on the completion of a binder callback.
+// Never wait for an encoder buffer on the preview thread. Ownership passes
+// back through release_recording_frame, including synchronous releases.
+static void video_frame(Camera *c, Callbacks b, const uint8_t *data, unsigned gen) {
+    if (!(b.mask & CAMERA_MSG_VIDEO_FRAME) || !b.timestamp || !b.alloc) return;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    camera_memory_t *m = b.alloc(-1, PREVIEW_BYTES, 1, b.user);
+    if (!m) return;
+    if (!m->data || m->size < PREVIEW_BYTES) {
+        m->release(m);
+        return;
+    }
+    video_i420(m->data, data);
+    pthread_mutex_lock(&c->mutex);
+    int i = 0;
+    while (i < VIDEO_SLOTS && c->video[i]) ++i;
+    int send = i < VIDEO_SLOTS && gen == c->generation && c->recording &&
+               (c->callbacks.mask & CAMERA_MSG_VIDEO_FRAME);
+    if (send) c->video[i] = m;
+    pthread_mutex_unlock(&c->mutex);
+    if (send) b.timestamp(t.tv_sec * 1000000000LL + t.tv_nsec,
+                          CAMERA_MSG_VIDEO_FRAME, m, 0, b.user);
+    else m->release(m);
+}
+
 static void *run(void *arg) {
     Camera *c = arg;
     uint8_t *data = malloc(PHOTO_BYTES);
@@ -206,7 +237,7 @@ static void *run(void *arg) {
         Callbacks b = c->callbacks;
         if (rc) {
             ALOGE("rear stream disconnected");
-            c->active = c->shot = 0;
+            c->recording = c->active = c->shot = 0;
             disconnect(c);
             pthread_mutex_unlock(&c->mutex);
             error(b);
@@ -223,11 +254,12 @@ static void *run(void *arg) {
                     c->queued++;
             }
             pthread_mutex_unlock(&c->mutex);
+            video_frame(c, b, data, gen);
             deliver(b, CAMERA_MSG_PREVIEW_FRAME, data, PREVIEW_BYTES);
             pthread_mutex_lock(&c->mutex);
         } else if (c->shot) {
             int q = c->quality, r = c->rotation;
-            c->active = c->shot = 0;
+            c->recording = c->active = c->shot = 0;
             c->pictures++;
             pthread_mutex_unlock(&c->mutex);
             capture(b, data, q, r);
@@ -262,7 +294,7 @@ static int start(camera_device_t *d) {
     return rc;
 }
 static void stopLocked(Camera *c) {
-    c->active = c->shot = 0;
+    c->recording = c->active = c->shot = 0;
     c->generation++;
     if (c->fd >= 0)
         shutdown(c->fd, SHUT_RDWR);
@@ -284,7 +316,7 @@ static int active(camera_device_t *d) {
 static int take(camera_device_t *d) {
     Camera *c = d->priv;
     pthread_mutex_lock(&c->mutex);
-    int rc = !c->active || c->shot ? -EBUSY : 0;
+    int rc = !c->active || c->recording || c->shot ? -EBUSY : 0;
     if (!rc)
         c->shot = 1;
     pthread_mutex_unlock(&c->mutex);
@@ -301,7 +333,7 @@ static void callbacks(camera_device_t *d, camera_notify_callback n, camera_data_
                       camera_data_timestamp_callback ts, camera_request_memory mem, void *user) {
     Camera *c = d->priv;
     pthread_mutex_lock(&c->mutex);
-    c->callbacks = (Callbacks){n, data, mem, user, c->callbacks.mask};
+    c->callbacks = (Callbacks){n, data, ts, mem, user, c->callbacks.mask};
     pthread_mutex_unlock(&c->mutex);
 }
 static void enable(camera_device_t *d, int32_t msg) {
@@ -344,6 +376,10 @@ static int set_params(camera_device_t *d, const char *params) {
             r = atoi(v);
         else if (!strcmp(key, "preview-size"))
             valid &= !strcmp(v, "640x480");
+        else if (!strcmp(key, "video-size"))
+            valid &= !strcmp(v, "640x480");
+        else if (!strcmp(key, "video-frame-format"))
+            valid &= !strcmp(v, "yuv420p");
         else if (!strcmp(key, "picture-size"))
             valid &= !strcmp(v, "1920x1440");
         else if (!strcmp(key, "preview-format"))
@@ -398,6 +434,8 @@ static int finish(hw_device_t *device) {
     Camera *c = d->priv;
     release(d);
     pthread_join(c->thread, NULL);
+    for (int i = 0; i < VIDEO_SLOTS; ++i)
+        if (c->video[i]) c->video[i]->release(c->video[i]);
     pthread_cond_destroy(&c->wake);
     pthread_mutex_destroy(&c->mutex);
     free(c->params);
@@ -413,8 +451,41 @@ static int metadata(camera_device_t *d, int enable) {
 static int no_record(camera_device_t *d) {
     return 0;
 }
-static void stop_record(camera_device_t *d) {}
-static void put_frame(camera_device_t *d, const void *frame) {}
+static int start_record(camera_device_t *d) {
+    Camera *c = d->priv;
+    pthread_mutex_lock(&c->mutex);
+    int rc = !c->active || c->shot || c->quit ? -EBUSY : 0;
+    if (!rc) c->recording = 1;
+    pthread_mutex_unlock(&c->mutex);
+    return rc;
+}
+static int recording(camera_device_t *d) {
+    Camera *c = d->priv;
+    pthread_mutex_lock(&c->mutex);
+    int enabled = c->recording;
+    pthread_mutex_unlock(&c->mutex);
+    return enabled;
+}
+static void stop_record(camera_device_t *d) {
+    Camera *c = d->priv;
+    pthread_mutex_lock(&c->mutex);
+    c->recording = 0;
+    pthread_mutex_unlock(&c->mutex);
+}
+static void put_frame(camera_device_t *d, const void *frame) {
+    Camera *c = d->priv;
+    camera_memory_t *m = NULL;
+    pthread_mutex_lock(&c->mutex);
+    for (int i = 0; i < VIDEO_SLOTS; ++i) {
+        if (c->video[i] && c->video[i]->data == frame) {
+            m = c->video[i];
+            c->video[i] = NULL;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&c->mutex);
+    if (m) m->release(m);
+}
 static int command(camera_device_t *d, int32_t cmd, int32_t a, int32_t b) {
     return -ENOSYS;
 }
@@ -427,9 +498,9 @@ static camera_device_ops_t ops = {.set_preview_window = window,
                                   .stop_preview = stop,
                                   .preview_enabled = active,
                                   .store_meta_data_in_buffers = metadata,
-                                  .start_recording = unsupported,
+                                  .start_recording = start_record,
                                   .stop_recording = stop_record,
-                                  .recording_enabled = no_record,
+                                  .recording_enabled = recording,
                                   .release_recording_frame = put_frame,
                                   .auto_focus = unsupported,
                                   .cancel_auto_focus = no_record,
