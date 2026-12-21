@@ -175,6 +175,44 @@ def activity_power(clean, target):
         dst.write_text(text[:where] + lookup + "\n\n" + text[where:])
 
 
+def lockscreen_abi(rom, target):
+    # MIUI Settings and its framework use Android 4.2's static methods.
+    # Keep the donor implementations intact and align CM's instance calls.
+    root = target / "framework.jar.out/smali/com/android/internal/widget"
+    lock = root / "LockPatternUtils.smali"
+    current = lock.read_text()
+    cm = members(current)
+    vendor = members((rom / lock.relative_to(target)).read_text())
+    for name in ("patternToHash", "patternToString", "stringToPattern"):
+        key, = [k for k in vendor if k[0] == ".method" and k[1].startswith(name + "(")]
+        if " static " not in vendor[key].splitlines()[0]:
+            raise ValueError(key)
+        current = current.replace(cm[key], vendor[key], 1)
+    lock.write_text(current)
+    cell = root / "LockPatternView$Cell.smali"
+    text = cell.read_text()
+    if " of(IIB)" not in text or " of(II)" in text:
+        raise ValueError("unexpected cell factory")
+    # AOSP and MIUI use the standard three-column grid.
+    cell.write_text(text + """
+.method public static of(II)Lcom/android/internal/widget/LockPatternView$Cell;
+    .locals 1
+    const/4 v0, 0x3
+    invoke-static {p0, p1, v0}, Lcom/android/internal/widget/LockPatternView$Cell;->of(IIB)Lcom/android/internal/widget/LockPatternView$Cell;
+    move-result-object v0
+    return-object v0
+.end method
+""")
+    calls = re.compile(r"invoke-(?:virtual|direct) \{[pv]\d+, ([pv]\d+)\}, "
+                       r"(Lcom/android/internal/widget/LockPatternUtils;->(?:patternToHash|patternToString|stringToPattern)\()")
+    for path in target.glob("*.jar.out/smali/**/*.smali"):
+        body = path.read_text()
+        if "LockPatternUtils;->" in body:
+            fixed = calls.sub(r"invoke-static {\1}, \2", body)
+            if body != fixed:
+                path.write_text(fixed)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -189,6 +227,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    lockscreen_abi(rom, target)
     activity_power(clean, target)
     miui_resources(target)
     if not counts[".method"] or not counts["changed"]:
