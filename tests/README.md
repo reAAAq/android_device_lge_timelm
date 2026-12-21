@@ -94,6 +94,31 @@ USB estimate averages paired input voltage and current samples. Keep
 charge state, brightness and power source consistent. Battery discharge
 requires separate testing.
 
+### Matched KitKat UI measurements
+
+Use `tests/build-native` and `tests/build-api19` as above. Place the API 19
+jar, the executable probes `display-planes`, `display-cadence` and
+`display-stack`, and the four scripts `ui-bench`, `stack-transitions`,
+`transitions` and `usb-samples` together in a fresh directory on the phone.
+Start at the unlocked portrait workspace with HWUI profiling disabled and
+`debug.hwui.profile` unset. Keep brightness, charge and USB source fixed.
+Run `sh ui-bench` there and leave the phone idle until the script exits.
+Check for a successful exit and verify that profiling is off again.
+Pull the complete directory for each build.
+
+Run `python3 tests/display/ui-report.py before after` on the host. The
+two alternating eight-second samples per scene include pauses between
+gestures. The first change in each sample includes shell startup and is
+excluded. Active Hz is the inverse mean interval between observed buffer
+changes. USB readings come from the same windows. The HWUI timings come
+from separate profiled passes and may shift when fence waits move.
+
+For opening Settings and returning home, the observer tracks buffer and
+geometry changes across the display planes, including an idle fifth pipe
+when available. The report compares the first 350 ms after the first
+change in rounds two and three. This measures warm animation cadence.
+Use a separate trace for input latency or cold application startup.
+
 ## Opening Settings and returning home
 
 Build the native probes. Put `display-cadence`, `usb-samples` and
