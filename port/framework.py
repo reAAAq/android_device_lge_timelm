@@ -82,3 +82,16 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# The Bluetooth application comes from CM11 and stores the last A2DP
+# endpoint type under the same per-address key as the CM Bluetooth stack.
+global_settings = Path("smali/android/provider/Settings$Global.smali")
+address_key = "getBluetoothLastConnectedA2dpSepTypeKey(Ljava/lang/String;)Ljava/lang/String;"
+cm_settings = (Path("cm/framework") / global_settings).read_text()
+method = re.search(r"(?ms)^\.method public static final " + re.escape(address_key) +
+                   r"\n.*?^\.end method", cm_settings)
+settings = Path("framework.jar.out") / global_settings
+if not method or address_key in settings.read_text():
+    raise ValueError("unexpected CM11 Bluetooth settings API")
+with settings.open("a") as output:
+    output.write("\n" + method.group() + "\n")
