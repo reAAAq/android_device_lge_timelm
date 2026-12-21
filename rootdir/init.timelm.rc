@@ -30,6 +30,12 @@ on post-fs-data
     mkdir /data/misc/wifi 0770 wifi wifi
     mkdir /data/misc/dhcp 0770 dhcp dhcp
     mkdir /data/system 0775 system system
+    mkdir /data/system/theme 0755 system system
+    mkdir /data/system/theme_config 0755 system system
+    mkdir /data/system/customized_icons 0755 system system
+    restorecon_recursive /data/system/theme
+    restorecon_recursive /data/system/theme_config
+    restorecon_recursive /data/system/customized_icons
     mkdir /data/system/wpa_supplicant 0770 wifi wifi
     mkdir /data/misc/wifi/sockets 0770 wifi wifi
 
@@ -139,3 +145,9 @@ service timelm_cam /bin/busybox unshare -m --propagation private /bin/sh /system
     user root
     socket timelm_cam stream 0600 media camera
     oneshot
+
+# Start the MIUI theme Binder service from init. The executable stays 0755.
+service miui_shell /system/xbin/shelld
+    class main
+    user root
+    group root

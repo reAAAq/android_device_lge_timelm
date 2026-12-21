@@ -33,3 +33,24 @@ allow ueventd rootfs:file execute;
 allow vold vold_exec:file map;
 allow netd netd_exec:file map;
 allow installd installd_exec:file map;
+
+# MiCode's Binder helper initializes its own user and groups. Limit its
+# writable files to the MIUI theme directories prepared by init.
+type timelm_theme, domain;
+type timelm_theme_exec, exec_type, file_type;
+type timelm_theme_data, file_type, data_file_type;
+init_daemon_domain(timelm_theme)
+binder_use(timelm_theme)
+binder_call(timelm_theme, system)
+binder_call(system, timelm_theme)
+binder_call(platform_app, timelm_theme)
+binder_call(system_app, timelm_theme)
+allow timelm_theme self:capability { setuid setgid setpcap };
+allow timelm_theme timelm_theme_exec:file map;
+allow timelm_theme timelm_theme_data:dir create_dir_perms;
+allow timelm_theme timelm_theme_data:file { create_file_perms map };
+allow timelm_theme timelm_theme_data:lnk_file create_file_perms;
+allow { system system_app platform_app } timelm_theme_data:dir create_dir_perms;
+allow { system system_app platform_app } timelm_theme_data:file { create_file_perms map };
+allow appdomain timelm_theme_data:dir r_dir_perms;
+allow appdomain timelm_theme_data:file { r_file_perms map };

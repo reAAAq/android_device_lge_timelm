@@ -5,3 +5,5 @@
 /dev/socket/timelm_cam    u:object_r:timelm_cam_socket:s0
 /dev/socket/timelm_gpu    u:object_r:timelm_gpu_socket:s0
 /dev/cpu_dma_latency      u:object_r:timelm_qos_device:s0
+/system/xbin/shelld       u:object_r:timelm_theme_exec:s0
+/data/system/(theme|theme_config|customized_icons)(/.*)? u:object_r:timelm_theme_data:s0
