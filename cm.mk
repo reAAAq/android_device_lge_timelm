@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 $(call inherit-product, device/lge/timelm/full_timelm.mk)
-TARGET_SCREEN_WIDTH := 1080
-TARGET_SCREEN_HEIGHT := 2460
+TARGET_SCREEN_WIDTH := 720
+TARGET_SCREEN_HEIGHT := 1640
 
 # The retired get-prebuilts endpoints supplied an optional app and its JNI library.
 # Include the common configuration directly so unavailable binaries can be omitted
