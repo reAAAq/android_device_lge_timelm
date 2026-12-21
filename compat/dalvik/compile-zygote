@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Build only the Dalvik zygote object against a private copy of fd_utils.
+# Keep all stock path, file type, ownership and reopen checks.
+set -euo pipefail
+args=("$@")
+n=${#args[@]}
+source=${args[n-1]}
+object=${args[n-2]}
+test "$source" = dalvik/vm/native/dalvik_system_Zygote.cpp
+test "${object##*/}" = dalvik_system_Zygote.o
+dir=${object%/*}/timelm
+mkdir -p "$dir"
+header=dalvik/vm/native/fd_utils-inl.h
+test "$(grep -Fc '"/system/framework/framework-res.apk",' "$header")" = 1
+sed '/"\/system\/framework\/framework-res.apk",/a\
+  "/system/framework/framework-ext-res.apk",\
+  "/system/app/miui.apk",\
+  "/system/app/miuisystem.apk",
+' "$header" >"$dir/fd_utils-inl.h"
+cp "$source" "$dir/dalvik_system_Zygote.cpp"
+args[n-1]="$dir/dalvik_system_Zygote.cpp"
+exec "${args[@]}" -iquote dalvik/vm/native
