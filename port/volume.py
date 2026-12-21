@@ -19,6 +19,15 @@ def find(root, name, tag):
 
 def layouts(source, output):
     output.mkdir()
+    # The framework sets the system stream's title and accessibility
+    # label from this missing string. Its original ID now means "Copied".
+    for folder, label in (("values", "System sounds"), ("values-zh-rCN", "系统音量"),
+                          ("values-zh-rHK", "系統音量"), ("values-zh-rTW", "系統音量")):
+        text = (source / folder / "oppo_strings.xml").read_text()
+        if text.count("</resources>") != 1 or "oppo_volume_system_description" in text:
+            raise ValueError("Unexpected system volume labels")
+        entry = '<string name="oppo_volume_system_description">' + label + '</string>'
+        (output / (folder + ".xml")).write_text(text.replace("</resources>", entry + "</resources>"))
     panel = ET.parse(source / "layout/oppo_volume_adjust.xml")
     visible = find(panel, "visible_panel", "LinearLayout")
     sliders = find(visible, "slider_group", "LinearLayout")
