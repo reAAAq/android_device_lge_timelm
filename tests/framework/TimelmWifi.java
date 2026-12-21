@@ -26,15 +26,15 @@ public final class TimelmWifi {
                 ServiceManager.getService("wifi"));
         boolean start = wifi.getWifiEnabledState() == WifiManager.WIFI_STATE_DISABLED;
         try {
-            if (start && !wifi.setWifiEnabled(true)) {
+            if (start && !wifi.setWifiEnabled("root", true)) {
                 throw new IllegalStateException("Enable request rejected");
             }
             waitState(wifi, WifiManager.WIFI_STATE_ENABLED);
             Thread.sleep(2500);
-            wifi.startScan(false);
+            wifi.startScan(null);
             for (int i = 0; i < 15; i++) {
                 Thread.sleep(1000);
-                List<ScanResult> results = wifi.getScanResults();
+                List<ScanResult> results = wifi.getScanResults("root");
                 if (results != null && !results.isEmpty()) {
                     System.out.println("Framework BSS count=" + results.size());
                     break;
@@ -43,7 +43,7 @@ public final class TimelmWifi {
             }
         } finally {
             if (start) {
-                wifi.setWifiEnabled(false);
+                wifi.setWifiEnabled("root", false);
                 waitState(wifi, WifiManager.WIFI_STATE_DISABLED);
             }
         }

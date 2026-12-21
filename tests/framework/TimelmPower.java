@@ -44,7 +44,7 @@ public final class TimelmPower {
         IVibratorService vib = IVibratorService.Stub.asInterface(
                 ServiceManager.getService("vibrator"));
         Binder token = new Binder();
-        vib.vibrate(180, token);
+        vib.vibrate(android.os.Process.myUid(), "root", 180, token);
         Thread.sleep(300);
         System.out.println("Requested 180 ms through VibratorService");
     }
