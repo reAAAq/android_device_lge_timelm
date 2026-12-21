@@ -5,10 +5,14 @@ mkdir -p custom-update/system/{etc,app}
 for app in InputDevices LatinIME SharedStorageBackup UserDictionaryProvider; do
     cp "update/system/app/$app.apk" custom-update/system/app/
 done
-sed -e 's|<swap></swap>|<swap>false</swap>|' \
-    -e 's|<internalsd></internalsd>|<internalsd>/storage/emulated/legacy</internalsd>|' \
-    -e 's|<externalsd></externalsd>|<externalsd>/storage/sdcard1</externalsd>|' \
-    "$PORT_ROOT/others/oppo_usbsd.xml" >custom-update/system/etc/oppo_usbsd.xml
+# MountService exposes a single emulated volume. Declaring an unmounted
+# removable slot here aborts OPPO's media provider during attachVolume.
+cat >custom-update/system/etc/oppo_usbsd.xml <<'XML'
+<oppo-usb>
+    <swap>false</swap>
+    <internalsd>/storage/emulated/0</internalsd>
+</oppo-usb>
+XML
 mkdir -p update/META-INF/com/google/android
 cp "$p/obj/EXECUTABLES/updater_intermediates/updater" update/META-INF/com/google/android/update-binary
 echo 'abort("Use the timelm split package for V60");' >update/META-INF/com/google/android/updater-script
