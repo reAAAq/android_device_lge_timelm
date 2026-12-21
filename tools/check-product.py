@@ -39,7 +39,7 @@ def main():
     props = (system/"build.prop").read_text().splitlines()
     for kv in ("ro.product.name=cm_timelm", "ro.product.device=timelm",
                "ro.build.version.release=4.2.2", "ro.build.version.sdk=17",
-               "ro.config.disable_hw_accel=false", "ro.sf.lcd_density=480", "ro.radio.noril=true"):
+               "ro.config.disable_hw_accel=false", "ro.sf.lcd_density=320", "ro.radio.noril=true"):
         require(kv in props, kv)
     require(any(line.startswith("ro.cm.version=10.1") for line in props), "CM version")
     for path in ("framework/framework.jar", "framework/services.jar", "app/SystemUI.apk",

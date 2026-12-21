@@ -24,8 +24,8 @@ cat /data/e84/kms.log |tail -8
 grep -E 'h/w composer|timelm (HWC|SDE)' /run/check-display
 if [ "$(getprop sys.boot_completed)" = 1 ] && pidof system_server && pidof surfaceflinger &&
    [ "$(getprop ro.build.version.sdk)" = 17 ] && pidof zygote &&
-   [ "$(getprop ro.sf.lcd_density)" = 480 ] &&
-   grep -qx 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' /data/e84/kms.log &&
+   [ "$(getprop ro.sf.lcd_density)" = 320 ] &&
+   grep -qx 'PASS virtual RGBX8888 720x1640 stride=736 alternating' /data/e84/kms.log &&
    grep -q 'h/w composer present and enabled' /run/check-display &&
    grep -Eq 'timelm HWC 1[.]1 software=[1-9]' /run/check-display &&
    grep -q 'timelm SDE ready=0 planes=0 active=0 commits=0' /run/check-display &&
