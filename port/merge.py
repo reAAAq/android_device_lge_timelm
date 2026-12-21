@@ -175,6 +175,23 @@ def policy_family(clean, target):
         shutil.copyfile(src, target / folder / src.name)
 
 
+def activity_power(clean, target):
+    # The CM launch path dereferences mPm. Keep the vendor constructor's
+    # additional fields and copy the original PowerManagerService lookup.
+    path = Path("services.jar.out/smali/com/android/server/am/ActivityStack.smali")
+    cm = (clean / path).read_text()
+    field = "Lcom/android/server/am/ActivityStack;->mPm:Lcom/android/server/power/PowerManagerService;"
+    end = cm.index("    iput-object v1, p0, " + field)
+    lookup = cm[cm.rindex('    const-string v1, "power"', 0, end):cm.index("\n", end)]
+    dst = target / path
+    text = dst.read_text()
+    begin = text.index(".method constructor <init>(")
+    end = text.index(".end method", begin)
+    where = text.rindex("    return-void", begin, end)
+    if "iput-object v1, p0, " + field not in text[begin:end]:
+        dst.write_text(text[:where] + lookup + "\n\n" + text[where:])
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -190,6 +207,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    activity_power(clean, target)
     policy_family(clean, target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
