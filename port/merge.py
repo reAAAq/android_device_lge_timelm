@@ -196,6 +196,76 @@ def policy_family(clean, target):
     print("OPPO keyguard policy", changed, "classes,", len(required), "verified calls")
 
 
+def lockscreen_visibility(target):
+    # LockScreenManagerService reports host visibility via the OPPO extension
+    # of IWindowManager. GlassBoard consults KeyguardManager before drawing
+    # the clock. Keep authentication and dismissal in the vendor mediator.
+    name = "keyguardSetApkLockScreenShowing(Z)V"
+    policy = target / "framework.jar.out/smali/android/view/WindowManagerPolicy.smali"
+    phone = target / "android.policy.jar.out/smali/com/android/internal/policy/impl/PhoneWindowManager.smali"
+    wm = target / "services.jar.out/smali/com/android/server/wm/WindowManagerService.smali"
+    mediator = "Lcom/android/internal/policy/impl/keyguard/OppoKeyguardViewMediator;"
+    owner = "Lcom/android/internal/policy/impl/PhoneWindowManager;"
+    if name in policy.read_text() or name in phone.read_text() or (
+            "mKeyguardMediator:" + mediator not in phone.read_text()):
+        raise ValueError("Unexpected keyguard callback owner")
+    policy.write_text(policy.read_text() + "\n.method public abstract " + name + "\n.end method\n")
+    phone.write_text(phone.read_text() + f"""
+.method public {name}
+    .locals 1
+    iget-object v0, p0, {owner}->mKeyguardMediator:{mediator}
+    if-eqz v0, :done
+    invoke-virtual {{v0, p1}}, {mediator}->{name}
+    :done
+    return-void
+.end method
+""")
+    text = wm.read_text()
+    sig = "onTransact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z"
+    body = members(text)[(".method", sig)]
+    if ".locals 3" not in body or body.count("    .prologue") != 1 or "0x2713" in body:
+        raise ValueError("Unexpected window service transaction table")
+    # The pinned manager runs as its own system APK UID. Reject other
+    # callers before accepting a visibility transition, even on eng builds.
+    callback = """
+    const/16 v0, 0x2713
+    if-ne p1, v0, :timelm_standard
+    const-string v0, "android.view.IWindowManager"
+    invoke-virtual {p2, v0}, Landroid/os/Parcel;->enforceInterface(Ljava/lang/String;)V
+    iget-object v0, p0, Lcom/android/server/wm/WindowManagerService;->mContext:Landroid/content/Context;
+    invoke-virtual {v0}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+    move-result-object v0
+    const-string v1, "com.oppo.lockmanager"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/content/pm/PackageManager;->getApplicationInfo(Ljava/lang/String;I)Landroid/content/pm/ApplicationInfo;
+    move-result-object v0
+    iget v1, v0, Landroid/content/pm/ApplicationInfo;->flags:I
+    and-int/lit8 v1, v1, 0x1
+    if-eqz v1, :timelm_reject
+    iget v0, v0, Landroid/content/pm/ApplicationInfo;->uid:I
+    invoke-static {}, Landroid/os/Binder;->getCallingUid()I
+    move-result v1
+    if-ne v0, v1, :timelm_reject
+    invoke-virtual {p2}, Landroid/os/Parcel;->readInt()I
+    move-result v1
+    if-eqz v1, :timelm_set
+    const/4 v1, 0x1
+    :timelm_set
+    iget-object v0, p0, Lcom/android/server/wm/WindowManagerService;->mPolicy:Landroid/view/WindowManagerPolicy;
+    invoke-interface {v0, v1}, Landroid/view/WindowManagerPolicy;->keyguardSetApkLockScreenShowing(Z)V
+    invoke-virtual {p3}, Landroid/os/Parcel;->writeNoException()V
+    const/4 v0, 0x1
+    return v0
+    :timelm_reject
+    new-instance v0, Ljava/lang/SecurityException;
+    const-string v1, "Only the OPPO lock manager may report lock screen visibility"
+    invoke-direct {v0, v1}, Ljava/lang/SecurityException;-><init>(Ljava/lang/String;)V
+    throw v0
+    :timelm_standard
+"""
+    wm.write_text(text.replace(body, body.replace("    .prologue", "    .prologue\n" + callback), 1))
+
+
 def activity_power(clean, target):
     # The CM launch path dereferences mPm. Keep the vendor constructor's
     # additional fields and copy the original PowerManagerService lookup.
@@ -420,6 +490,7 @@ if __name__ == "__main__":
     oppo_resources(target)
     activity_power(clean, target)
     policy_family(clean, target)
+    lockscreen_visibility(target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
