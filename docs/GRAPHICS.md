@@ -97,6 +97,9 @@ the three window buffers and the original 32-bit gralloc handle layout.
   animated window and both system bars on the DPU. It must be unbound at
   discovery, have the current CRTC bit and be independent of Smart DMA
   children. Failed five-plane tests retry with a smaller overlay suffix.
+  A split visible region on a full-screen underlay can use one plane
+  only when the visible rectangles and opaque layers above it cover
+  every pixel of the panel. A translucent window cannot fill a gap.
 
 In the SurfaceFlinger dump, `directPans` counts crop moves on an imported
 panorama. `clientFences` and `mixedQueued` track protected client targets
