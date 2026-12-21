@@ -1,4 +1,8 @@
-# LG V60 ThinQ (timelm) · CyanogenMod 10.1.3
+# LG V60 ThinQ (timelm) · MIUI V5 base build
+
+Use the [PatchROM entry point](../README.md) for the complete system. The
+CM product below is an intermediate. Package the paired images from the
+PatchROM workspace after checking its vendor payload.
 
 This branch builds Android 4.2.2 (API 17) for the LG V60, SM8250.
 It pairs a 32-bit ARMv7 userspace with the tested LineageOS ARM64 kernel.
@@ -94,12 +98,12 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
 ## Runtime design
 
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
-  Trebuchet own their normal platform functions. The 1080 × 2460 panel
-  runs at 60 Hz and 480 dpi with a logical width of 360 dp.
+  MiuiHome own their normal platform functions. The 1080 × 2460 panel
+  scales a 720 × 1640 surface at 320 dpi with a logical width of 360 dp.
 - [HWC 1.1](../hardware/display/composer1.cpp) drives the primary display.
   It tries up to four full DPU layers, then a client target with up to
   three consecutive overlays above it. With the optional runtime, Adreno
-  draws remaining layers into a triple-buffered RGBX target (stride 1088).
+  draws remaining layers into a triple-buffered RGBX target (stride 736).
   PixelFlinger handles the virtual panel and software configuration.
   The DPU uses runtime DRM IDs and test-only atomic validation.
 - HWC waits for input fences. Linear ION buffers can be scanned out
@@ -120,8 +124,8 @@ boot_a, with SHA-256 readback of both. Retain a working recovery path.
   each row to 64 bytes and the storage height to four rows, while the
   visible size stays unchanged across rotation.
 - EventHub requests monotonic evdev timestamps directly.
-- The ext4 userdata partition hosts `.timelm-cm10.1/data` and
-  `.timelm-cm10.1/cache`. The platform FUSE service exports
+- The ext4 userdata partition hosts `.timelm-miui-v5/data` and
+  `.timelm-miui-v5/cache`. The platform FUSE service exports
   `/data/media` at `/mnt/shell/emulated`. Zygote maps storage per user.
 - The product builds libhwui. With the optional GPU runtime installed,
   [HWUI and EGL](GRAPHICS.md) select the same eligible processes. The
