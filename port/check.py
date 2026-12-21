@@ -51,6 +51,10 @@ def verify(stage, product):
         for token in (b"OppoKeyguardViewMediator;", b"com.oppo.keyguard.LockScreenManagerService",
                       b"com.oppo.LockScreenGlassBoard.OppoLockScreenGlassBoard"):
             require(token in dex, "missing keyguard dependency " + token.decode())
+    for name in ("SystemUI", "OppoLockScreenGlassBoard"):
+        with zipfile.ZipFile(system / "app" / (name + ".apk")) as apk:
+            require(apk.read("classes.dex") == (stage / "out" / name / "classes.dex").read_bytes(),
+                    name + " lost its rebuilt dex during fullota")
     require("Trebuchet.apk" not in apps, "conflicting home")
     for apk in sorted(system.glob("*/*.apk")):
         with zipfile.ZipFile(apk) as package:
