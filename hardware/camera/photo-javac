@@ -20,8 +20,16 @@ for i in "${!args[@]}"; do
                 "$photo" >"$work/PhotoModule.java"
             grep -qF 'instanceof CameraScreenNail' "$work/PhotoModule.java"
             grep -qF 'screenNail != null && screenNail.getSurfaceTexture()' "$work/PhotoModule.java"
-            awk -v src="$photo" -v dst="$work/PhotoModule.java" \
-                '{print ($0 == src ? dst : $0)}' "$list" >"$work/sources"
+            # Hide the in-app mode menu until recording and panorama exist.
+            activity=$(grep '/com/android/camera/CameraActivity.java$' "$list")
+            sed -e '/mSwitcher.setSwitchListener(this);/a\        mSwitcher.setVisibility(View.GONE);' \
+                -e 's/mSwitcher.setVisibility(View.VISIBLE);/mSwitcher.setVisibility(View.GONE);/' \
+                "$activity" >"$work/CameraActivity.java"
+            test "$(grep -cF 'mSwitcher.setVisibility(View.GONE);' "$work/CameraActivity.java")" = 2
+            awk -v photo="$photo" -v activity="$activity" -v dir="$work" \
+                '$0==photo {print dir "/PhotoModule.java";next}
+                 $0==activity {print dir "/CameraActivity.java";next}
+                 {print}' "$list" >"$work/sources"
             args[i]=@$work/sources
             echo 'timelm: release preview textures only for texture-backed cameras'
             "${JAVA_HOME:?}/bin/javac" "${args[@]}"
