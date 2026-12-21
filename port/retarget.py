@@ -41,6 +41,8 @@ def retarget(stage):
     for old in (0x0c070411, 0x0c070412):
         if old not in ids:
             raise ValueError("unrecognized OPPO resource table")
+    if ids.get(0x0c09040a) != 0x0c09040b or 0x0c030002 in ids:
+        raise ValueError("unexpected shortcut layout or OPPO theme")
     count = 0
     token = re.compile(r"(?m)(^\s*const(?:/high16)? v\d+, |^\.field [^\n]+:I = )"
                        r"(0x0?c[0-9a-f]{6})\b")

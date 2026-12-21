@@ -17,7 +17,12 @@ python3 "$here/styles.py" "$PWD/patchrom" "$stage/oppo_public.xml"
 # A GNU patch rejection can otherwise leave half of a Dalvik method.
 python3 "$here/merge.py" "$PWD/patchrom" "$stage" >"$stage/merge.log"
 tail -1 "$stage/merge.log"
+# The archived widget JAR uses the same inlined resource IDs as the
+# modified Android framework. Resolve both against the generated table.
+"$here/sandbox" "$stage" '"$PORT_TOOLS/apktool" d "$PORT_BUILD/ColorSystem/framework/oppo-framework.jar" smali/oppo-framework.jar.out'
 python3 "$here/retarget.py" "$stage"
+"$here/sandbox" "$stage" 'mkdir -p custom-update/system/framework
+    "$PORT_TOOLS/apktool" b smali/oppo-framework.jar.out custom-update/system/framework/oppo-framework.jar'
 "$here/sandbox" "$stage" 'make -j1 fullota'
 "$here/images" "$stage"
 echo "PASS ColorOS fullota $stage"
