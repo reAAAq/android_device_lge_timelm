@@ -105,6 +105,67 @@ def settings_reader(clean, target):
     (target / path).write_text(rom.replace(before, args, 1))
 
 
+# CM10.1 changed the display, profiles, SELinux and input ABIs, and
+# renumbered anonymous classes. Keep matching call sites and their closures
+# together. All other vendor members still come from the three-way merge.
+CM_METHODS = {
+    "ActivityThread": {"getTopLevelResources"},
+    "AudioService": {"<init>"},
+    "PhoneWindowManager": {"interceptScreenshotChord", "updateSystemUiVisibilityLw", "waitForKeyguard",
+                           "interceptKeyBeforeDispatching", "interceptKeyBeforeQueueing"},
+    "PackageManagerService": {"scanPackageLI"},
+    "ServerThread": {"run"},
+    "ActionBarView$ExpandedActionViewMenuPresenter": {"collapseItemActionView", "expandItemActionView"},
+    "ActivityManagerService": {"systemReady"},
+    "ActivityManagerService$8$1": {"run"},
+    "AlarmManagerService": {"<init>"},
+    "AlarmManagerService$UninstallReceiver": {"onReceive"},
+    "PowerManagerService": {"systemReady"},
+    "WindowManagerService": {"<init>", "main"},
+    "WindowManagerService$2": {"run"},
+    "WindowState": {"hideLw", "showLw"},
+}
+
+
+def reconcile_cm(clean, target):
+    for folder in clean.glob("*.jar.out"):
+        for cm in (folder / "smali").rglob("*.smali"):
+            name = cm.stem
+            if name not in CM_METHODS:
+                continue
+            dst = target / cm.relative_to(clean)
+            text = dst.read_text()
+            current = members(text)
+            for key, body in members(cm.read_text()).items():
+                if key[0] != ".method" or key[1].split("(")[0] not in CM_METHODS[name]:
+                    continue
+                if key not in current:
+                    raise ValueError((cm, key))
+                if name == "ServerThread":
+                    body = service_hooks(body)
+                text = text.replace(current[key], body, 1)
+            dst.write_text(text)
+
+
+def service_hooks(body):
+    # CM wires additional battery and display dependencies into run().
+    # The pinned CM disassembly keeps Context in v5 and WM in v152.
+    anchor = "    invoke-virtual/range {v152 .. v152}, Lcom/android/server/wm/WindowManagerService;->displayReady()V"
+    if body.count(anchor) != 1 or "v5, context:Landroid/content/Context;" not in body:
+        raise ValueError("unexpected ServerThread register layout")
+    lights = "Lcom/android/server/LightsService;"
+    body = body.replace("new-instance v6, " + lights, "new-instance v6, Lcom/android/server/OppoLightsService;")
+    body = body.replace(lights + "-><init>", "Lcom/android/server/OppoLightsService;-><init>")
+    body = body.replace("new-instance v144, Lcom/android/server/VibratorService;",
+                        "new-instance v144, Lcom/android/server/OppoVibratorService;")
+    body = body.replace("Lcom/android/server/VibratorService;-><init>",
+                        "Lcom/android/server/OppoVibratorService;-><init>")
+    hook = """    move-object/from16 v0, p0
+    move-object/from16 v1, v152
+    invoke-direct {v0, v5, v1}, Lcom/android/server/ServerThread;->initOppoExService(Landroid/content/Context;Lcom/android/server/wm/WindowManagerService;)V"""
+    return body.replace(anchor, anchor + "\n\n" + hook)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -119,6 +180,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
+    reconcile_cm(clean, target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
