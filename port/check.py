@@ -38,6 +38,8 @@ def check(system):
     selinux = (system / "lib/libselinux.so").read_bytes()
     for uid in (b"miui_backup", b"miui_theme", b"miui_updater"):
         require(uid + b"\0" in selinux, uid)
+    require(b"GET_PHONEBOOK_INDEX\0" in (system / "lib/libsqlite.so").read_bytes(),
+            "MIUI fast-scroll index")
     manager = (system / "bin/servicemanager").read_bytes()
     for service in ("phone", "isms", "iphonesubinfo", "simphonebook"):
         for slot in range(3):
@@ -51,6 +53,10 @@ def check(system):
             require(b"Miui" in apk.read("classes.dex"), jar)
             if jar == "framework":
                 require(b"android.media.videoeditor." not in apk.read("preloaded-classes"), "preload")
+                camera = apk.read("classes.dex")
+                for callback in (b"CameraDataCallback", b"CameraMetaDataCallback"):
+                    require(b"Landroid/hardware/Camera$" + callback + b";" in camera, callback)
+                require(b"getSupportedSelectableZoneAf" in camera, "Qualcomm focus modes")
     for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk",
                  "media/theme/default/icons"):
         require(("/system/" + path).encode() + b"\0" in (system / "lib/libdvm.so").read_bytes(), path)
