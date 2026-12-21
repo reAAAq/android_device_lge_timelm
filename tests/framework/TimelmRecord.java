@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import android.graphics.SurfaceTexture;
+import android.view.Surface;
 import android.media.CamcorderProfile;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -15,18 +17,24 @@ public final class TimelmRecord {
         java.io.RandomAccessFile file = new java.io.RandomAccessFile(clip, "rw");
         try {
             if (!clip.delete()) throw new Exception("Unable to unlink recording");
+            // API 19 CameraClient requires a preview surface to enter recording mode.
+            SurfaceTexture texture = new SurfaceTexture(0);
+            Surface surface = new Surface(texture);
             MediaRecorder recorder = new MediaRecorder();
             try {
                 recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
                 recorder.setVideoSource(MediaRecorder.VideoSource.CAMERA);
                 recorder.setProfile(CamcorderProfile.get(0, CamcorderProfile.QUALITY_VGA));
                 recorder.setOutputFile(file.getFD());
+                recorder.setPreviewDisplay(surface);
                 recorder.prepare();
                 recorder.start();
                 SystemClock.sleep(3000);
                 recorder.stop();
             } finally {
                 recorder.release();
+                surface.release();
+                texture.release();
             }
             MediaExtractor reader = new MediaExtractor();
             try {
