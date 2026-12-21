@@ -86,6 +86,65 @@ def reconcile(jar, source, target):
         counts["changed"] += 1
 
 
+# CM10.1 changed the display, profiles, SELinux and input ABIs, and
+# renumbered anonymous classes. Keep matching call sites and their closures
+# together. All other vendor members still come from the three-way merge.
+CM_METHODS = {
+    "ActivityThread": {"getTopLevelResources"},
+    "AudioService": {"<init>"},
+    "PhoneWindowManager": {"<init>", "updateSystemUiVisibilityLw", "waitForKeyguard",
+                           "interceptKeyBeforeDispatching", "interceptKeyBeforeQueueing"},
+    "PackageManagerService": {"scanPackageLI", "deletePackageX"},
+    "ServerThread": {"run"},
+    "ActivityManagerService$2": {"handleMessage"},
+    "ActivityManagerService$8$1": {"run"},
+    "ConnectivityService$DefaultNetworkFactory": {"createTracker"},
+    "PhoneProxy": {"<init>"},
+    "PhoneWindowManager$20": {"run"},
+    "ShutdownThread": {"shutdownInner"},
+}
+
+
+def reconcile_cm(clean, target):
+    for folder in clean.glob("*.jar.out"):
+        for cm in (folder / "smali").rglob("*.smali"):
+            name = cm.stem
+            if name not in CM_METHODS:
+                continue
+            dst = target / cm.relative_to(clean)
+            text = dst.read_text()
+            current = members(text)
+            for key, body in members(cm.read_text()).items():
+                if key[0] != ".method" or key[1].split("(")[0] not in CM_METHODS[name]:
+                    continue
+                if key not in current:
+                    raise ValueError((cm, key))
+                if name == "ServerThread":
+                    body = service_hooks(body)
+                text = text.replace(current[key], body, 1)
+            dst.write_text(text)
+
+
+def service_hooks(body):
+    # CM wires additional battery and display dependencies into run().
+    # The pinned CM disassembly keeps Context in v5 and WM in v152.
+    anchor = "    invoke-virtual/range {v152 .. v152}, Lcom/android/server/wm/WindowManagerService;->displayReady()V"
+    if body.count(anchor) != 1 or "v5, context:Landroid/content/Context;" not in body:
+        raise ValueError("unexpected ServerThread register layout")
+    lights = "Lcom/android/server/LightsService;"
+    body = body.replace("new-instance v6, " + lights, "new-instance v6, Lcom/android/server/MiuiLightsService;")
+    body = body.replace(lights + "-><init>", "Lcom/android/server/MiuiLightsService;-><init>")
+    hook = """    const-string v7, "miui.usb.service"
+    new-instance v9, Lcom/miui/server/MiuiUsbService;
+    invoke-direct {v9, v5}, Lcom/miui/server/MiuiUsbService;-><init>(Landroid/content/Context;)V
+    invoke-static {v7, v9}, Landroid/os/ServiceManager;->addService(Ljava/lang/String;Landroid/os/IBinder;)V
+    const-string v7, "security"
+    new-instance v9, Lcom/miui/server/SecurityManagerService;
+    invoke-direct {v9, v5}, Lcom/miui/server/SecurityManagerService;-><init>(Landroid/content/Context;)V
+    invoke-static {v7, v9}, Landroid/os/ServiceManager;->addService(Ljava/lang/String;Landroid/os/IBinder;)V"""
+    return body.replace(anchor, anchor + "\n\n" + hook)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -99,6 +158,7 @@ if __name__ == "__main__":
             shutil.rmtree(dst)
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
+    reconcile_cm(clean, target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
