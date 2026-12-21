@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Bring the host EROFS utilities into the isolated Java 6 build environment.
+set -euo pipefail
+cd "$(dirname "$0")"
+dst=../out/erofs
+mkdir -p "$dst"
+for name in mkfs.erofs fsck.erofs; do
+    path=$(command -v "$name")
+    cp -L "$path" "$dst/"
+    ldd "$path" | awk '$2=="=>" {print $3} $1 ~ /^\// {print $1}' |
+        while read -r lib; do cp -L "$lib" "$dst/"; done
+done
+test -x "$dst/ld-linux-x86-64.so.2"

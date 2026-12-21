@@ -1,0 +1,38 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Use temporary source lists for both packages sharing the photo UI.
+set -eu
+args=("$@")
+for i in "${!args[@]}"; do
+    case "${args[i]}" in
+        @*/Camera_intermediates/classes/java-source-list-uniq|@*/Gallery2_intermediates/classes/java-source-list-uniq)
+            list=${args[i]#@}
+            photo=$(grep '/com/android/camera/PhotoModule.java$' "$list")
+            test -f "$photo"
+            work=$(mktemp -d)
+            trap 'rm -rf "$work"' EXIT
+
+            # The SurfaceHolder path owns a StaticBitmapScreenNail. The
+            # texture-only teardown in the JB pause handler assumes GLES.
+            sed -e 's/final CameraScreenNail screenNail = (CameraScreenNail) mActivity.mCameraScreenNail;/final CameraScreenNail screenNail = mActivity.mCameraScreenNail instanceof CameraScreenNail ? (CameraScreenNail) mActivity.mCameraScreenNail : null;/' \
+                -e 's/if (screenNail.getSurfaceTexture() != null)/if (screenNail != null \&\& screenNail.getSurfaceTexture() != null)/' \
+                "$photo" >"$work/PhotoModule.java"
+            grep -qF 'instanceof CameraScreenNail' "$work/PhotoModule.java"
+            grep -qF 'screenNail != null && screenNail.getSurfaceTexture()' "$work/PhotoModule.java"
+            # Hide the in-app mode menu until recording and panorama exist.
+            activity=$(grep '/com/android/camera/CameraActivity.java$' "$list")
+            sed -e '/mSwitcher.setSwitchListener(this);/a\        mSwitcher.setVisibility(View.GONE);' \
+                -e 's/mSwitcher.setVisibility(View.VISIBLE);/mSwitcher.setVisibility(View.GONE);/' \
+                "$activity" >"$work/CameraActivity.java"
+            test "$(grep -cF 'mSwitcher.setVisibility(View.GONE);' "$work/CameraActivity.java")" = 2
+            awk -v photo="$photo" -v activity="$activity" -v dir="$work" \
+                '$0==photo {print dir "/PhotoModule.java";next}
+                 $0==activity {print dir "/CameraActivity.java";next}
+                 {print}' "$list" >"$work/sources"
+            args[i]=@$work/sources
+            echo 'timelm: release preview textures only for texture-backed cameras'
+            "${JAVA_HOME:?}/bin/javac" "${args[@]}"
+            exit 0 ;;
+    esac
+done
+exec "${JAVA_HOME:?}/bin/javac" "${args[@]}"

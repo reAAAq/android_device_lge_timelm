@@ -49,3 +49,25 @@ $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsurfaceflinger_intermediates/Dis
 timelm_sync := $(TARGET_OUT_INTERMEDIATES)/SHARED_LIBRARIES/libsync_intermediates/sync.o
 $(timelm_sync): $(TARGET_DEVICE_DIR)/AndroidBoard.mk $(TARGET_DEVICE_DIR)/compat/graphics/sync-file.h
 $(timelm_sync): override PRIVATE_DEBUG_CFLAGS += -include $(TARGET_DEVICE_DIR)/compat/graphics/sync-file.h
+
+# Use the built-in SurfaceView branch for the CM10.1 still camera.
+timelm_gallery := $(call intermediates-dir-for,JAVA_LIBRARIES,com.android.gallery3d.common2,,COMMON)/classes-full-debug.jar
+$(timelm_gallery): $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
+$(timelm_gallery): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/gallery-javac
+
+timelm_photo := $(foreach app,Camera Gallery2,$(call intermediates-dir-for,APPS,$(app),,COMMON)/classes-full-debug.jar)
+$(timelm_photo): $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac
+$(timelm_photo): TARGET_JAVAC := $(TARGET_DEVICE_DIR)/hardware/camera/photo-javac
+
+include $(TARGET_DEVICE_DIR)/vendor/image.mk
+
+# Strip the old camera declarations at build time, including the receiver
+# that disabled the launcher permanently on devices without a camera HAL.
+timelm_gallery_dir := $(call intermediates-dir-for,APPS,Gallery2,,COMMON)
+timelm_gallery_manifest := $(timelm_gallery_dir)/gallery-only.xml
+$(timelm_gallery_manifest): packages/apps/Gallery2/AndroidManifest.xml $(TARGET_DEVICE_DIR)/hardware/camera/app/gallery-manifest.py
+	@mkdir -p $(@D)
+	$(hide) python $(word 2,$^) $< $@
+timelm_gallery_targets := $(timelm_gallery_dir)/src/R.stamp $(call intermediates-dir-for,APPS,Gallery2)/package.apk
+$(timelm_gallery_targets): $(timelm_gallery_manifest)
+$(timelm_gallery_targets): override PRIVATE_ANDROID_MANIFEST := $(timelm_gallery_manifest)

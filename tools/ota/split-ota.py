@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Generate a bounded two-partition update for a specific installed release."""
+"""Generate a bounded boot, system and vendor update for a specific installed release."""
 import argparse
 import hashlib
 from pathlib import Path
 import re
+import subprocess
+import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
@@ -38,22 +40,25 @@ def package(out, checks, tools, target):
 
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('release', type=Path, help='verified release with raw system and rev102 boot')
+p.add_argument('release', type=Path, help='verified release with raw system, vendor and rev102 boot')
 p.add_argument('source', type=Path, help='installed partition hash manifest')
 p.add_argument('prefix', type=Path)
 args = p.parse_args()
 recovery = Path(__file__).resolve().parents[2]/'recovery'
-tools = {'system-map': args.release/'system-map'}
+tools = {name: args.release/name for name in ('system-map', 'vendor-map')}
 checks = {name: digest(path) for name, path in tools.items()}
 for row in args.source.read_text().splitlines():
-    match = re.fullmatch(r'([0-9a-f]{64})  /dev/block/(?:by-name|mapper)/(boot_a|system_a|recovery_a|dtbo_a|vbmeta_a)', row)
+    match = re.fullmatch(r'([0-9a-f]{64})  /dev/block/(?:by-name|mapper)/(boot_a|system_a|vendor_a|recovery_a|dtbo_a|vbmeta_a)', row)
     if not match or match[2] in checks:
         p.error('Unexpected source manifest')
     checks[match[2]] = match[1]
-if len(checks) != 6:
+if len(checks) != 8:
     p.error('Incomplete source manifest')
-new = {'boot': args.release/'rev102-empty-dtbo/boot.img', 'system': args.release/'system.img'}
-for name, spec in [('boot', (100663296, b'ANDROID!', 0)), ('system', (1192992768, b'\x53\xef', 1080))]:
+new = {'boot': args.release/'rev102-empty-dtbo/boot.img',
+       'system': args.release/'system.img', 'vendor': args.release/'vendor.img'}
+for name, spec in [('boot', (100663296, b'ANDROID!', 0)), ('system', (1192992768, b'\x53\xef', 1080)),
+                   ('vendor', (375083008, b'\xe2\xe1\xf5\xe0', 1024))]:
     checks[name+'-source'] = checks.pop(name+'_a')
     checks[name+'-target'] = image(new[name], *spec)
+subprocess.run([sys.executable, recovery.parent/'tools/check-vendor.py', new['vendor']], check=True)
 package(str(args.prefix)+'.zip', checks, tools, new)

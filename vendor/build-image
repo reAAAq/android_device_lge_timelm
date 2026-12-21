@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Build a raw image for the single LAO vendor_a extent, never for super itself.
+set -euo pipefail
+export LC_ALL=C
+umask 022
+conf=$(dirname "$0")
+tree=$1
+tools=$2
+out=$3
+bytes=$((732584 * 512))
+mkdir -p "$(dirname "$out")"
+work=$(mktemp -d "$out.tmp.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+root=$work/vendor
+mkdir "$root"
+stage() {
+    local folder=$1 manifest=$2 hash path dest mode
+    test -s "$manifest"
+    (cd "$folder" && sha256sum -c --quiet -) <"$manifest"
+    while read -r hash path; do
+        mode=0644
+        case "$path" in
+            vendor/*) dest=${path#vendor/} ;;
+            system/bin/bootstrap/linker64) dest=timelm/$path; mode=0755 ;;
+            system/lib64/*) dest=timelm/$path ;;
+            *) echo "Unexpected input $path" >&2; exit 1 ;;
+        esac
+        case "/$dest/" in */../*|*/./*|*//*) exit 1 ;; esac
+        test ! -e "$root/$dest"
+        install -D -m "$mode" "$folder/$path" "$root/$dest"
+        printf '%s  %s\n' "$hash" "$dest" >>"$work/installed"
+    done <"$manifest"
+}
+stage "$tree/proprietary" "$conf/lineage.sha256"
+stage "$tree/cm10.1/platform" "$conf/platform.sha256"
+erofs() {
+    local tool=$1
+    shift
+    "$tools/ld-linux-x86-64.so.2" --library-path "$tools" "$tools/$tool" "$@"
+}
+img=$work/vendor.img
+erofs mkfs.erofs --all-root -T 1230768000 -U 02496db3-c3a4-52eb-9944-31c35be8b4c5 \
+    -b4096 -x-1 -d1 "$img" "$root"
+size=$(stat -c %s "$img")
+if (( size > bytes )); then echo "vendor_a overflow: $size > $bytes" >&2; exit 1; fi
+truncate -s "$bytes" "$img"
+erofs fsck.erofs --extract="$work/check" --no-preserve-owner "$img"
+(cd "$work/check" && sha256sum -c --quiet -) <"$work/installed"
+test -x "$work/check/timelm/system/bin/bootstrap/linker64"
+echo "vendor_a verified $(wc -l <"$work/installed") files, $size of $bytes bytes"
+mv -f "$img" "$out"

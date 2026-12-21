@@ -24,6 +24,15 @@ inquiry. It checks A2DP connection states before starting and prints
 no Bluetooth device identifiers. Allow the H4 service to finish shutdown
 before checking rfkill and the disappearance of hci0.
 
+## Rear camera
+
+`TimelmCamera` opens rear camera 0 and checks 31 NV21 callbacks, a decoded
+1920 × 1440 JPEG with EXIF orientation and 31 more callbacks after restart.
+It keeps image data in RAM. Use a suitable test target and close other
+camera clients first. For the built-in camera, check the separate window
+submission counter in `dumpsys media.camera` while the viewfinder is open.
+See the [camera guide](../docs/CAMERA.md) for the standalone test build.
+
 ## Display cadence
 
 Build the read-only AArch64 probe with a Linux cross compiler from the
@@ -349,3 +358,12 @@ measures USB state, temperature, power and kernel counters before and
 after a framework sleep request. Compare the difference between elapsed
 and uptime clocks with the alarm deadline and kernel wake source. A
 successful suspend count alone cannot establish residency or RTC wake.
+
+## Built-in camera lifecycle
+
+Run `tests/camera-preview` with `/bin/sh` on an awake phone. Use `lock`
+on the lock screen and `normal` from the unlocked launcher. Both open
+the real viewfinder briefly. Neither presses the shutter. The script
+checks successful window submissions and camera release on Back.
+After testing both entries check the system log for delayed pause errors
+and try one screen-off and wake cycle.
