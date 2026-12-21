@@ -33,6 +33,11 @@ def check(system):
                  "lib/hw/hwcomposer.timelm.so", "lib/hw/gralloc.timelm.so",
                  "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud"):
         require((system / path).read_bytes() == (cm / path).read_bytes(), path)
+    with ZipFile(system / "priv-app/MiuiKeyguard.apk") as keyguard:
+        require(b"isAdapterReady\0" in keyguard.read("classes.dex"), "BLE guard")
+    selinux = (system / "lib/libselinux.so").read_bytes()
+    for uid in (b"miui_backup", b"miui_theme", b"miui_updater"):
+        require(uid + b"\0" in selinux, uid)
     for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml"):
         require((system / path).read_bytes() == (miui / path).read_bytes(), path)
     for jar in ("framework", "framework2", "services", "android.policy", "telephony-common"):
