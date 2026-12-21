@@ -92,7 +92,7 @@ struct State {
     Mixer mixer;
     ReleaseSource release;
     Completion completion;
-    bool asyncAllowed, asyncPlan, allPlanes;
+    bool asyncAllowed, asyncPlan, fenceClient, allPlanes;
     unsigned queued, syncFallback, clientFences, mixedQueued;
     // Stored as fd+1 so a zero-initialized state has no pending fences.
     int live[MAX_LAYERS];
@@ -169,9 +169,11 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
     if (!d.ready || n>d.mixer.count) return false;
     char mode[PROPERTY_VALUE_MAX];
     property_get("debug.timelm.compose",mode,"");
-    // Never queue across a client target lifetime or a legacy HAL call.
-    d.asyncPlan=d.asyncAllowed && d.allPlanes && !first && fences &&
-        strcmp(mode,"stage") && strcmp(mode,"sync");
+    // Only an outgoing stack with protected buffers can retire after set().
+    // Drain one flip before prepare touches either bank. Software posts,
+    // unfenced rotation snapshots and legacy callers keep blocking handoffs.
+    d.fenceClient=d.asyncAllowed && fences && strcmp(mode,"stage") && strcmp(mode,"sync");
+    d.asyncPlan=d.fenceClient && d.active && (d.allPlanes || d.live[0]);
     const bool direct=fences && d.release.source.id && strcmp(mode,"stage");
     Slice *layers=d.source;
     d.first=first;
@@ -260,7 +262,7 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
     const bool retained=base && d.active && !d.allPlanes && d.visible[0].fb==base;
     for (int i=0;i<count;++i) {
         const bool target=base && !i;
-        if (target && (retained || !d.asyncAllowed)) continue;
+        if (target && (retained || !d.fenceClient)) continue;
         if (!target && d.next[i]==d.bank[i]) { ++d.reused; continue; }
         Slot &slot=d.slots[d.next[i]][i];
         if (target || slot.generation) {
