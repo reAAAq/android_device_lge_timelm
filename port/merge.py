@@ -213,6 +213,23 @@ def lockscreen_abi(rom, target):
                 path.write_text(fixed)
 
 
+def lock_dispatch(target):
+    # MIUI exposes some helpers to subclasses. Retained CM call sites
+    # must use Dalvik virtual dispatch for those exact overloads.
+    path = target / "framework.jar.out/smali/com/android/internal/widget/LockPatternUtils.smali"
+    text = path.read_text()
+    methods = members(text)
+    def dispatch(m):
+        method = methods[(".method", m[2])].splitlines()[0]
+        if " private " in method or " constructor " in method:
+            return m[0]
+        if " static " in method:
+            raise ValueError(method)
+        return m[0].replace("invoke-direct", "invoke-virtual", 1)
+    text = re.sub(r"invoke-direct(/range)? \{.*?\}, Lcom/android/internal/widget/LockPatternUtils;->(\S+)", dispatch, text)
+    path.write_text(text)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -227,6 +244,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    lock_dispatch(target)
     lockscreen_abi(rom, target)
     activity_power(clean, target)
     miui_resources(target)
