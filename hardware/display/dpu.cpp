@@ -183,8 +183,14 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
         d.plan[0]=primary;
     }
     bool rotated=false;
-    for (int i=first;i<n;++i) {
-        const hwc_layer_t &l = list->hwLayers[i-first];
+    // Validate from top to bottom so any filled gap has a proven
+    // occluder in this exact atomic request, before blend optimization.
+    for (int i=n-1;i>=first;--i) {
+        hwc_layer_t l=list->hwLayers[i-first];
+        if (canFillPanel(l,layers+i+1,n-i-1)) {
+            l.visibleRegionScreen.rects=&l.displayFrame;
+            l.visibleRegionScreen.numRects=1;
+        }
         if (!describe(l,layers+i)) {
             ++d.rejected;
             if (!l.handle || l.flags) ++d.skip;

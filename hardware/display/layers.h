@@ -45,6 +45,7 @@ struct Slice {
 bool describe(const hwc_layer_t &layer, Slice *out);
 bool planStack(Slice *slices, int n);
 bool covered(const Slice *slices, int n);
+bool canFillPanel(const hwc_layer_t &layer, const Slice *above, int count);
 void copySlice(const Slice &s, void *dst, unsigned pitch);
 }
 #endif

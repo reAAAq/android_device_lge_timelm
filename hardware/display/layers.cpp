@@ -110,6 +110,26 @@ bool covered(const Slice *s, int n) {
     return true;
 }
 
+// At the end of an activity zoom, SurfaceFlinger subtracts the opaque
+// window from the workspace and wallpaper. A full-panel underlay still
+// gives the same result if higher opaque planes cover every missing pixel.
+bool canFillPanel(const hwc_layer_t &l, const Slice *above, int count) {
+    const hwc_rect_t &f=l.displayFrame;
+    const hwc_region_t &v=l.visibleRegionScreen;
+    if (f.left || f.top || f.right!=WIDTH || f.bottom!=HEIGHT ||
+        l.transform || l.flags || !v.rects || v.numRects<2 || v.numRects>4 ||
+        count<1 || count>=MAX_LAYERS) return false;
+    Slice pieces[4+MAX_LAYERS]={};
+    for (size_t i=0;i<v.numRects;++i) {
+        if (!inside(v.rects[i],WIDTH,HEIGHT)) return false;
+        pieces[i].frame=v.rects[i];
+        pieces[i].alpha=255;
+        pieces[i].blend=HWC_BLENDING_NONE;
+    }
+    for (int i=0;i<count;++i) pieces[v.numRects+i]=above[i];
+    return covered(pieces,v.numRects+count);
+}
+
 // SM8250 only advertises inline 90 degree rotation for compressed NV12.
 // Transpose RGB in cache-sized tiles while taking the per-plane snapshot.
 template <typename T>

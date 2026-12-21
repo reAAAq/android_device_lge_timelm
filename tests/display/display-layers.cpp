@@ -92,7 +92,38 @@ static void checkSnapshot() {
     assert(!timelm::snapshotOnTop(l,2));
 }
 
+static void checkOcclusion() {
+    hwc_layer_t l={};
+    hwc_rect_t panel={0,0,WIDTH,HEIGHT};
+    l.displayFrame=panel;
+    hwc_rect_t pieces[]={{0,0,WIDTH,75},{0,2316,WIDTH,HEIGHT}};
+    l.visibleRegionScreen.numRects=2;
+    l.visibleRegionScreen.rects=pieces;
+    timelm::Slice s={};
+    s.frame.right=WIDTH;
+    s.frame.top=75;
+    s.frame.bottom=2316;
+    s.blend=HWC_BLENDING_NONE;
+    s.alpha=255;
+    assert(canFillPanel(l,&s,1));
+    --s.frame.right;
+    assert(!canFillPanel(l,&s,1));
+    ++s.frame.right;
+    s.alpha=254;
+    assert(!canFillPanel(l,&s,1));
+    s.alpha=255;
+    s.blend=HWC_BLENDING_PREMULT;
+    assert(!canFillPanel(l,&s,1));
+    s.blend=HWC_BLENDING_NONE;
+    l.flags=HWC_SKIP_LAYER;
+    assert(!canFillPanel(l,&s,1));
+    l.flags=0;
+    pieces[1].top++;
+    assert(!canFillPanel(l,&s,1));
+}
+
 int main() {
+    checkOcclusion();
     assert(timelm::panoramic(1920,HEIGHT));
     assert(timelm::panoramic(HEIGHT,1920));
     assert(!timelm::panoramic(WIDTH,HEIGHT));
