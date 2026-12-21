@@ -79,6 +79,34 @@ def transitions(root):
                           if row[0] - frames[0][0] <= 350000)
         print(direction, timing(delays))
 
+    # A separate run meters three complete cycles including pauses. Do
+    # not require client framebuffer IDs when the entire scene uses SDE.
+    trace = (root / "transitions.log").read_text()
+    if re.findall(r"^WINDOW (\w+)$", trace, re.M) != [
+            f"{op}{i}" for i in range(1, 4) for op in ("open", "home")]:
+        raise ValueError("expected three activity cycles")
+    if re.findall(r"^(Home|Settings)$", trace, re.M) != ["Home"] + ["Settings", "Home"] * 3:
+        raise ValueError("unexpected foreground window")
+    parts = re.split(r"^status=", trace, flags=re.M)
+    if len(parts) != 2:
+        raise ValueError("missing or repeated USB trace")
+    lines = parts[1].splitlines()
+    if len(lines) != 42:
+        raise ValueError("expected 40 USB samples")
+    power = []
+    for line in lines[2:]:
+        uv, ua, _, _, _ = map(int, line.split()[1:])
+        power.append(uv * ua / 1e12)
+    changes = {}
+    for key in ("full", "mixed", "software", "fivePlane", "fiveRejected", "errors", "failures"):
+        counts = [int(x) for x in re.findall(r"\b" + key + r"=(\d+)", parts[0])]
+        if not counts and key in ("fivePlane", "fiveRejected"):
+            continue
+        if len(counts) != 7 or counts != sorted(counts):
+            raise ValueError(f"missing or reset counter {key}")
+        changes[key] = counts[-1] - counts[0]
+    print("cycles", "status=" + lines[0], f"USB_W={mean(power):.3f}", changes)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

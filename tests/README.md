@@ -118,6 +118,9 @@ geometry changes across the display planes, including an idle fifth pipe
 when available. The report compares the first 350 ms after the first
 change in rounds two and three. This measures warm animation cadence.
 Use a separate trace for input latency or cold application startup.
+The `cycles` entry reports USB input and composition counters from three
+separate open and return cycles including the pauses between gestures.
+It also works when all layers stay on hardware planes.
 
 ## Opening Settings and returning home
 
