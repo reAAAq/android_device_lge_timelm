@@ -222,6 +222,15 @@ def stream_count(clean, target):
     dst.write_text(text)
 
 
+def light_count(clean, target):
+    # PowerManagerService addresses CM light slots 8 and 9 as well.
+    path = target / "services.jar.out/smali/com/android/server/LightsService.smali"
+    text = path.read_text()
+    if ".field public static final LIGHT_ID_COUNT:I = 0xa" not in text:
+        raise ValueError("unexpected light count")
+    path.write_text(text.replace("    const/16 v3, 0x8\n", "    const/16 v3, 0xa\n", 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -237,6 +246,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    light_count(clean, target)
     stream_count(clean, target)
     oppo_resources(target)
     activity_power(clean, target)
