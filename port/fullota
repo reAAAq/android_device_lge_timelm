@@ -12,7 +12,7 @@ echo "PatchROM workspace $stage"
 "$here/boot" "$stage"
 cp -a "$here/project/." "$stage/"
 python3 "$here/styles.py" "$PWD/patchrom" "$stage/oppo_public.xml"
-python3 -B "$here/volume.py" "$PWD/patchrom/build/res-build/oppo-framework-res/res" "$stage/volume"
+python3 -B "$here/layouts.py" "$PWD/patchrom/build/res-build/oppo-framework-res/res" "$stage/layouts"
 "$here/sandbox" "$stage" './workspace'
 # Reapply the vendor changes by method to the pristine CM disassembly.
 # A GNU patch rejection can otherwise leave half of a Dalvik method.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Align the archived resource layouts with VolumePanel.createSliders."""
+"""Match the resource layouts to the bundled OPPO widget classes."""
 import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
