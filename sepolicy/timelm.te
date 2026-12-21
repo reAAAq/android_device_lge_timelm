@@ -28,3 +28,8 @@ allow adbd timelm_functionfs:file rw_file_perms;
 allow { cache_file asec_apk_file } rootfs:filesystem associate;
 allow log_device devpts:filesystem associate;
 allow ueventd rootfs:file execute;
+
+# Each enforcing service maps its own executable after the exec transition.
+allow vold vold_exec:file map;
+allow netd netd_exec:file map;
+allow installd installd_exec:file map;
