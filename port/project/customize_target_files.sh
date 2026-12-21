@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 cd out/target_files
+# The CM package service passes seinfo as the fourth install argument.
+# MiCode's prebuilt installer rejects it before creating provider data.
+cp "$p/system/bin/installd" SYSTEM/bin/installd
 cmp BOOTABLE_IMAGES/boot.img ../ZIP/boot.img
 rm -f BOOTABLE_IMAGES/recovery.img
 cat > META/misc_info.txt <<EOF
@@ -20,6 +23,6 @@ test -s SYSTEM/lib/libshellservice.so
 grep -qx ro.product.mod_device=timelm SYSTEM/build.prop
 echo 'ro.miui.ui.version.code=3' >> SYSTEM/build.prop
 echo 'ro.miui.ui.version.name=V5' >> SYSTEM/build.prop
-# Match the MiCode installd cache location.
+# Keep optimized dex alongside the per-ROM package data.
 sed -i '/^dalvik.vm.dexopt-data-only=/d' SYSTEM/build.prop
 echo 'dalvik.vm.dexopt-data-only=1' >> SYSTEM/build.prop
