@@ -53,10 +53,10 @@ phone is pointed at a suitable test target. No image leaves the phone.
 # From device/lge/timelm with JDK 11 and SDK build-tools 29.0.2
 mkdir -p out/camera-check/classes
 javac --release 7 -cp "$ANDROID_HOME/platforms/android-29/android.jar" \
-    -d out/camera-check/classes tools/diagnostics/RearCameraCheck.java
+    -d out/camera-check/classes tests/framework/TimelmCamera.java
 "$ANDROID_HOME/build-tools/29.0.2/dx" --dex \
     --output=out/camera-check/rear.jar out/camera-check/classes
 adb push out/camera-check/rear.jar /data/local/tmp/timelm-rear.jar
-adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin RearCameraCheck'
+adb shell 'CLASSPATH=/data/local/tmp/timelm-rear.jar app_process /system/bin TimelmCamera'
 adb shell rm /data/local/tmp/timelm-rear.jar
 ```

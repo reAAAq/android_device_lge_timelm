@@ -7,7 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
-public final class RearCameraCheck implements Camera.PreviewCallback,
+public final class TimelmCamera implements Camera.PreviewCallback,
         Camera.PictureCallback, Camera.ErrorCallback {
     private final Handler handler = new Handler();
     private Camera camera;
@@ -117,7 +117,7 @@ public final class RearCameraCheck implements Camera.PreviewCallback,
     public static void main(String[] args) throws Exception {
         Looper.prepare();
         try {
-            new RearCameraCheck().execute();
+            new TimelmCamera().execute();
         } catch (Throwable failure) {
             failure.printStackTrace(System.out);
             System.exit(1);
