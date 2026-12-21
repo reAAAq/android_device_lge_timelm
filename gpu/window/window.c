@@ -12,7 +12,7 @@
 static struct target {
     ANativeWindow *win;
     int width, height, active;
-    unsigned posted;
+    unsigned posted, deferred;
     int direct, acquired, format, stride;
     android_native_buffer_t *buffers[FRAME_SLOTS];
 } targets[SLOTS];
@@ -24,14 +24,17 @@ static const int usage=GRALLOC_USAGE_SW_READ_OFTEN|GRALLOC_USAGE_SW_WRITE_OFTEN;
 #define PROBE_USAGE usage
 #endif
 
-/* A failed wait must return the unsignalled fence to BufferQueue. */
-static int acquire(ANativeWindow *w, android_native_buffer_t **out)
+/* This transport has one command stream and one current draw surface.
+ * Record commands while the display still owns the next slot, but never
+ * submit those commands until the release fence has signalled. */
+static struct target *pending;
+static int pending_fd=-1;
+
+static int wait_buffer(ANativeWindow *w, android_native_buffer_t *b, int fd)
 {
-    int fd=-1;
-    if (w->dequeueBuffer(w,out,&fd)) return -1;
     if (fd>=0) {
         if (sync_wait(fd,3000)) {
-            w->cancelBuffer(w,*out,fd);
+            w->cancelBuffer(w,b,fd);
             return -1;
         }
         close(fd);
@@ -39,13 +42,26 @@ static int acquire(ANativeWindow *w, android_native_buffer_t **out)
     return 0;
 }
 
+int wait_window_batch(void)
+{
+    struct target *t=pending;
+    if (!t) return 1;
+    int fd=pending_fd;
+    pending=NULL;
+    pending_fd=-1;
+    if (!wait_buffer(t->win,t->buffers[t->acquired],fd)) return 1;
+    t->acquired=-1;
+    return 0;
+}
+
 /* Dequeue to observe the current dimensions across rotation. */
 int window_geometry(ANativeWindow *w, int *width, int *height, int *format)
 {
     android_native_buffer_t *b=NULL;
+    int fd=-1;
     if (!w || w->common.magic!=ANDROID_NATIVE_WINDOW_MAGIC ||
         !w->cancelBuffer || native_window_set_usage(w,PROBE_USAGE) ||
-        acquire(w,&b) || !b) return 0;
+        w->dequeueBuffer(w,&b,&fd) || !b || wait_buffer(w,b,fd)) return 0;
     *width=b->width;
     *height=b->height;
     *format=b->format;
@@ -101,7 +117,13 @@ int bind_window(unsigned id, int active)
     } else {
         struct target *t=&targets[id];
         if (t->acquired>=0) {
-            w->cancelBuffer(w,t->buffers[t->acquired],-1);
+            int fd=-1;
+            if (pending==t) {
+                fd=pending_fd;
+                pending=NULL;
+                pending_fd=-1;
+            }
+            w->cancelBuffer(w,t->buffers[t->acquired],fd);
             t->acquired=-1;
         }
     }
@@ -124,18 +146,33 @@ void release_window(unsigned id)
 
 int direct_window(unsigned id) { return has_window(id) && targets[id].direct; }
 
-int begin_window(unsigned id)
+static int next_window(unsigned id,int batch)
 {
     if (!direct_window(id)) return 1;
     struct target *t=&targets[id];
     ANativeWindow *w=t->win;
     if (t->acquired<0) {
         android_native_buffer_t *b=NULL;
-        if (!t->active || acquire(w,&b) || !b) return 0;
+        int fd=-1;
+        if (!t->active || w->dequeueBuffer(w,&b,&fd) || !b) return 0;
         int slot=0;
         while (slot<FRAME_SLOTS && t->buffers[slot] && t->buffers[slot]!=b) slot++;
         const native_handle_t *handle=b->handle;
         const int reset=slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height;
+        // New buffers, resize and explicit make-current still complete
+        // synchronously. Only a validated, imported slot can be batched.
+        if (batch && !pending && !reset && t->buffers[slot]==b && fd>=0) {
+            if (!queue(FRAME_SELECT,ARGS(id,slot,1),NULL,0)) {
+                w->cancelBuffer(w,b,fd);
+                return 0;
+            }
+            pending=t;
+            pending_fd=fd;
+            t->acquired=slot;
+            ++t->deferred;
+            return 1;
+        }
+        if (wait_buffer(w,b,fd)) return 0;
         if (reset) slot=0;
         const int bytes=t->format==HAL_PIXEL_FORMAT_RGB_565 ? 2 : 4;
         if (b->width<1 || b->width>4096 || b->height<1 || b->height>4096 ||
@@ -173,6 +210,11 @@ int begin_window(unsigned id)
     return call(FRAME_SELECT,ARGS(id,t->acquired),NULL,0)!=0;
 }
 
+int begin_window(unsigned id)
+{
+    return next_window(id,0);
+}
+
 int present_window(unsigned id)
 {
     struct target *t=&targets[id];
@@ -186,9 +228,9 @@ int present_window(unsigned id)
     if (t->win->queueBuffer(t->win,b,-1)) return 0;
     t->acquired=-1;
     if (++t->posted==1 || !(t->posted%300))
-        __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d sync=%s",
-                            t->posted,t->width,t->height,stride,done==2 ? "KHR" : "finish");
-    return begin_window(id);
+        __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d sync=%s deferred=%u",
+                            t->posted,t->width,t->height,stride,done==2 ? "KHR" : "finish",t->deferred);
+    return next_window(id,1);
 }
 
 static int copy_rows(const android_native_buffer_t *b, void *dest, const uint8_t *rgba)

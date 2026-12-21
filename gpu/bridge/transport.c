@@ -9,6 +9,9 @@
 #include <errno.h>
 #include <unistd.h>
 #include "transport.h"
+#ifdef TIMELM_WINDOW
+#include "../window/window.h"
+#endif
 #include "ops.h"
 
 static int fd = -1;
@@ -73,6 +76,13 @@ static int flush_batch(int buffer)
 {
     if (fd < 0) return 0;
     if (!used) return 1;
+#ifdef TIMELM_WINDOW
+    // Commands are private to the client until the ticket is sent.
+    if (!wait_window_batch()) {
+        close_channel();
+        return 0;
+    }
+#endif
     struct ticket t = {++serial, used};
     ssize_t n;
     if (buffer<0) {
