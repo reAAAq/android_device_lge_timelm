@@ -17,13 +17,18 @@ meta=$(dd if="$super" bs=4096 skip=3 count=1 2>/dev/null | sha256sum)
 sys=/sys/class/block/loop1
 offset=10737942528
 loop=/dev/block/loop1
-if [ ! -e "$sys/loop/backing_file" ]; then
-    losetup -r -o "$offset" "$loop" "$super"
-fi
+[ ! -e "$sys/loop/backing_file" ]
+losetup -r -o "$offset" "$loop" "$super"
+trap 'losetup -d "$loop" || :' EXIT
 [ "$(cat "$sys/loop/backing_file")" = "$super" ]
 [ "$(cat "$sys/loop/offset")" = "$offset" ]
 [ "$(cat "$sys/ro")" = 1 ]
 mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$loop" "$base/os"
+# The live mount pins the mapping. LOOP_CLR_FD requests automatic
+# release on the last unmount, including an init service restart.
+losetup -d "$loop"
+trap - EXIT
+[ "$(cat "$sys/loop/autoclear")" = 1 ]
 [ -f "$base/os/system/bin/bootstrap/linker64" ]
 [ -f /run/timelm-stock/vendor/lib64/hw/camera.kona.so ]
 c=$base/root
