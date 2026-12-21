@@ -18,7 +18,7 @@ for i in $(seq 1 90); do
     if [ -n "$last" ] && [ "$current" != "$last" ]; then
         echo "FAIL zygote restarted $last -> $current"
         for f in /run/main.log /run/system.log; do
-            tr '\000' '\n' <"$f" | grep -A12 -E 'Failure starting core service|FATAL EXCEPTION|Fatal signal|NoSuchMethodError|Abort message|VM aborting' | tail -48
+            tr '\000' '\n' <"$f" | grep -A12 -E 'VFY:|rejecting opcode|Failure starting core service|FATAL EXCEPTION|Fatal signal|NoSuchMethodError|Abort message|VM aborting' | tail -48
         done
     fi
     last=$current
@@ -28,7 +28,7 @@ for i in $(seq 1 90); do
         cat /run/mount.log
         for f in /run/main.log /run/system.log; do tr '\000' '\n' <"$f" |tail -22; done
         for f in /run/main.log /run/system.log; do
-            tr '\000' '\n' <"$f" |grep -E 'FATAL|Exception|Caused by|UnsatisfiedLinkError|Abort|Fatal signal' |tail -15
+            tr '\000' '\n' <"$f" |grep -E 'VFY:|FATAL|Exception|Caused by|UnsatisfiedLinkError|Abort|Fatal signal' |tail -15
         done
         tail -5 /data/e84/kms.log
     fi
