@@ -110,7 +110,11 @@ def settings_reader(clean, target):
 # together. All other vendor members still come from the three-way merge.
 CM_METHODS = {
     "ActivityThread": {"getTopLevelResources"},
-    "AudioService": {"<init>"},
+    # CM builds the volume panel lazily on its UI handler. Every first
+    # update must pass through that handler, including the startup broadcast.
+    "AudioService": {"<init>", "sendVolumeUpdate", "sendMasterVolumeUpdate",
+                     "sendMasterMuteUpdate", "adjustRemoteVolume", "onNewPlaybackInfoForRcc",
+                     "checkSafeMediaVolume", "onCheckMusicActive"},
     "PhoneWindowManager": {"interceptScreenshotChord", "updateSystemUiVisibilityLw", "waitForKeyguard",
                            "interceptKeyBeforeDispatching", "interceptKeyBeforeQueueing"},
     "PackageManagerService": {"scanPackageLI"},
