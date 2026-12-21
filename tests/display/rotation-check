@@ -6,7 +6,7 @@ focus() { dumpsys window | grep 'mCurrentFocus=.*com.android.settings/' ; }
 pid() { ps | /bin/busybox awk -v p="$1" '$NF==p { print $2 }' ; }
 stats() {
     dumpsys SurfaceFlinger | grep '  timelm ' | /bin/busybox awk '
-        /HWC 1.1 .*failures=0 / { hw=1 }
+        /HWC 1[.]2 .*failures=0 / { hw=1 }
         /SDE ready=1 .*errors=0 / { sde=1 }
         { print }
         END { exit !(hw && sde) }'
