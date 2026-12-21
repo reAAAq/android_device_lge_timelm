@@ -8,12 +8,10 @@
     table++
     next
 }
-# Output ports are created at the component's default 176x144 size.
-# A noisy VGA IDR can exceed the resulting 38016 byte buffer.
-/kInputBufferSize > 31584/ {
-    gsub("31584", "(640 * 480 * 3 / 2)")
-    size++
-}
+# KitKat queries the initial output port to write the MP4 track header.
+# Start both ports at VGA so the output allocation also fits a full IDR.
+/mVideoWidth\(176\)/ { sub("176", "640"); width++ }
+/mVideoHeight\(144\)/ { sub("144", "480"); height++ }
 /mAVCEncLevel\(AVC_LEVEL2\)/ {
     sub("AVC_LEVEL2", "AVC_LEVEL3")
     init++
@@ -22,4 +20,4 @@
     gsub("createSoftOMXComponent", "createTimelmEncoder")
     print
 }
-END { if (table != 1 || init != 1 || size != 1) exit 1 }
+END { if (table != 1 || init != 1 || width != 1 || height != 1) exit 1 }
