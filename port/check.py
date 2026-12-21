@@ -53,6 +53,9 @@ def verify(stage, product):
     init = (stage / "root/init.rc").read_text().splitlines()
     paths, = [s.split()[-1].split(":") for s in init if s.strip().startswith("export BOOTCLASSPATH ")]
     require("/system/framework/framework_ext.jar" in paths, "boot extension")
+    rc = (stage / "root/init.timelm.rc").read_text()
+    require("service miui_shelld /system/xbin/shelld" in rc and
+            (system / "xbin/shelld").stat().st_size, "MIUI shell service")
     owners = {}
     for name in paths:
         jar = system / name.removeprefix("/system/")
