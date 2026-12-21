@@ -38,3 +38,4 @@ chmod +x preload
     done
     for pid in $jobs; do wait "$pid"; done'
 python3 -B "$here/framework.py"
+python3 -B "$here/zygote.py"
