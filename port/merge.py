@@ -309,6 +309,30 @@ def framework_resources(rom, clean, target):
     print("Rebound Android resource IDs in", changed, "methods")
 
 
+def systemui_canvas(target):
+    # The vendor SystemUI is prebuilt, outside the CM javac wrapper. Like
+    # the V4 port, let its ImageWallpaper use Canvas with software EGL.
+    dst = target / "framework.jar.out/smali/android/app/ActivityManager.smali"
+    text = dst.read_text()
+    original = members(text)[".method", "isHighEndGfx()Z"]
+    start = "    .locals 10\n"
+    if original.count(start) != 1:
+        raise ValueError("unexpected isHighEndGfx locals")
+    guard = """
+    invoke-static {}, Landroid/app/ActivityThread;->currentPackageName()Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "com.android.systemui"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :timelm_default_gfx
+    const/4 v0, 0x0
+    return v0
+    :timelm_default_gfx
+"""
+    updated = original.replace(start, start + guard, 1)
+    dst.write_text(text.replace(original, updated, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -324,6 +348,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    systemui_canvas(target)
     framework_resources(rom, clean, target)
     theme_colors(target)
     theme_highlight(target)
