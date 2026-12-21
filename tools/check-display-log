@@ -5,7 +5,7 @@ log=$1
 grep -aq 'PASS timelm boot completed' "$log"
 grep -aq 'PASS virtual RGBX8888 720x1640 stride=736 alternating' "$log"
 grep -aEq 'timelm HWC 1[.]1 software=[1-9][0-9]* .*failures=0' "$log"
-if grep -aEq 'failed to lock buffer|FAIL (repeated slot|display initialization|present)|eglSwapBuffers.*failed' "$log"; then
+if grep -aEq 'failed to lock buffer|FAIL (zygote restarted|repeated slot|display initialization|present)|eglSwapBuffers.*failed' "$log"; then
     echo 'FAIL compositor buffer ownership' >&2
     exit 1
 fi
