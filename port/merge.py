@@ -274,6 +274,42 @@ def framework_resources(rom, clean, target):
     print("Rebound Android resource IDs in", changed, "methods")
 
 
+def policy_callbacks(clean, target):
+    # The anonymous classes are numbered differently in CM. Rebind references
+    # inside MIUI methods while keeping their surrounding policy decisions.
+    path = Path("android.policy.jar.out/smali/com/android/internal/policy/impl")
+    name = "PhoneWindowManager"
+    dst = target / path / (name + ".smali")
+    text = dst.read_text()
+    methods = members(text)
+    mapping = {
+        "dismissKeyguardLw()V": {18: 23},
+        "finishPostLayoutPolicyLw()I": {8: 11, 9: 12, 10: 13},
+        "launchHomeFromHotKey()V": {5: 8},
+        "systemReady()V": {19: 24},
+    }
+    for sig, numbers in mapping.items():
+        original = methods[".method", sig]
+        old_ids = set(map(int, re.findall(r"PhoneWindowManager\$(\d+);", original)))
+        if old_ids != set(numbers):
+            raise ValueError((sig, old_ids))
+        updated = re.sub(r"PhoneWindowManager\$(\d+);",
+                         lambda m: name + "$%d;" % numbers[int(m[1])], original)
+        text = text.replace(original, updated, 1)
+    # CM's constructor accepts a nullable device handler. The no-argument
+    # MIUI entry point must initialize the same CM callbacks and receivers.
+    original = methods[".method", "<init>()V"]
+    text = text.replace(original, """.method public constructor <init>()V
+    .locals 1
+    const/4 v0, 0x0
+    invoke-direct {p0, v0}, Lcom/android/internal/policy/impl/PhoneWindowManager;-><init>(Lcom/android/internal/os/IDeviceHandler;)V
+    return-void
+.end method""", 1)
+    dst.write_text(text)
+    for src in (clean / path).glob(name + "$[0-9]*.smali"):
+        shutil.copyfile(src, dst.parent / src.name)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -288,6 +324,7 @@ if __name__ == "__main__":
         shutil.copytree(folder, dst)
         reconcile(folder.name, clean, target)
     reconcile_cm(clean, target)
+    policy_callbacks(clean, target)
     framework_resources(rom, clean, target)
     lock_dispatch(target)
     lockscreen_abi(rom, target)
