@@ -166,6 +166,15 @@ def service_hooks(body):
     return body.replace(anchor, anchor + "\n\n" + hook)
 
 
+def policy_family(clean, target):
+    # OPPO's mediator is not a subclass of the CM mediator. Android policy
+    # holds one such instance, referenced by numbered callbacks throughout
+    # the class. Keep that entire family consistent with the CM input ABI.
+    folder = Path("android.policy.jar.out/smali/com/android/internal/policy/impl")
+    for src in (clean / folder).glob("PhoneWindowManager*.smali"):
+        shutil.copyfile(src, target / folder / src.name)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -181,6 +190,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    policy_family(clean, target)
     if not counts[".method"] or not counts["changed"]:
         raise SystemExit("No hooks applied")
     print("Framework reconciliation", dict(counts))
