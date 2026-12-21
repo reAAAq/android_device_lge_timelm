@@ -245,6 +245,23 @@ def theme_highlight(target):
     path.write_text(text.replace(original, body, 1))
 
 
+def theme_colors(target):
+    # An unresolved textColorHint is not a drawable resource ID. Take the
+    # normal missing-value path so TextView can use its inherited colors.
+    path = target / "framework.jar.out/smali/android/content/res/TypedArray.smali"
+    text = path.read_text()
+    key = (".method", "getColorStateList(I)Landroid/content/res/ColorStateList;")
+    original = members(text)[key]
+    anchor = "    if-eqz v1, :cond_0"
+    if original.count(anchor) != 1:
+        raise ValueError("unexpected TypedArray.getColorStateList")
+    body = original.replace(anchor, anchor + """
+    iget v1, v0, Landroid/util/TypedValue;->type:I
+    const/4 v2, 0x2
+    if-eq v1, v2, :cond_0""")
+    path.write_text(text.replace(original, body, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -260,6 +277,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    theme_colors(target)
     theme_highlight(target)
     light_count(clean, target)
     stream_count(clean, target)
