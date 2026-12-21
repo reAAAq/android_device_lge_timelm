@@ -14,21 +14,21 @@ checkout. The image layout is defined by [device.mk](../device.mk) and
 | Packaging | [tools](../tools) provides the host commands. [tools/ota](../tools/ota) builds packages for [recovery](../recovery). [tools/diagnostics](../tools/diagnostics) contains device reports and calibration checks. |
 | Validation | [tests](../tests) contains hardware probes. [tools/check-product.py](../tools/check-product.py) validates the product and ramdisk before packaging. |
 
-## Android 4.2.2
+## Android 4.4.4
 
-The platform provides the input clock selection and multi-user FUSE service.
-[compat/graphics](../compat/graphics) coordinates per-process HWUI selection
-with the EGL loader. [hardware/bluetooth](../hardware/bluetooth) provides the
-Bluedroid vendor interface and native GENI clock vote.
-The original CM7-only image helpers are retained in [tools/legacy](../tools/legacy).
+[GPU dispatch](../gpu/egl) selects a renderer after fork. The platform
+owns GLConsumer, HWUI and SurfaceFlinger. [HWC 1.2](../hardware/display)
+translates plane alpha and layer geometry for the display controller.
+[Power](../hardware/power) and [healthd](../hardware/health) implement
+the interaction hint and physical battery selection. [Sensors](../hardware/sensors)
+uses the HAL 1.1 flush protocol with immediate reporting.
 
-[hardware/camera](../hardware/camera) connects the 32-bit HAL1 module to
-a camera-only arm64 worker. The device build selects Gallery2's existing
-SurfaceHolder path for the photo preview. Gallery2 uses a software canvas
-for UI controls to avoid contention with the GL surface in that process.
-See [Rear camera](CAMERA.md) for runtime requirements and the capture test.
+[Camera HAL1](../hardware/camera) connects the native Camera2 app to the
+ARM64 worker. Gallery2 handles viewing and the legacy camera shortcut.
+[Media](../hardware/media) exposes an AVC decoder through OMX. The device
+uses the existing [vendor inputs](VENDOR.md) from the CM10.1 branch.
 
 ## Data isolation
 
-[services/mount-data](../services/mount-data) selects `.timelm-cm10.1` on userdata.
+[services/mount-data](../services/mount-data) selects `.timelm-cm11` on userdata.
 Keep the format marker and mount path paired when porting changes across branches.

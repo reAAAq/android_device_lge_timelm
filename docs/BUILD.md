@@ -1,6 +1,6 @@
-# LG V60 ThinQ (timelm) · CyanogenMod 10.1.3
+# LG V60 ThinQ (timelm) · CyanogenMod 11
 
-This branch builds Android 4.2.2 (API 17) for the LG V60, SM8250.
+This branch builds Android 4.4.4 (API 19) for the LG V60, SM8250.
 It pairs a 32-bit ARMv7 userspace with the tested LineageOS ARM64 kernel.
 The device tree supplies the product, board configuration, HALs, init
 services, hardware helpers and recovery installer. The reference hardware
@@ -12,10 +12,10 @@ retains the CM7 build and its historical tests.
 
 ## Platform build
 
-Place this checkout at `device/lge/timelm` in a complete CM10.1 checkout.
+Place this checkout at `device/lge/timelm` in a complete CM11 checkout.
 Use a legacy Linux environment with Java 6, Python 2.7, GNU Make 3.81,
-the 32-bit host libraries and the tree's arm-linux-androideabi 4.6
-toolchain. Start with an output directory dedicated to CM10.1. Packaging also requires AArch64 GNU binutils for the GENI helper
+the 32-bit host libraries and the tree's arm-linux-androideabi 4.7
+toolchain. Start with an output directory dedicated to CM11. Packaging also requires AArch64 GNU binutils for the GENI helper
 and a cross GCC with Linux headers for the vendor mapping helper.
 Prepare the [vendor inputs and host tools](VENDOR.md) before building.
 
@@ -31,7 +31,7 @@ export CM_BUILD=timelm CM_BUILDTYPE=RELEASE
 make -j18
 ```
 
-The common product omits ROM Manager and Android Terminal when the old
+The common product omits Android Terminal when the old
 vendor prebuilts are unavailable. The output includes a raw ext4 system
 image, the raw EROFS vendor image and the Android root directory. The small userdata image is a host
 fixture. **Never flash it to the phone.**
@@ -79,10 +79,16 @@ python3 "$T/tools/split-ota.py" "$R" "$SOURCE_MANIFEST" "$R/timelm"
 ```
 
 Use the copy for filesystem normalization, VM boot testing and packaging.
+Pass `timelm.vmtest=1 qemu=1 androidboot.hardware=timelm androidboot.emmc=true`
+to the ARM64 guest with the virtual block device at the verified system
+offset. The kernel needs ARM32 compatibility. KitKat selects its software
+driver on the guest. Require `tools/check-display-log` and compare the
+hashes of boot, ramdisk, system and vendor before and after the VM run.
+Never pass the VM switches on the handset.
 The source manifest contains SHA-256 records for `/dev/block/by-name/boot_a`,
 `recovery_a`, `dtbo_a`, `vbmeta_a` under the same directory, plus
 `/dev/block/mapper/system_a` and `/dev/block/mapper/vendor_a`. Each line uses the standard sha256sum format.
-Sign the resulting `timelm.zip` using the matching CM10.1 host tools.
+Sign the resulting `timelm.zip` using the matching CM11 host tools.
 
 ```sh
 key=build/target/product/security/testkey
@@ -104,7 +110,7 @@ readback. Retain a working recovery path.
 - Native init, ueventd, EventHub, SystemUI navigation, PackageManager and
   Trebuchet own their normal platform functions. The 1080 × 2460 panel
   runs at 60 Hz and 480 dpi with a logical width of 360 dp.
-- [HWC 1.1](../hardware/display/composer1.cpp) drives the primary display.
+- [HWC 1.2](../hardware/display/composer1.cpp) drives the primary display.
   It tries up to four full DPU layers, then a client target with up to
   three consecutive overlays above it. With the optional runtime, Adreno
   draws remaining layers into a triple-buffered RGBX target (stride 1088).
@@ -117,23 +123,18 @@ readback. Retain a working recovery path.
   supplies vblank timestamps. Virtual displays and hardware timeouts use
   a timer. Set `debug.timelm.hwc=legacy` before SurfaceFlinger starts to
   select [HWC 0.1](../hardware/display/hwcomposer.cpp) for comparison.
-- The legacy rotation effect requires a framebuffer object that PixelFlinger
-  cannot supply. The rotation resources switch directly to the first
-  redrawn layout. [HWC](../hardware/display/rotation.h) recognizes the full-screen
-  synthetic top layer during relayout and keeps the last scanout in
-  place. This avoids sampling a missing texture. The match uses geometry and flags. Matching
-  requests received after 350 ms resume ordinary presentation.
 - Ordinary app layers still use ashmem and the board mapper. The EGL bridge
   flags linear GPU windows with GRALLOC_USAGE_PRIVATE_0. Gralloc aligns
   each row to 64 bytes and the storage height to four rows, while the
   visible size stays unchanged across rotation.
 - EventHub requests monotonic evdev timestamps directly.
-- The ext4 userdata partition hosts `.timelm-cm10.1/data` and
-  `.timelm-cm10.1/cache`. The platform FUSE service exports
+- The ext4 userdata partition hosts `.timelm-cm11/data` and
+  `.timelm-cm11/cache`. The platform FUSE service exports
   `/data/media` at `/mnt/shell/emulated`. Zygote maps storage per user.
-- The product builds libhwui. With the optional GPU runtime installed,
-  [HWUI and EGL](GRAPHICS.md) select the same eligible processes. The
-  selection is cached. Restart the affected app after changing the policy.
-- [USB debugging](../tools/usb-adb.py) uses one ADB connection over SSH on
-  the USB NCM link. Supply the matching private key and verified host-key
-  file. The listener binds to localhost. Recovery has its own USB ADB.
+- The accelerated product builds libhwui. Zygote defers GL initialization
+  until fork. The KitKat EGL loader resolves the device dispatcher at
+  `/system/lib/egl/libGLES.so`. No framework loader patches are needed.
+- The USB service composes FunctionFS ADB and MTP with the existing NCM
+  function. Use the [USB debugging bridge](../tools/usb-adb.py) with a
+  matching private key and verified host key for the NCM fallback.
+  Recovery has its own USB ADB.

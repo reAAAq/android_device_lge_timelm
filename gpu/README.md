@@ -1,6 +1,6 @@
-# Adreno 650 on CM10.1
+# Adreno 650 on CM11
 
-See the [CM10.1 product build](../docs/BUILD.md#optional-app-gpu-runtime) for
+See the [CM11 product build](../docs/BUILD.md#optional-app-gpu-runtime) for
 the per-app EGL service and the [graphics guide](../docs/GRAPHICS.md) for HWUI selection. The earlier CM7 procedures below describe the backend
 and standalone tests. Keep the standalone trial separate from the system
 EGL driver.
