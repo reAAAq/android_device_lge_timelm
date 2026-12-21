@@ -35,7 +35,12 @@ case $(phone 'getprop ro.sf.lcd_density') in
 esac
 grep -q "render=$size .*panel=1080x2460 .*scaleFailed=0" "$tmp/sf"
 if [ "$size" != 1080x2460 ]; then
-    grep -Eq 'scaledPrimary=[1-9][0-9]* ' "$tmp/sf"
+    # Overlay-only boots need not have posted a standalone primary yet.
+    # Keep the primary check strict and explain how to exercise it.
+    if ! grep -Eq 'scaledPrimary=[1-9][0-9]* ' "$tmp/sf"; then
+        echo 'No scaled primary observed. Exercise a full client frame and rerun.' >&2
+        exit 1
+    fi
 fi
 echo 'PASS launcher, system services and display profile'
 if [ "$(phone 'getprop debug.timelm.sf')" = gpu ]; then
