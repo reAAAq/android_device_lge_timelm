@@ -149,3 +149,19 @@ idle test child to exit exercised the fallback path. The next open took
 
 These measurements cover the interval from Camera.open to the first NV21
 callback. They exclude application startup and the work moved to boot.
+
+### Installed build 4810a60
+
+The default build passed the product, VM boot, virtual HWC and Recovery
+checks. Recovery replaced boot and system and verified the unchanged vendor
+extent. After the reboot, kernel logs showed a short S5KGW1 probe and
+power-down before the first client. CameraService reported a closed
+device. The waiting child used 147,280 KiB RSS.
+
+| Check | Result |
+| --- | --- |
+| First API 17 open after boot | 375 ms from open to first callback, previously 5,305 ms |
+| Preview and capture | 31 frames in 995 ms, 1920 × 1440 JPEG decoded, preview resumed in 2 ms |
+| Twelve immediate reopens | 408 ms median, 354–419 ms range |
+| Lock-screen camera | 60 buffer submissions in a two-second sample, returned to Keyguard |
+| After close | Sensor powered down, 49 descriptors, 24 threads, 174,664 KiB RSS in the child |
