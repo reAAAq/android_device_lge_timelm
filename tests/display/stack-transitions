@@ -12,6 +12,8 @@ focus "$home" || exit 2
 planes=$(./display-planes | awk '/^plane=/{split($1,id,"="); print id[2]}')
 set -- $planes
 [ "$#" = 4 ] || exit 3
+extra=$(dumpsys SurfaceFlinger | awk '/timelm pipes fifth=/ {split($3,a,"="); print a[2]}')
+if [ -n "$extra" ] && [ "$extra" -gt 0 ]; then set -- "$@" "$extra"; fi
 echo "PIPES" "$@"
 dumpsys SurfaceFlinger | grep '  timelm '
 for round in 1 2 3; do

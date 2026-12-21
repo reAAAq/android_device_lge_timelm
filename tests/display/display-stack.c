@@ -12,7 +12,7 @@
 #define __user
 #include <drm.h>
 
-enum { MAX_PLANES=4, MAX_PROPERTIES=96 };
+enum { MAX_PLANES=5, MAX_PROPERTIES=96 };
 static const char *const names[]={
     "FB_ID","CRTC_ID","CRTC_X","CRTC_Y","CRTC_W","CRTC_H",
     "SRC_X","SRC_Y","SRC_W","SRC_H","alpha","zpos","blend_op"
@@ -60,7 +60,8 @@ static int read_plane(int fd, struct plane *p, uint64_t *dst)
 
 int main(int argc,char **argv)
 {
-    if (argc!=MAX_PLANES+2) return 1;
+    int n=argc-2;
+    if (n<4 || n>MAX_PLANES) return 1;
     int seconds=atoi(argv[1]);
     if (seconds<1 || seconds>60) return 1;
     int fd=open("/dev/card0",O_RDONLY|O_CLOEXEC);
@@ -68,8 +69,8 @@ int main(int argc,char **argv)
     struct drm_set_client_cap cap={.capability=DRM_CLIENT_CAP_ATOMIC,.value=1};
     if (fd<0 || ioctl(fd,DRM_IOCTL_SET_CLIENT_CAP,&cap)) return 1;
     struct plane planes[MAX_PLANES]={0};
-    struct snapshot current,previous,visible;
-    for (int i=0;i<MAX_PLANES;i++) {
+    struct snapshot current={0},previous,visible={0};
+    for (int i=0;i<n;i++) {
         planes[i].id=strtoul(argv[i+2],NULL,10);
         for (int k=0;k<i;k++) if (planes[k].id==planes[i].id) return 1;
         if (!read_plane(fd,&planes[i],visible.v[i])) return 2;
@@ -78,7 +79,7 @@ int main(int argc,char **argv)
     long long start=now(),last=0,seen=0,worst=0,prev=0;
     unsigned count=0,polls=0;
     while (now()-start<seconds*1000000LL) {
-        for (int i=0;i<MAX_PLANES;i++)
+        for (int i=0;i<n;i++)
             if (!read_plane(fd,&planes[i],current.v[i])) return 2;
         long long t=now()-start;
         if (prev && t-prev>worst) worst=t-prev;
@@ -89,7 +90,7 @@ int main(int argc,char **argv)
             seen=t;
         } else if (memcmp(&visible,&current,sizeof(current))) {
             unsigned mask=0;
-            for (int i=0;i<MAX_PLANES;i++)
+            for (int i=0;i<n;i++)
                 if (memcmp(visible.v[i],current.v[i],sizeof(current.v[i]))) mask|=1u<<i;
             printf("F %lld %lld %u %lld\n",seen,last ? seen-last : 0,mask,worst);
             visible=current;
