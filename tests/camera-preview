@@ -16,7 +16,18 @@ in_camera() {
     # WindowManager can display the short class name or the launcher alias.
     focus | grep -Eq "com.android.camera/(com.android.camera)?\.(${activity##*.}|Camera)\}"
 }
-leave() { if in_camera; then input keyevent 4; fi; }
+leave() {
+    # JB can consume Back to dismiss the first-use camera controls.
+    # Do not send another key once the camera window is gone.
+    if in_camera; then
+        input keyevent 4
+        sleep 1
+        if in_camera; then
+            echo "Camera still focused after Back, closing the viewfinder"
+            input keyevent 4
+        fi
+    fi
+}
 queued() {
     dumpsys media.camera | sed -n 's/.*preview=1 .*queued=\([0-9]*\).*/\1/p'
 }
@@ -48,10 +59,11 @@ after=$(queued)
 echo "queued=$before..$after"
 dumpsys SurfaceFlinger | grep '640, *480.*SurfaceView' | head -1
 in_camera
-input keyevent 4
-trap - EXIT
+leave
 sleep 3
 focus
+if in_camera; then exit 1; fi
+trap - EXIT
 if focus | grep -Eq 'Application (Error|Not Responding)|com.android.camera.*CameraActivity'; then exit 1; fi
 dumpsys media.camera | grep 'Device is closed'
 echo "PASS $activity"
