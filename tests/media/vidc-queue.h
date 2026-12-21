@@ -12,7 +12,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <linux/videodev2.h>
-#include "vidc-compat.h"
+#include "../../hardware/media/vidc-compat.h"
 
 #define OUTPUT V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE
 #define CAPTURE V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE
