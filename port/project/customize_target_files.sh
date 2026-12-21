@@ -28,6 +28,7 @@ done < <(cd "$p/system" && find . -type l)
 test -s app/Camera2.apk
 test -s priv-app/MiuiHome.apk
 test -s priv-app/MiuiKeyguard.apk
+../../../keyguard priv-app/MiuiKeyguard.apk
 test -s priv-app/MiuiSystemUI.apk
 grep -qx ro.miui.ui.version.name=V6 build.prop
 grep -qx ro.product.mod_device=timelm build.prop

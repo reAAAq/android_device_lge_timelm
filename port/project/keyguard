@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Android returns null before BluetoothManagerService registers and in a
+# guest without a controller. In both cases BLE unlock must stay inactive.
+set -euo pipefail
+apk=$(readlink -f "$1")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+apktool --quiet d -r -f "$apk" -o "$tmp/keyguard"
+f=$tmp/keyguard/smali/com/android/keyguard/MiuiKeyguardViewMediator.smali
+test "$(grep -c 'BluetoothAdapter;->isEnabled()Z' "$f")" = 3
+sed -i -E 's|invoke-virtual (\{v[0-9]+\}), Landroid/bluetooth/BluetoothAdapter;->isEnabled\(\)Z|invoke-static \1, Lcom/android/keyguard/MiuiKeyguardViewMediator;->isAdapterReady(Landroid/bluetooth/BluetoothAdapter;)Z|' "$f"
+cat >>"$f" <<'SMALI'
+
+.method private static isAdapterReady(Landroid/bluetooth/BluetoothAdapter;)Z
+    .locals 1
+    const/4 v0, 0x0
+    if-eqz p0, :done
+    invoke-virtual {p0}, Landroid/bluetooth/BluetoothAdapter;->isEnabled()Z
+    move-result v0
+    :done
+    return v0
+.end method
+SMALI
+test "$(grep -c -- '->isAdapterReady(' "$f")" = 3
+smali "$tmp/keyguard/smali" -o "$tmp/classes.dex"
+zip -qj "$apk" "$tmp/classes.dex"
