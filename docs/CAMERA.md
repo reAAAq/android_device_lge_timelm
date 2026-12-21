@@ -8,6 +8,27 @@ to applications that request preview callbacks. A still request obtains a
 libjpeg, embeds the requested EXIF orientation and resumes when the caller
 restarts preview. JPEG quality and rotation are configurable.
 
+## Camera app and desktop entry
+
+The normal platform build installs `/system/app/Camera.apk`. Its app ID
+is `com.android.camera`. The `.Camera` launcher alias opens
+`.CameraActivity`. The app also handles standard and secure still-photo
+and capture intents. It uses the CM10.1 Camera and Gallery2 sources with
+the device's preview and teardown changes. The build keeps Gallery2's
+resource namespace for XML references and renames the final APK package.
+
+On early builds, Gallery2 could remember that no camera was available
+and disable the old launcher alias. The standalone app is independent
+of that saved state. CM10.1 and ColorOS build Gallery2 with a generated
+gallery-only manifest. MIUI V5 keeps MiuiGallery. Neither the installer
+nor init changes package settings in user data.
+
+After building, use `tools/check-camera.py` with the extracted system
+directory as its argument. On the phone, run `TimelmCameraEntries`
+from the jar produced by `tests/build-api17` to check package resolution
+for user 0. See [the preview checks](../tests/README.md) for the three UI
+paths. The API test below decodes the captured JPEG in memory.
+
 ## Device requirements
 
 The [vendor image](VENDOR.md) bundles the selected Kona libraries and
@@ -15,7 +36,7 @@ the matching arm64 runtime in the read-only `vendor_a` filesystem.
 The camera service uses this runtime without mounting the inactive slot.
 Install the corresponding system and vendor images together.
 
-The launcher uses a private mount namespace. Camera nodes exist with
+The camera worker uses a private mount namespace. Camera nodes exist with
 camera-only permissions inside it. Other namespaces retain their original
 device permissions. The service drops to the camera UID and accepts
 only the media UID on an init-owned socket. The service never exports
