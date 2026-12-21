@@ -44,7 +44,7 @@ static inline FILE *fopen(const char *path, const char *mode)
         if (uid==1000) {
             if (!ui || !timelmProcess("com.android.settings")) return NULL;
         } else if (!explicitGL && !all && strcmp(choice,app) &&
-                   !((ui || !strcmp(choice,"home")) && timelmProcess("com.cyanogenmod.trebuchet")) &&
+                   !((ui || !strcmp(choice,"home")) && timelmProcess("com.miui.home")) &&
                    !(ui && timelmProcess("com.android.systemui"))) return NULL;
     }
     return ::fopen(path, mode);
