@@ -3,7 +3,7 @@
 PRODUCT_COPY_FILES += device/lge/timelm/rootdir/init.timelm.usb.rc:root/init.usb.rc
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += persist.sys.usb.config=mtp
 ifeq ($(TARGET_BUILD_VARIANT),eng)
-ADDITIONAL_DEFAULT_PROPERTIES += ro.adb.secure=1
+PRODUCT_DEFAULT_PROPERTY_OVERRIDES += ro.adb.secure=1
 endif
 $(call inherit-product, device/lge/timelm/full_timelm.mk)
 TARGET_SCREEN_WIDTH := 1080
