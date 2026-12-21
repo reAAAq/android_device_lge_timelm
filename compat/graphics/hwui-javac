@@ -46,7 +46,11 @@ JAVA
 done
 # On a clean build GNU make propagates target-specific TARGET_JAVAC to
 # framework prerequisites (core-junit, ext, ...). Compile those normally.
-case " $* " in
-    */framework_intermediates/*) echo "timelm: framework sources missing" >&2; exit 1 ;;
-    *) exec "${JAVA_HOME:?}/bin/javac" "${args[@]}" ;;
-esac
+for arg in "${args[@]}"; do
+    case "$arg" in
+        @*/framework_intermediates/*) break ;;
+        @*/java-source-list-uniq) exec "${JAVA_HOME:?}/bin/javac" "${args[@]}" ;;
+    esac
+done
+echo "timelm: framework sources missing" >&2
+exit 1
