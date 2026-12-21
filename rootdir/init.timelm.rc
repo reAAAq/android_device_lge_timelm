@@ -125,8 +125,8 @@ service timelm_gpu /system/bin/timelm-gpu
     socket timelm_gpu seqpacket 0666 root root
     disabled
 
-# CamX runs only for a connected CameraService client. A failed read-only
-# runtime check must not hold up boot or cause an init restart loop.
+# Enumerate CamX in the background. Only a media client can open the
+# sensor for streaming. The worker supervisor handles vendor faults.
 service timelm_cam /bin/busybox unshare -m --propagation private /bin/sh /system/etc/timelm-camera/launch
     class main
     user root

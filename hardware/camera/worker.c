@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The listener never loads vendor code. Each stream has a fresh child so
-// CamX globals, memory mappings and callbacks cannot outlive that client.
+// A small supervisor owns the socket and never loads vendor code.
+// Its unprivileged child initializes the module once per process.
 #include "kona.h"
 #include "wire.h"
 #include <sys/socket.h>
@@ -293,8 +293,58 @@ static int session(Mod *m, int fd) {
     return rc;
 }
 
-// init passes a filesystem socket owned by media. Do not trust other
-// members of the camera group to bypass CameraService's permissions.
+// Init owns the socket. Do not open the camera until a live media client
+// has actually requested a frame, including clients queued during boot.
+static int nextClient(int server) {
+    for (;;) {
+        int fd = accept(server, NULL, NULL);
+        if (fd < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        struct ucred peer;
+        socklen_t size = sizeof(peer);
+        struct timeval timeout = {3, 0};
+        char cmd;
+        if (!getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) &&
+            size == sizeof(peer) && peer.uid == 1013 &&
+            !setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) &&
+            !setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) &&
+            recv(fd, &cmd, 1, MSG_PEEK) == 1 && (cmd == PREVIEW || cmd == PHOTO))
+            return fd;
+        close(fd);
+    }
+}
+
+// Keep the initialized module across opens. The HAL device, buffers and
+// request settings are private to one session and torn down on disconnect.
+static int serve(int server, int preload) {
+    if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() == 1)
+        return 23;
+    Mod *module = NULL;
+    if (preload) {
+        alarm(25);
+        int rc = enumerate(&module);
+        if (rc)
+            return rc;
+        alarm(0);
+    }
+    for (;;) {
+        int fd = nextClient(server);
+        if (fd < 0)
+            return 22;
+        alarm(25);
+        int rc = module ? 0 : enumerate(&module);
+        if (!rc)
+            rc = session(module, fd);
+        close(fd);
+        if (rc)
+            return rc;
+        alarm(0);
+    }
+}
+
 int main(void) {
     const char *value = getenv("ANDROID_SOCKET_" CAMERA_SOCKET);
     if (!value || setgroups(0, NULL) || setgid(1006) || setuid(1006))
@@ -302,45 +352,22 @@ int main(void) {
     int server = atoi(value);
     if (listen(server, 2))
         return 21;
+    int preload = 1;
     for (;;) {
-        int fd = accept(server, NULL, NULL);
-        if (fd < 0) {
-            if (errno == EINTR)
-                continue;
-            return 22;
-        }
-        struct ucred peer;
-        socklen_t size = sizeof(peer);
-        if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) || peer.uid != 1013) {
-            close(fd);
+        pid_t child = fork();
+        if (!child)
+            _exit(serve(server, preload));
+        if (child < 0) {
+            sleep(1);
             continue;
         }
-        pid_t child = fork();
-        if (!child) {
-            close(server);
-            prctl(PR_SET_PDEATHSIG, SIGKILL);
-            if (getppid() == 1)
-                _exit(23);
-            struct timeval timeout = {3, 0};
-            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-            // A blocked vendor operation must never prevent the next open.
-            alarm(25);
-            Mod *module = NULL;
-            int rc = enumerate(&module);
-            if (!rc)
-                rc = session(module, fd);
-            close(fd);
-            // Do not run process-wide CamX destructors after camera3 close.
-            _exit(rc);
-        }
-        close(fd);
-        if (child > 0) {
-            int status = 0;
-            while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
-            }
-            fprintf(stderr, "camera session=%d signal=%d\n",
-                    WIFEXITED(status) ? WEXITSTATUS(status) : -1,
-                    WIFSIGNALED(status) ? WTERMSIG(status) : 0);
-        }
+        int status = 0;
+        while (waitpid(child, &status, 0) < 0)
+            if (errno != EINTR)
+                return 24;
+        fprintf(stderr, "camera worker exited: status=%d\n", status);
+        // Never spin on a faulty module. A fresh child retries only after
+        // CameraService requests a frame, then retains the recovered module.
+        preload = 0;
     }
 }
