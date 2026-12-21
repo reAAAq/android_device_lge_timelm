@@ -209,6 +209,19 @@ def oppo_resources(target):
     path.write_text(text.replace(block, factory, 1))
 
 
+def stream_count(clean, target):
+    # The media server and AudioService constructor come from CM. Match
+    # the ten streams exposed by this device's audio policy.
+    rel = Path("framework.jar.out/smali/android/media/AudioSystem.smali")
+    dst = target / rel
+    text = dst.read_text()
+    original = members((clean / rel).read_text())
+    merged = members(text)
+    for key in ((".field", "NUM_STREAM_TYPES:I"), (".method", "getNumStreamTypes()I")):
+        text = text.replace(merged[key], original[key], 1)
+    dst.write_text(text)
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -224,6 +237,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    stream_count(clean, target)
     oppo_resources(target)
     activity_power(clean, target)
     policy_family(clean, target)
