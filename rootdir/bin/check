@@ -33,6 +33,10 @@ for i in $(seq 1 90); do
         tail -5 /data/e84/kms.log
     fi
 done
+for f in /run/main.log /run/system.log; do
+    tr '\000' '\n' <"$f" |grep -iE 'OppoKeyguard|LockScreenManagerService|GlassBoard|VerifyError|NoSuchMethodError|NoSuchFieldError|Timeout waiting for drawn' |tail -24
+done
+/system/bin/dumpsys window policy |grep -Ei 'mKeyguard=|mScreenOnEarly=|mShowingLockscreen='
 /system/bin/service list |sed -n "1,16p"
 /system/bin/dumpsys window |grep -E 'mCurrentFocus|mFocusedApp|NavigationBar' |tail -6
 cat /data/e84/kms.log |tail -8

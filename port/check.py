@@ -43,6 +43,14 @@ def verify(stage, product):
     expected = {p.name for p in origin.glob("*.apk")}
     require(len(expected) == 78 and expected <= apps, sorted(expected - apps))
     require("OppoLauncher.apk" in apps and "SystemUI.apk" in apps, "launcher and UI")
+    for app in ("OppoLockScreenManager", "OppoLockScreenGlassBoard", "OppoPatternUnlock",
+                "OppoPasswordUnlock", "OppoSimUnlockScreen"):
+        require(app + ".apk" in apps, app)
+    with zipfile.ZipFile(system / "framework/android.policy.jar") as policy:
+        dex = policy.read("classes.dex")
+        for token in (b"OppoKeyguardViewMediator;", b"com.oppo.keyguard.LockScreenManagerService",
+                      b"com.oppo.LockScreenGlassBoard.OppoLockScreenGlassBoard"):
+            require(token in dex, "missing keyguard dependency " + token.decode())
     require("Trebuchet.apk" not in apps, "conflicting home")
     for apk in sorted(system.glob("*/*.apk")):
         with zipfile.ZipFile(apk) as package:
