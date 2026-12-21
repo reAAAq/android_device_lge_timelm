@@ -93,7 +93,7 @@ struct State {
     ReleaseSource release;
     Completion completion;
     bool asyncAllowed, asyncPlan, allPlanes;
-    unsigned queued, syncFallback;
+    unsigned queued, syncFallback, clientFences, mixedQueued;
     // Stored as fd+1 so a zero-initialized state has no pending fences.
     int live[MAX_LAYERS];
     unsigned direct, demoted, released;
@@ -244,28 +244,33 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
     return true;
 }
 
-int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
+int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
     State &d=state;
     if (!d.pending) return -EINVAL;
     int count=d.pending;
     d.pending=0;
-    if (!!base!=!!d.first) return -EINVAL;
+    if (!!base!=!!d.first || !!base!=!!client) return -EINVAL;
     if (base) d.plan[0].fb=base;
     // HWC 1.1 supplies acquire fences at set(), after prepare().
     // Dereference the registered buffers only after waiting on them.
     int err=0;
     int created[MAX_LAYERS]={};
-    for (int i=d.first;i<count;++i) {
-        if (d.next[i]==d.bank[i]) { ++d.reused; continue; }
+    // KitKat attaches the FB target's release fence to FramebufferSurface
+    // in onFrameCommitted(). A retained base keeps its existing fence.
+    const bool retained=base && d.active && !d.allPlanes && d.visible[0].fb==base;
+    for (int i=0;i<count;++i) {
+        const bool target=base && !i;
+        if (target && (retained || !d.asyncAllowed)) continue;
+        if (!target && d.next[i]==d.bank[i]) { ++d.reused; continue; }
         Slot &slot=d.slots[d.next[i]][i];
-        if (slot.generation) {
+        if (target || slot.generation) {
             if (!outputs) { err=-EINVAL; break; }
             int fence=d.release.create();
             if (fence<0) { err=-EIO; break; }
             created[i]=fence+1;
             int copy=fcntl(fence,F_DUPFD_CLOEXEC,0);
             if (copy<0) { err=-errno; break; }
-            outputs[i-d.first].releaseFenceFd=copy;
+            (target ? *client : outputs[i-d.first]).releaseFenceFd=copy;
             continue;
         }
         ++d.copied;
@@ -302,8 +307,8 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         }
     } else if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
     if (err) {
-        for (int i=d.first;i<count;++i) if (created[i]) {
-            int &copy=outputs[i-d.first].releaseFenceFd;
+        for (int i=0;i<count;++i) if (created[i]) {
+            int &copy=(base && !i ? *client : outputs[i-d.first]).releaseFenceFd;
             if (copy>=0) close(copy);
             copy=-1;
             d.release.signal(created[i]-1);
@@ -314,6 +319,7 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         return err;
     }
     for (int i=0;i<MAX_LAYERS;++i) {
+        if (retained && !i) continue;
         if (i>=d.first && i<count && d.next[i]==d.bank[i]) {
             const Slice &s=d.source[i];
             if (s.panorama() && (d.shown[i].crop.left!=s.crop.left ||
@@ -326,7 +332,10 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
         if (cookie) d.completion.outgoing[i]=d.live[i];
         else retire(d,i);
         d.live[i]=created[i];
-        if (created[i]) ++d.direct;
+        if (created[i]) {
+            if (base && !i) ++d.clientFences;
+            else ++d.direct;
+        }
     }
     memset(d.shown,0,sizeof(d.shown));
     for (int i=d.first;i<count;++i) {
@@ -343,6 +352,7 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs) {
     d.allPlanes=!base;
     if (cookie) {
         ++d.queued;
+        if (base) ++d.mixedQueued;
         d.completion.enqueue(cookie);
     }
     if (d.resizing) ++d.scaled;
@@ -362,6 +372,7 @@ int replaceDpuBase(unsigned fb) {
     next[0].fb=fb;
     int err=d.mixer.submit(next,d.active,d.active,false);
     if (err) { problem("rebind",err); return err; }
+    retire(d,0);
     d.visible[0].fb=fb;
     return 0;
 }
@@ -388,12 +399,13 @@ void reportDpu(char *out,int size) {
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
         "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
-        "  timelm pan moves=%u directPans=%u\n"
+        "  timelm pan moves=%u directPans=%u clientFences=%u mixedQueued=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
         d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
-        d.pans,d.directPans,d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
+        d.pans,d.directPans,d.clientFences,d.mixedQueued,
+        d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);
 }

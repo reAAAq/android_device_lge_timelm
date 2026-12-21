@@ -224,7 +224,8 @@ static int present(Device *dev,size_t displays,List **lists) {
     int n=l->numHwLayers-1;
     buffer_handle_t fb=l->hwLayers[n].handle;
     if (!err && c->promoted) {
-        Request r={NULL,NULL,0,c->mixed ? fb : NULL,&l->hwLayers[n-c->promoted]};
+        Request r={NULL,NULL,0,c->mixed ? fb : NULL,&l->hwLayers[n-c->promoted],
+                   c->mixed ? &l->hwLayers[n] : NULL};
         err=c->gralloc->perform(c->gralloc,PRESENT,&r);
         if (!err) android_atomic_inc(c->mixed ? &c->blends : &c->overlays);
         c->freeze=0;
