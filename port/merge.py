@@ -231,6 +231,20 @@ def light_count(clean, target):
     path.write_text(text.replace("    const/16 v3, 0x8\n", "    const/16 v3, 0xa\n", 1))
 
 
+def theme_highlight(target):
+    # A legacy TextAppearance may leave the highlight as a theme attribute.
+    # Keep the caller's default color if the current theme has no value.
+    path = target / "framework.jar.out/smali/android/content/res/TypedArray.smali"
+    text = path.read_text()
+    key = (".method", "getColor(II)I")
+    original = members(text)[key]
+    anchor = "    if-nez v2, :cond_1"
+    if original.count(anchor) != 1:
+        raise ValueError("unexpected TypedArray.getColor")
+    body = original.replace(anchor, "    const/4 v4, 0x2\n    if-eq v2, v4, :cond_0\n" + anchor)
+    path.write_text(text.replace(original, body, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -246,6 +260,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    theme_highlight(target)
     light_count(clean, target)
     stream_count(clean, target)
     oppo_resources(target)
