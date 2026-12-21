@@ -8,28 +8,8 @@ export PATH=/bin:/sbin
 base=/run/timelm-camera
 mkdir -p "$base"
 chmod 0700 "$base"
-mkdir -p "$base/os"
-# Verified single linear system_b extent. Never mount or modify system_a
-# here. Refuse a different super table or an occupied loop device.
-super=/dev/timelm-sda25
-meta=$(dd if="$super" bs=4096 skip=3 count=1 2>/dev/null | sha256sum)
-[ "${meta%% *}" = e79551887c6be980b10cd07f14b608732fbc1ebcc689d4eb76de81208ddfe736 ]
-sys=/sys/class/block/loop1
-offset=10737942528
-loop=/dev/block/loop1
-[ ! -e "$sys/loop/backing_file" ]
-losetup -r -o "$offset" "$loop" "$super"
-trap 'losetup -d "$loop" || :' EXIT
-[ "$(cat "$sys/loop/backing_file")" = "$super" ]
-[ "$(cat "$sys/loop/offset")" = "$offset" ]
-[ "$(cat "$sys/ro")" = 1 ]
-mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$loop" "$base/os"
-# The live mount pins the mapping. LOOP_CLR_FD requests automatic
-# release on the last unmount, including an init service restart.
-losetup -d "$loop"
-trap - EXIT
-[ "$(cat "$sys/loop/autoclear")" = 1 ]
-[ -f "$base/os/system/bin/bootstrap/linker64" ]
+runtime=/run/timelm-stock/vendor/timelm/system
+[ -f "$runtime/bin/bootstrap/linker64" ]
 [ -f /run/timelm-stock/vendor/lib64/hw/camera.kona.so ]
 c=$base/root
 mkdir -p "$c"
@@ -43,7 +23,7 @@ ro() {
  mount -o bind "$1" "$2"
  mount -o remount,bind,ro,nodev,nosuid,exec "$2"
 }
-ro "$base/os/system" system
+ro "$runtime" system
 ro /run/timelm-stock/vendor vendor
 # Only the S5KGW1 module may be selected by this worker. Keep all tuning
 # files and the other kernel drivers intact outside this mount namespace.
