@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 [ ! -e /run/e7-vm ] || exit 0
 export PATH=/bin:/sbin
+echo '<5>timelm-usb: starting NCM' >/dev/kmsg
 while :; do
     /bin/usb-debug >>/run/usb.log 2>&1
+    echo "<4>timelm-usb: debug transport exited status=$?" >/dev/kmsg
     sleep 5
 done

@@ -1,8 +1,19 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# VM only. The phone never gets a timed reboot.
-[ -e /run/e7-vm ] || exit 0
 export PATH=/bin:/sbin:/system/bin
+# Leave a bounded boot trace in the kernel console for Recovery. Never
+# log application data, take control of the display or reboot the phone.
+if [ ! -e /run/e7-vm ]; then
+    for delay in 2 5 10 15 30 60; do
+        sleep "$delay"
+        boot=$(getprop sys.boot_completed)
+        state=$(cat /sys/class/udc/a600000.dwc3/state 2>/dev/null)
+        echo "<5>timelm: sf=$(pidof surfaceflinger) zygote=$(pidof zygote) server=$(pidof system_server) boot=$boot udc=$state usb=$(getprop sys.usb.state) adb=$(getprop init.svc.adbd)" >/dev/kmsg
+        [ "$boot" != 1 ] || break
+    done
+    exit 0
+fi
+# Only the virtual guest powers itself down after the assertions.
 exec >/dev/console 2>&1
 for i in $(seq 1 120); do
     sleep 4
