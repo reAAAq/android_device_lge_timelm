@@ -49,7 +49,7 @@ def main():
                  "etc/media_profiles.xml", "etc/media_codecs.xml", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/wpa_supplicant", "bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
-                 "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
+                 "bin/timelm-ffs-watch", "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/libandroid_runtime.so", "lib/egl/libGLES.so",
                  "lib/libstagefrighthw.so", "lib/hw/power.timelm.so", "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/camera.timelm.so", "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
@@ -84,10 +84,15 @@ def main():
     require(not (system/"bin/timelm-touch").exists(), "stale touch bridge")
     ramdisk = read_ramdisk(product/"ramdisk.img")
     for path in ("init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
-                 "sbin/timelm_nodes", "sbin/timelm_log", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
+                 "init.usb.rc", "bin/timelm-gadget", "sbin/timelm_nodes", "sbin/timelm_log",
+                 "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
     require(b"ro.adb.secure=1" in ramdisk["default.prop"][1].splitlines(), "USB ADB authentication")
     require(b"service timelm_gadget " in ramdisk["init.usb.rc"][1], "configfs USB configuration")
+    require(b"service timelm_ffs /system/bin/timelm-ffs-watch" in ramdisk["init.usb.rc"][1].splitlines(),
+            "FunctionFS reconnect service")
+    require(b"setprop ctl.start timelm_ffs" in ramdisk["bin/timelm-gadget"][1],
+            "start FunctionFS watcher before adbd")
     require(b"timelm_qos_device" in ramdisk["sepolicy"][1], "device policy")
     require(b"androidboot.emmc\0" in ramdisk["init"][1], "init built with WANTS_EMMC_BOOT")
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
