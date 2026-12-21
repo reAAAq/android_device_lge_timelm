@@ -38,6 +38,12 @@ def check(system):
     selinux = (system / "lib/libselinux.so").read_bytes()
     for uid in (b"miui_backup", b"miui_theme", b"miui_updater"):
         require(uid + b"\0" in selinux, uid)
+    manager = (system / "bin/servicemanager").read_bytes()
+    for service in ("phone", "isms", "iphonesubinfo", "simphonebook"):
+        for slot in range(3):
+            alias = f"{service}.{slot}"
+            require(alias.encode() + b"\0" in manager, alias)
+    require((system / "xbin/shelld").stat().st_size > 0, "MIUI theme service")
     for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml"):
         require((system / path).read_bytes() == (miui / path).read_bytes(), path)
     for jar in ("framework", "framework2", "services", "android.policy", "telephony-common"):

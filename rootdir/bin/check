@@ -32,6 +32,10 @@ for i in $(seq 1 120); do
         tail -5 /data/e84/kms.log
     fi
 done
+/system/bin/service check miui.shell
+for f in /run/main.log /run/system.log; do
+    tr '\000' '\n' <"$f" |grep -E 'FATAL EXCEPTION|Fatal signal|add_service.*PERMISSION DENIED|ANR in |System server process .* has died' |tail -16
+done
 /system/bin/service list |sed -n "1,16p"
 /system/bin/dumpsys window |grep -E 'mCurrentFocus|mFocusedApp|NavigationBar' |tail -6
 cat /data/e84/kms.log |tail -8
