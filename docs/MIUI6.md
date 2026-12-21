@@ -64,3 +64,27 @@ slot, logical partition metadata and source hashes before it can write
 `system_a`, `vendor_a` and `boot_a`. Recovery and userdata stay in place.
 The MIUI profile uses `.timelm-miui-v6/{data,cache}` on the existing ext4
 volume. Do not flash the generated userdata image.
+
+## Branch-specific dependencies
+
+* Rebuild Mesa from this branch with `gpu/mesa`. A CM11 Turnip prebuilt from
+  before the command buffer fix can submit a page-aligned 4 MiB IB, one
+  dword beyond the KGSL limit. Run `tests/turnip-ib "$OUT/mesa-25.0.7"`
+  against the patched source before staging the GPU runtime.
+* The target SQLite extension supplies the phonebook index used by
+  ContactsProvider. The local implementation is derived from
+  [AOSP code in CM10.1](../compat/sqlite/README.md).
+* The Camera2 application requires the CM11 Camera class family, including
+  the Qualcomm callbacks and CM torch Binder interfaces. Camera open and
+  close tolerate a missing TorchService.
+* MIUI publishes per-slot telephony services under the radio UID. Having
+  `phone.0` registered confirms the service is alive. The product retains
+  `ro.radio.noril=true`, so the port has no cellular modem support.
+* ThemeManager uses MiCode's `miui.shell` service, running as UID 1000 in
+  the `timelm_theme` domain. The ramdisk labels binderfs and creates the
+  theme directories. The executable has no setuid bit.
+
+Run the [device checks](../tests/README.md#miui-6-startup) after unlocking
+the phone. Also compare the SurfaceFlinger and system_server process IDs
+with the earliest boot trace. Check the kernel log for `invalid ib size`
+during the first launcher transition after an update.
