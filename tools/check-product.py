@@ -46,17 +46,21 @@ def main():
     require(any(line.startswith("ro.cm.version=11") for line in props), "CM version")
     for path in ("framework/framework.jar", "framework/services.jar", "priv-app/SystemUI.apk",
                  "priv-app/Settings.apk", "media/bootanimation.zip", "usr/idc/touch_dev.idc",
-                 "etc/media_codecs.xml", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
+                 "etc/media_profiles.xml", "etc/media_codecs.xml", "etc/timelm-audio.load", "etc/audio_policy.conf", "bin/timelm-adb-session"):
         require((system/path).stat().st_size > 0, path)
     for path in ("bin/wpa_supplicant", "bin/servicemanager", "bin/surfaceflinger", "bin/timelm-adbd",
                  "bin/sdcard", "bin/app_process", "lib/egl/libGLES_android.so", "lib/libhardware_legacy.so",
                  "lib/libandroid_runtime.so", "lib/egl/libGLES.so",
-                 "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
+                 "lib/libstagefrighthw.so", "lib/hw/power.timelm.so", "lib/hw/gralloc.timelm.so", "lib/hw/hwcomposer.timelm.so", "lib/hw/lights.timelm.so", "lib/hw/sensors.timelm.so",
                  "lib/hw/camera.timelm.so", "lib/hw/bluetooth.default.so", "lib/hw/audio.primary.timelm.so", "lib/hw/audio_policy.default.so"):
         elf = (system/path).read_bytes()
         require(elf[:5] == b"\x7fELF\x01" and elf[18:20] == b"\x28\x00", path)
         if "/hw/" in path:
             require(b"HMI\0" in elf, "missing HAL descriptor "+path)
+    decoder = b'OMX.timelm.video.decoder.avc'
+    plugin = (system/"lib/libstagefrighthw.so").read_bytes()
+    require(b'createOMXPlugin\0' in plugin and decoder in plugin
+            and decoder in (system/"etc/media_codecs.xml").read_bytes(), "Venus OMX registration")
     camera = system/"etc/timelm-camera"
     worker = (camera/"worker").read_bytes()
     require(worker[:5] == b"\x7fELF\x02" and worker[18:20] == b"\xb7\0", "arm64 CamX worker")
@@ -82,6 +86,9 @@ def main():
     for path in ("init", "init.rc", "init.environ.rc", "sepolicy", "file_contexts", "fstab.timelm", "sbin/healthd", "ueventd.rc", "init.timelm.rc", "ueventd.timelm.rc",
                  "sbin/timelm_nodes", "bin/timelm-prepare", "bin/timelm-fs", "bin/timelm-data"):
         require(ramdisk[path][1] == (product/"root"/path).read_bytes(), path)
+    require(b"ro.adb.secure=1" in ramdisk["default.prop"][1].splitlines(), "USB ADB authentication")
+    require(b"service timelm_gadget " in ramdisk["init.usb.rc"][1], "configfs USB configuration")
+    require(b"timelm_qos_device" in ramdisk["sepolicy"][1], "device policy")
     require(b"androidboot.emmc\0" in ramdisk["init"][1], "init built with WANTS_EMMC_BOOT")
     require(b"on emmc-fs" in ramdisk["init.timelm.rc"][1], "emmc-fs trigger")
     require(b"service wpa_supplicant /system/bin/wpa_supplicant " in ramdisk["init.timelm.rc"][1],
