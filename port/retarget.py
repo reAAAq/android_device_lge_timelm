@@ -95,6 +95,32 @@ def theme_flag(root, table):
     context.write_text(text[:start] + body + text[end:])
 
 
+def action_bar_listeners(root):
+    # Holo activities may use the OPPO selection helpers too. Their
+    # platform bars do not expose OPPO animation listener interfaces.
+    lib = root / "oppo-framework.jar.out/smali/com/oppo"
+    bar = "Lcom/android/internal/app/OppoActionBarImpl;"
+    for name, register, count in (("util/OppoMultiSelectHelper", "v0", 1),
+                                  ("widget/OppoMultiChoiceAdapter", "v0", 2),
+                                  ("widget/OppoSearchViewAnim", "p1", 1)):
+        path = lib / (name + ".smali")
+        text = path.read_text()
+        cast = "    check-cast " + register + ", " + bar
+        if text.count(cast) != count:
+            raise ValueError("unexpected OPPO animation listeners in " + name)
+        # Each method already skips listeners for an absent action bar.
+        parts = text.split(".method ")
+        for i, method in enumerate(parts):
+            if cast not in method:
+                continue
+            if ":cond_0" not in method or method.count(cast) != 1:
+                raise ValueError("no listener fallback in " + name)
+            available = ("    instance-of v1, " + register + ", " + bar + "\n"
+                         "    if-eqz v1, :cond_0\n")
+            parts[i] = method.replace(cast, available + cast)
+        path.write_text(".method ".join(parts))
+
+
 def retarget(stage):
     root = stage / "smali"
     internal = "com/oppo/internal"
@@ -140,6 +166,7 @@ def retarget(stage):
             count += 1
     seekbar_resources(root)
     theme_flag(root, table)
+    action_bar_listeners(root)
     print("Updated", count, "classes using", len(ids), "mapped resource IDs")
     print("Symbols outside generated R.java", len(missing))
 
