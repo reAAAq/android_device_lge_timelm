@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from the test shell with CM7 property workspace, classpath and Probe APK.
+# Run from the test shell with KitKat property workspace, classpath and Probe APK.
 # Never force a kernel suspend, change a wake source or write the RTC directly.
 set -eu
 pkg=org.cyanogenmod.timelm.check

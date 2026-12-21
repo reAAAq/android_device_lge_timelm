@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run at the CM10.1 root inside the legacy build container.
+# Run at the CM11 root inside the legacy build container.
 set -eu
 case ${1:-storage} in
     storage) path=device/lge/timelm/tests/app; name=Probe; apk=timelm-check ;;
@@ -7,7 +7,7 @@ case ${1:-storage} in
     *) echo "Usage: $0 [storage|canvas]" >&2; exit 2 ;;
 esac
 tools=out/host/linux-x86
-sdk=prebuilts/sdk/17/android.jar
+sdk=prebuilts/sdk/19/android.jar
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes"

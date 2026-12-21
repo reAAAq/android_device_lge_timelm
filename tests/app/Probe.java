@@ -35,7 +35,7 @@ public final class Probe extends Service {
         if (!Environment.MEDIA_MOUNTED.equals(state)) throw new Exception("unmounted");
         File dir = new File(Environment.getExternalStorageDirectory(), "Music");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("directory");
-        final File wav = new File(dir, "Timelm-CM7-storage-check.wav");
+        final File wav = new File(dir, "Timelm-CM11-storage-check.wav");
         ByteBuffer buf = ByteBuffer.allocate(16044).order(ByteOrder.LITTLE_ENDIAN);
         buf.putInt(0x46464952).putInt(16036).putInt(0x45564157).putInt(0x20746d66);
         buf.putInt(16).putShort((short)1).putShort((short)1).putInt(8000);
@@ -82,7 +82,7 @@ public final class Probe extends Service {
             if ("alarm".equals(action)) {
                 long due = System.currentTimeMillis() + 10000;
                 Intent callback = new Intent(this, Probe.class).setAction("fired").putExtra("due", due);
-                ((AlarmManager)getSystemService(ALARM_SERVICE)).set(AlarmManager.RTC_WAKEUP, due,
+                ((AlarmManager)getSystemService(ALARM_SERVICE)).setExact(AlarmManager.RTC_WAKEUP, due,
                         PendingIntent.getService(this, 1, callback, PendingIntent.FLAG_UPDATE_CURRENT));
                 result("RTC_WAKEUP armed");
                 stopSelf();
