@@ -27,3 +27,20 @@ grep -qx ro.miui.ui.version.name=V6 build.prop
 grep -qx ro.product.mod_device=timelm build.prop
 sed -i -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
     -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' build.prop
+# The CM manifest includes unrelated unit test and CTS keys. Sign the
+# actual package set with the merged MiCode and product certificates.
+cd ..
+python - <<'PY'
+import os
+import re
+manifest = 'META/apkcerts.txt'
+certs = {}
+for line in open(manifest):
+    item = re.match(r'name="([^"]+)" ', line)
+    if item:
+        certs[item.group(1)] = line
+packages = set(f for _, _, files in os.walk('.') for f in files if f.endswith('.apk'))
+with open(manifest, 'w') as out:
+    for apk in sorted(packages):
+        out.write(certs[apk])
+PY
