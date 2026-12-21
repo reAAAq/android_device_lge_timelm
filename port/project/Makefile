@@ -22,7 +22,7 @@ timelm-metadata:
 	@cp recovery.fstab metadata/
 	@: >metadata/linkinfo.txt
 	@cd $(ZIP_DIR) && find system \( -type d -printf '%p/\n' \) -o \( ! -type d -print \) | LC_ALL=C sort | fs_config > ../../metadata/filesystem_config.txt
-	@for app in $(local-phone-apps); do \
+	@for app in $(local-phone-apps) BarcodeScanner; do \
 	  echo "name=\"$$app.apk\" certificate=\"PRESIGNED\" private_key=\"\""; \
 	done >metadata/apkcerts.txt
 	@echo 'name="framework-res.apk" certificate="build/target/product/security/platform.x509.pem" private_key="build/target/product/security/platform.pk8"' >>metadata/apkcerts.txt
