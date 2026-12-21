@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native init handles ueventd coldplug and owns the Android service lifecycle.
-on early-init
-    mkdir /mnt/shell 0700 shell shell
+on init
     mkdir /mnt/shell/emulated 0700 shell shell
     mkdir /storage/emulated 0555 root root
     mkdir /storage/sdcard1 0700 root root
