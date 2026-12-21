@@ -1,0 +1,18 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Boot the exact boot ramdisk and system image before preparing an A-slot OTA.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+stage=$(realpath "${1:?PatchROM workspace}")
+cd "$stage/images"
+sha256sum -c SHA256SUMS
+python3 -B "$here/check.py" system
+dd if=system.img of=vm-super.raw bs=1M seek=1 conv=sparse status=none
+"${TIMELM_VM:?path to the timelm ARM64 guest runner}" "$PWD" qemu=1 >vm.log 2>&1
+"$here/../tools/check-display-log" vm.log
+if grep -aqE 'Fatal signal [0-9]+|FATAL EXCEPTION IN SYSTEM PROCESS|Unable to construct file descriptor table|VM aborting|System server process .* has died' vm.log; then
+    echo 'VM framework failure' >&2
+    exit 1
+fi
+sha256sum -c SHA256SUMS
+cp SHA256SUMS validated
