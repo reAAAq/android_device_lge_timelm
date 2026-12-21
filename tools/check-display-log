@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 log=$1
+# A kernel can have CONFIG_SECURITY_SELINUX=y but omit the module from
+# its active LSM list. Check the observed mode in every guest run.
+if ! grep -aEq 'enforcing=1 old_enforcing=0|timelm SELinux enforcing=1' "$log"; then
+    echo 'FAIL missing SELinux enforcing confirmation' >&2
+    exit 1
+fi
 grep -aq 'PASS timelm boot completed' "$log"
 grep -aq 'PASS virtual RGBX8888 1080x2460 stride=1088 alternating' "$log"
 grep -aEq 'timelm HWC 1[.]2 software=[1-9][0-9]* .*failures=0' "$log"

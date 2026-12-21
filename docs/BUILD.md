@@ -79,9 +79,9 @@ python3 "$T/tools/split-ota.py" "$R" "$SOURCE_MANIFEST" "$R/timelm"
 ```
 
 Use the copy for filesystem normalization, VM boot testing and packaging.
-Pass `timelm.vmtest=1 qemu=1 androidboot.hardware=timelm androidboot.emmc=true`
+Pass `lsm=selinux timelm.vmtest=1 qemu=1 androidboot.hardware=timelm androidboot.emmc=true`
 to the ARM64 guest with the virtual block device at the verified system
-offset. The kernel needs ARM32 compatibility. KitKat selects its software
+offset. The guest needs ARM32 compatibility, SELinux and ext4 security labels. KitKat selects its software
 driver on the guest. Require `tools/check-display-log` and compare the
 hashes of boot, ramdisk, system and vendor before and after the VM run.
 Never pass the VM switches on the handset.
