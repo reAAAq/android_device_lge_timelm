@@ -21,7 +21,7 @@ for i in "${!args[@]}"; do
         String mode = android.os.SystemProperties.get("debug.timelm.hwui", "off");
         String app = android.app.ActivityThread.currentPackageName();
         if (app == null) return false;
-        boolean home = app.equals("com.cyanogenmod.trebuchet");
+        boolean home = app.equals("com.oppo.launcher");
         boolean ui = mode.equals("ui") || mode.equals("apps");
         boolean selected = uid == 1000 ? ui && app.equals("com.android.settings")
                 : mode.equals(Integer.toString(uid)) || mode.equals("apps")
