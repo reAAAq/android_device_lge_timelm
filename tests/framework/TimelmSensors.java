@@ -10,6 +10,7 @@ import android.os.Looper;
 public final class TimelmSensors implements SensorEventListener2 {
     private static final int[] TYPES = {1, 4, 2, 9, 5, 8};
     private final int[] flushed = new int[32];
+    private final int[] initialFlushes = new int[32];
     private final int[] counts = new int[32];
     private final long[] previous = new long[32];
     private final SensorManager manager = new android.hardware.SystemSensorManager(android.app.ActivityThread.systemMain().getSystemContext(), Looper.myLooper());
@@ -71,6 +72,9 @@ public final class TimelmSensors implements SensorEventListener2 {
         }
         new Handler().postDelayed(new Runnable() {
             public void run() {
+                // KitKat can flush a shared sensor when this client registers.
+                // Count only completions after this probe's own flush request.
+                System.arraycopy(flushed, 0, initialFlushes, 0, flushed.length);
                 if (!manager.flush(TimelmSensors.this)) failed = true;
             }
         }, 2000);
@@ -78,9 +82,11 @@ public final class TimelmSensors implements SensorEventListener2 {
             public void run() {
                 manager.unregisterListener(TimelmSensors.this);
                 for (int type : TYPES) {
-                    System.out.println("SensorManager type=" + type + " events=" + counts[type] + " flush=" + flushed[type]);
+                    int requested = flushed[type] - initialFlushes[type];
+                    System.out.println("SensorManager type=" + type + " events=" + counts[type]
+                            + " initialFlush=" + initialFlushes[type] + " flush=" + requested);
                     int minimum = type == 5 || type == 8 ? 1 : 5;
-                    if (counts[type] < minimum || flushed[type] != 1) failed = true;
+                    if (counts[type] < minimum || requested != 1) failed = true;
                     else System.out.println("Summary type=" + type + " magnitude=" +
                             magnitude(type) + " rmsDeviation=" + noise(type));
                 }
