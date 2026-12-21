@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
+import android.hardware.SensorEventListener2;
 import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
 
-/** Verify live API-17 callbacks without writing individual measurements. */
-public final class TimelmSensors implements SensorEventListener {
+/** Verify live API-19 callbacks and per-sensor flush completion without writing individual measurements. */
+public final class TimelmSensors implements SensorEventListener2 {
     private static final int[] TYPES = {1, 4, 2, 9, 5, 8};
+    private final int[] flushed = new int[32];
     private final int[] counts = new int[32];
     private final long[] previous = new long[32];
     private final SensorManager manager = new android.hardware.SystemSensorManager(android.app.ActivityThread.systemMain().getSystemContext(), Looper.myLooper());
@@ -26,6 +27,10 @@ public final class TimelmSensors implements SensorEventListener {
 
     private double noise(int type) {
         return Math.sqrt(scatter[type] / counts[type]);
+    }
+
+    public void onFlushCompleted(Sensor sensor) {
+        ++flushed[sensor.getType()];
     }
 
     public void onAccuracyChanged(Sensor sensor, int accuracy) {}
@@ -66,11 +71,16 @@ public final class TimelmSensors implements SensorEventListener {
         }
         new Handler().postDelayed(new Runnable() {
             public void run() {
+                if (!manager.flush(TimelmSensors.this)) failed = true;
+            }
+        }, 2000);
+        new Handler().postDelayed(new Runnable() {
+            public void run() {
                 manager.unregisterListener(TimelmSensors.this);
                 for (int type : TYPES) {
-                    System.out.println("SensorManager type=" + type + " events=" + counts[type]);
+                    System.out.println("SensorManager type=" + type + " events=" + counts[type] + " flush=" + flushed[type]);
                     int minimum = type == 5 || type == 8 ? 1 : 5;
-                    if (counts[type] < minimum) failed = true;
+                    if (counts[type] < minimum || flushed[type] != 1) failed = true;
                     else System.out.println("Summary type=" + type + " magnitude=" +
                             magnitude(type) + " rmsDeviation=" + noise(type));
                 }
