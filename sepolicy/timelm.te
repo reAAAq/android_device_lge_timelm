@@ -23,3 +23,8 @@ allow init timelm_configfs:file rw_file_perms;
 allow init timelm_configfs:lnk_file create_file_perms;
 allow adbd timelm_functionfs:dir search;
 allow adbd timelm_functionfs:file rw_file_perms;
+
+# The mountpoints exist on the boot rootfs before their backing volumes.
+allow { cache_file asec_apk_file } rootfs:filesystem associate;
+allow log_device devpts:filesystem associate;
+allow ueventd rootfs:file execute;
