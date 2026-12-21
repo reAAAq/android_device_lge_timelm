@@ -6,5 +6,13 @@ set -eu
 zip -q -0 update.zip boot.img
 make -j1 getsmali resource
 aapt dump resources out/oppo-framework-res.apk >out/oppo-resources.txt
+# Verify the compiled views used by VolumePanel, including the large layout.
+for folder in layout layout-sw720dp; do
+    aapt dump xmltree out/oppo-framework-res.apk "res/$folder/oppo_volume_adjust_item.xml" >"out/$folder.txt"
+    grep -Fq 'E: android.widget.OppoSeekBar ' "out/$folder.txt"
+    for id in 0xc02045e 0xc020423 0xc020424; do
+        grep -Fq "=@$id" "out/$folder.txt"
+    done
+done
 mv smali pristine
 ./customize
