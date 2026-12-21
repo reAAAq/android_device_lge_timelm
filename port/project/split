@@ -1,0 +1,16 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# MiCode ships the phone classes twice. Let the patched telephony-common
+# own them. Move CM implementations of the XHDPI extension classes to
+# framework_ext so add_miui_smail.sh can fill in only the missing classes.
+set -eu
+apktool -JXmx1024m d -f "$PORT_ROOT/miui/XHDPI/system/framework/framework_ext.jar" framework_ext.jar.out
+python - <<'PY'
+import os, shutil
+for root, dirs, files in os.walk("framework_ext.jar.out/smali"):
+    for name in files:
+        dst = os.path.join(root, name)
+        src = dst.replace("framework_ext.jar.out/", "framework.jar.out/", 1)
+        if os.path.isfile(src):
+            shutil.move(src, dst)
+PY
