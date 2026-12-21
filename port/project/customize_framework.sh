@@ -1,6 +1,16 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+if [ "$2" = out/android.policy ]; then
+    # add_miui_smail.sh has now supplied the vendor implementation.
+    impl=com/android/internal/policy/impl
+    grep -Fqx ".method public onScreenTurnedOn(L${impl}/KeyguardViewManager\$ShowListener;)V" \
+        "$2/smali/$impl/MiuiKeyguardViewMediator.smali" || {
+        echo "Missing MIUI keyguard screen-on callback" >&2
+        exit 1
+    }
+    exit 0
+fi
 [ "$2" = out/framework ] || exit 0
 python - <<'PY'
 import os

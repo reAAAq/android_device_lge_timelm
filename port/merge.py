@@ -324,8 +324,9 @@ def keyguard_wake(target):
     miui = impl + "MiuiKeyguardViewMediator;"
     field = "mKeyguardMediator:"
     notify = "onScreenTurnedOn(" + impl + "KeyguardViewManager$ShowListener;)V"
-    mediator = members((base / "MiuiKeyguardViewMediator.smali").read_text())
-    if ((".field", field + miui) not in policy or (".method", notify) not in mediator
+    # The vendor mediator is added later by PatchROM. Its method is
+    # checked in customize_framework.sh before android.policy is assembled.
+    if ((".field", field + miui) not in policy
             or field + miui not in policy[".method", "screenTurnedOff(I)V"]
             or wake.count(field + cm) != 3 or wake.count(cm + "->" + notify) != 2):
         raise ValueError("unexpected MIUI keyguard wake callback")
