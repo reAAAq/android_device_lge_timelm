@@ -13,8 +13,8 @@ exec bwrap --unshare-all --die-with-parent --ro-bind "${ROOTFS:?}" / \
  --ro-bind "$src/tools" /tmp/port/tools \
  --ro-bind "$src/miui" /tmp/port/miui \
  --bind "$st" /tmp/port/timelm \
- --ro-bind "$tree" /tmp/tree --clearenv --bind "$st/home" /home/admin \
+ --ro-bind "${PATCHROM_JDK:-$work/jdk8}" /opt/java --ro-bind "$tree" /tmp/tree --clearenv --bind "$st/home" /home/admin \
  --setenv HOME /home/admin --setenv USER timelm --setenv LANG C.UTF-8 --setenv LC_ALL C.UTF-8 \
- --setenv PATH /mnt/host/linux-x86/bin:/usr/lib/jvm/java-6-openjdk-amd64/bin:/usr/bin:/bin \
+ --setenv PATH /opt/java/bin:/mnt/host/linux-x86/bin:/usr/bin:/bin \
  --setenv LD_LIBRARY_PATH /mnt/host/linux-x86/lib --setenv PYTHONDONTWRITEBYTECODE 1 \
  --chdir /tmp/port /bin/bash -ec '. build/envsetup.sh -p timelm;cd timelm;export p=/mnt/target/product/timelm;exec /bin/bash -ec "$0"' "${2:?command}"
