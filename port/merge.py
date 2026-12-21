@@ -192,6 +192,23 @@ def activity_power(clean, target):
         dst.write_text(text[:where] + lookup + "\n\n" + text[where:])
 
 
+def oppo_resources(target):
+    # Delegate allocation to the same factory as the OPPO theme APIs.
+    path = target / "framework.jar.out/smali/android/app/ActivityThread.smali"
+    text = path.read_text()
+    start = text.index("    new-instance v12, Landroid/content/res/Resources;")
+    end = text.index(";)V", start) + 3
+    block = text[start:end]
+    if "invoke-direct {v12, v7, v9, v8, v0}" not in block:
+        raise ValueError("unexpected display resource lookup")
+    signature = block.split("-><init>")[1][:-1]
+    factory = ("    move-object/from16 v0, p4\n"
+               "    invoke-static {v7, v9, v8, v0}, Landroid/content/res/OppoClassFactory;"
+               "->newResources" + signature + "Landroid/content/res/Resources;\n"
+               "    move-result-object v12")
+    path.write_text(text.replace(block, factory, 1))
+
+
 if __name__ == "__main__":
     upstream, stage = map(Path, sys.argv[1:])
     clean = stage / "pristine"
@@ -207,6 +224,7 @@ if __name__ == "__main__":
         reconcile(folder.name, clean, target)
     settings_reader(clean, target)
     reconcile_cm(clean, target)
+    oppo_resources(target)
     activity_power(clean, target)
     policy_family(clean, target)
     if not counts[".method"] or not counts["changed"]:
