@@ -66,9 +66,12 @@ static unsigned uniform_size(GLuint program, GLint location)
             if (j && suffix) snprintf(suffix,cap+16-(suffix-s),"[%d]",j);
             if (glGetUniformLocation(program,s)!=location) continue;
             switch (type) {
-            case GL_BOOL_VEC2: case GL_FLOAT_VEC2: case GL_INT_VEC2: result=2; break;
-            case GL_BOOL_VEC3: case GL_FLOAT_VEC3: case GL_INT_VEC3: result=3; break;
-            case GL_BOOL_VEC4: case GL_FLOAT_VEC4: case GL_INT_VEC4:
+            case GL_FLOAT_MAT2x3: case GL_FLOAT_MAT3x2: result=6; break;
+            case GL_FLOAT_MAT2x4: case GL_FLOAT_MAT4x2: result=8; break;
+            case GL_FLOAT_MAT3x4: case GL_FLOAT_MAT4x3: result=12; break;
+            case GL_UNSIGNED_INT_VEC2: case GL_BOOL_VEC2: case GL_FLOAT_VEC2: case GL_INT_VEC2: result=2; break;
+            case GL_UNSIGNED_INT_VEC3: case GL_BOOL_VEC3: case GL_FLOAT_VEC3: case GL_INT_VEC3: result=3; break;
+            case GL_UNSIGNED_INT_VEC4: case GL_BOOL_VEC4: case GL_FLOAT_VEC4: case GL_INT_VEC4:
             case GL_FLOAT_MAT2: result=4; break;
             case GL_FLOAT_MAT3: result=9; break;
             case GL_FLOAT_MAT4: result=16; break;
@@ -145,6 +148,7 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
         if (a[2] > REGION) return 0;
         if (!a[0]) glGetProgramInfoLog(a[1],a[2],&len,(char *)out);
         else if (a[0]==1) glGetShaderInfoLog(a[1],a[2],&len,(char *)out);
+        else if (a[0]==3) glGetActiveUniformBlockName(a[1],a[3],a[2],&len,(char *)out);
         else glGetShaderSource(a[1],a[2],&len,(char *)out);
         r->value = len;
         r->bytes = a[2] ? len+1 : 0;
@@ -153,7 +157,8 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     case ACTIVE: {
         GLsizei len=0;
         if (a[2]>REGION-8) return 0;
-        if (a[3]) glGetActiveUniform(a[0],a[1],a[2],&len,(GLint *)out,(GLenum *)(out+4),(char *)out+8);
+        if (a[3]==2) glGetTransformFeedbackVarying(a[0],a[1],a[2],&len,(GLsizei *)out,(GLenum *)(out+4),(char *)out+8);
+        else if (a[3]) glGetActiveUniform(a[0],a[1],a[2],&len,(GLint *)out,(GLenum *)(out+4),(char *)out+8);
         else glGetActiveAttrib(a[0],a[1],a[2],&len,(GLint *)out,(GLenum *)(out+4),(char *)out+8);
         r->value=len;
         r->bytes=8+(a[2] ? len+1 : 0);
@@ -172,7 +177,8 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
         break;
     case GET_UNIFORM:
         r->bytes=uniform_size(a[0],a[1]);
-        if (a[2]) glGetUniformfv(a[0],a[1],(GLfloat *)out);
+        if (a[2]==2) glGetUniformuiv(a[0],a[1],(GLuint *)out);
+        else if (a[2]) glGetUniformfv(a[0],a[1],(GLfloat *)out);
         else glGetUniformiv(a[0],a[1],(GLint *)out);
         break;
     case BINARY:
@@ -183,6 +189,8 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     case GET_LOCATION:
         if (!size || data[size-1]) return 0;
         if (cmd->op == ATTRIBUTE) glBindAttribLocation(a[0],a[1],(const char *)data);
+        else if (a[1]==2) r->value=glGetFragDataLocation(a[0],(const char *)data);
+        else if (a[1]==3) r->value=glGetUniformBlockIndex(a[0],(const char *)data);
         else if (a[1]) r->value = glGetUniformLocation(a[0],(const char *)data);
         else r->value = glGetAttribLocation(a[0],(const char *)data);
         break;
