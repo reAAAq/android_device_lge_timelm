@@ -87,6 +87,35 @@ def location_policy():
     path.write_text(once(text, old, new))
 
 
+def wallpaper_dimensions():
+    # MIUI requests a 5412-pixel panorama on timelm. Use the display's
+    # long edge as the backing limit in both orientations. ImageWallpaper
+    # can still pan by 1380 pixels in portrait and fill the landscape panel.
+    path = Path("services.jar.out/smali/com/android/server/WallpaperManagerService.smali")
+    service = "Lcom/android/server/WallpaperManagerService;"
+    data = service[:-1] + "$WallpaperData;"
+    text = path.read_text()
+    # The stock loader already raises each dimension to the long edge.
+    # Reset oversize hints from an existing profile there as well, before
+    # the first engine is attached. Never resize the user's wallpaper file.
+    for field, label in (("width", "cond_7"), ("height", "cond_8")):
+        read = f"iget v13, v12, {data}->{field}:I\n\n    "
+        text = once(text, read + "if-ge v13, v1, :" + label,
+                    read + "if-eq v13, v1, :" + label)
+    # Cap new suggestions after the stock checks and orientation minima,
+    # before testing for changes, saving settings or notifying the engine.
+    anchor = "move-result p2\n\n    .line 665\n    iget v3, v2, " + data + "->width:I"
+    cap = """move-result p2
+
+    invoke-direct {p0}, Lcom/android/server/WallpaperManagerService;->getMaximumSizeDimension()I
+    move-result v3
+    invoke-static {p1, v3}, Ljava/lang/Math;->min(II)I
+    move-result p1
+    invoke-static {p2, v3}, Ljava/lang/Math;->min(II)I
+    """
+    path.write_text(once(text, anchor, cap + anchor))
+
+
 def launcher_animation():
     # The MiCode device overlay predates MiuiHome's icon animation API.
     # Import the KitKat adapter from the pinned MIUI 7 framework.
@@ -212,3 +241,4 @@ if __name__ == "__main__":
     location_policy()
     activity_access()
     launcher_animation()
+    wallpaper_dimensions()
