@@ -10,6 +10,8 @@
 
 static EGLDisplay display;
 static EGLContext contexts[SLOTS];
+static int es3;
+int es3_context(void) { return es3; }
 static EGLSurface surfaces[SLOTS];
 static EGLConfig configs[SLOTS];
 static EGLConfig formats[SLOTS];
@@ -247,6 +249,11 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
             (a[0] && !surfaces[a[0]]) || (a[1] && !surfaces[a[1]]) ||
             (a[2] && !contexts[a[2]])) return 0;
         r->value = eglMakeCurrent(display, surfaces[a[0]], surfaces[a[1]], contexts[a[2]]);
+        if (r->value) {
+            EGLint version=0;
+            if (a[2]) eglQueryContext(display,contexts[a[2]],EGL_CONTEXT_CLIENT_VERSION,&version);
+            es3=version>=3;
+        }
         break;
     case DESTROY_CTX:
         if (a[0] >= SLOTS) return 0;

@@ -30,6 +30,7 @@ struct mapping {
 struct client {
     struct mapping *maps;
     unsigned vao, saved_ebo, pbo_in, pbo_out;
+    struct pixel_store input, output;
     char *extension_list;
     const char *extensions[64];
     unsigned extension_count;
@@ -110,6 +111,16 @@ static unsigned buffer_name(GLenum target)
 }
 static void alignment(GLenum name, GLint value)
 {
+    if (value>=0) switch (name) {
+    case GL_PACK_ROW_LENGTH: state->output.row=value; break;
+    case GL_PACK_SKIP_ROWS: state->output.y=value; break;
+    case GL_PACK_SKIP_PIXELS: state->output.x=value; break;
+    case GL_UNPACK_ROW_LENGTH: state->input.row=value; break;
+    case GL_UNPACK_SKIP_ROWS: state->input.y=value; break;
+    case GL_UNPACK_SKIP_PIXELS: state->input.x=value; break;
+    case GL_UNPACK_IMAGE_HEIGHT: state->input.height=value; break;
+    case GL_UNPACK_SKIP_IMAGES: state->input.z=value; break;
+    }
     if (value != 1 && value != 2 && value != 4 && value != 8) return;
     if (name == GL_PACK_ALIGNMENT) state->pack = value;
     if (name == GL_UNPACK_ALIGNMENT) state->unpack = value;
@@ -437,7 +448,12 @@ static void upload_texture(GLenum t, GLint level, GLint internal, GLint x, GLint
 {
     const unsigned limit = REGION - sizeof(struct command);
     unsigned align = state->unpack;
-    uint32_t size = image_bytes(w,h,f,type,align);
+    if (state->pbo_in) {
+        enqueue(UPLOAD,ARGS(t,level,sub ? x : internal,w,h,sub ? y : border,f,type,sub,align,
+                            1,(uintptr_t)p),NULL,0);
+        return;
+    }
+    uint32_t size=span(&state->input,w,h,1,f,type,align,0);
     if (size == UINT32_MAX || (sub && size && !p)) {
         fail_gl(GL_INVALID_VALUE);
         return;
@@ -449,7 +465,7 @@ static void upload_texture(GLenum t, GLint level, GLint internal, GLint x, GLint
     }
     uint32_t row = image_bytes(w,1,f,type,align);
     uint32_t pitch = (row + align - 1) & ~(align - 1);
-    if (!pitch || pitch > limit || x < 0 || y < 0 || y > INT32_MAX-(h-1) || border) {
+    if (state->input.row || state->input.x || state->input.y || !pitch || pitch > limit || x < 0 || y < 0 || y > INT32_MAX-(h-1) || border) {
         fail_gl(GL_INVALID_VALUE);
         return;
     }
@@ -482,8 +498,25 @@ void glTexSubImage2D(GLenum t, GLint level, GLint x, GLint y, GLsizei w, GLsizei
 void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type, void *p)
 {
     GL_GUARD();
-    uint32_t n = image_bytes(w,h,f,type,state->pack);
+    if (state->pbo_out) {
+        enqueue(READ_PIXELS,ARGS(x,y,w,h,f,type,state->pack,1,(uintptr_t)p),NULL,0);
+        return;
+    }
+    uint32_t n=span(&state->output,w,h,1,f,type,state->pack,0);
     if (!p || n == UINT32_MAX) { fail_gl(GL_INVALID_VALUE); return; }
+    if (state->output.row || state->output.x || state->output.y) {
+        if (n>REGION) { fail_gl(GL_OUT_OF_MEMORY); return; }
+        call(READ_PIXELS,ARGS(x,y,w,h,f,type,state->pack),NULL,0);
+        if (answer.bytes!=n) { fail_gl(GL_INVALID_OPERATION); return; }
+        unsigned bpp=image_bytes(1,1,f,type,1);
+        unsigned row=state->output.row ? state->output.row : (unsigned)w;
+        unsigned pitch=(bpp*row+state->pack-1)&~(state->pack-1);
+        for (int i=0;i<h;i++) {
+            size_t off=(state->output.y+i)*pitch+state->output.x*bpp;
+            memcpy((uint8_t *)p+off,output+off,w*bpp);
+        }
+        return;
+    }
     /* The 1088 x 2460 RGBA capture exceeds our shared reply area.
      * Keep GL_PACK_ALIGNMENT between batches, without padding the final row. */
     GLsizei rows = h;

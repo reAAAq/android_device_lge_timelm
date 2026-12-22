@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Fail when either CM7 GLES header gains an unimplemented public entry point."""
+"""Fail when the KitKat GLES header gains an unimplemented public entry point."""
 from pathlib import Path
 import re
 from subprocess import check_output
@@ -9,7 +9,7 @@ import sys
 include, build = map(Path, sys.argv[1:])
 lib = build / "libGLES_timelm.so"
 defined = check_output(["nm", "-D", "--defined-only", lib], text=True)
-for api in ("GLES/gl.h", "GLES2/gl2.h"):
+for api in ("GLES/gl.h", "GLES2/gl2.h", "GLES3/gl3.h"):
     expected = set(re.findall(r"GL_APIENTRY\s+(gl\w+)\s*\(", (include / api).read_text()))
     missing = expected.difference(defined.split())
     if not expected or missing:

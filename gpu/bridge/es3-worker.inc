@@ -114,3 +114,22 @@ case PROGRAM_BINARY:
         r->bytes=n;
     }
     break;
+case TEX_VOLUME: {
+    if (!es3_context()) return 0;
+    unsigned mode=a[10]&3;
+    const void *p=size ? data : NULL;
+    if (a[10]&4) {
+        if (!has_buffer(GL_PIXEL_UNPACK_BUFFER_BINDING)) return 0;
+        p=(const void *)(uintptr_t)a[11];
+    } else if (size || (mode&1)) {
+        unsigned expected=(mode&2) ? a[9] : pixel_span(0,a[5],a[6],a[7],a[8],a[9],a[11],1);
+        if (expected!=size) return 0;
+    }
+    switch (mode) {
+    case 0: glTexImage3D(a[0],a[1],a[2],a[5],a[6],a[7],a[3],a[8],a[9],p); break;
+    case 1: glTexSubImage3D(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],p); break;
+    case 2: glCompressedTexImage3D(a[0],a[1],a[2],a[5],a[6],a[7],a[3],a[9],p); break;
+    case 3: glCompressedTexSubImage3D(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],p); break;
+    }
+    break;
+}
