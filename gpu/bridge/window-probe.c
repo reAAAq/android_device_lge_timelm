@@ -69,6 +69,35 @@ static struct ANativeWindow win={
     .common={.magic=ANDROID_NATIVE_WINDOW_MAGIC,.version=sizeof(struct ANativeWindow),.incRef=inc,.decRef=dec},
     .query=query,.perform=perform,.dequeueBuffer=dequeue,.queueBuffer=consume,.cancelBuffer=cancel,
 };
+static void sync_api(EGLDisplay d)
+{
+    PFNEGLCREATESYNCKHRPROC create=(void *)eglGetProcAddress("eglCreateSyncKHR");
+    PFNEGLDESTROYSYNCKHRPROC destroy=(void *)eglGetProcAddress("eglDestroySyncKHR");
+    PFNEGLCLIENTWAITSYNCKHRPROC client=(void *)eglGetProcAddress("eglClientWaitSyncKHR");
+    PFNEGLWAITSYNCKHRPROC wait=(void *)eglGetProcAddress("eglWaitSyncKHR");
+    PFNEGLGETSYNCATTRIBKHRPROC get=(void *)eglGetProcAddress("eglGetSyncAttribKHR");
+    PFNEGLDUPNATIVEFENCEFDANDROIDPROC copy=(void *)eglGetProcAddress("eglDupNativeFenceFDANDROID");
+    CHECK(create && destroy && client && wait && get && copy);
+    CHECK(strstr(eglQueryString(d,EGL_EXTENSIONS),"EGL_ANDROID_native_fence_sync"));
+    glClear(GL_COLOR_BUFFER_BIT);
+    EGLSyncKHR fence=create(d,EGL_SYNC_NATIVE_FENCE_ANDROID,NULL);
+    CHECK(fence);
+    int fd=copy(d,fence);
+    CHECK(fd>=0 && destroy(d,fence));
+    EGLint status;
+    CHECK(!get(d,fence,EGL_SYNC_STATUS_KHR,&status) && eglGetError()==EGL_BAD_PARAMETER);
+    EGLint attrs[]={EGL_SYNC_NATIVE_FENCE_FD_ANDROID,fd,EGL_NONE};
+    EGLSyncKHR imported=create(d,EGL_SYNC_NATIVE_FENCE_ANDROID,attrs);
+    CHECK(imported && wait(d,imported,0));
+    CHECK(client(d,imported,0,2000000000ULL)==EGL_CONDITION_SATISFIED_KHR);
+    CHECK(get(d,imported,EGL_SYNC_STATUS_KHR,&status) && status==EGL_SIGNALED_KHR);
+    CHECK(destroy(d,imported) && fcntl(fd,F_GETFD)<0);
+    EGLSyncKHR khr=create(d,EGL_SYNC_FENCE_KHR,NULL);
+    CHECK(khr && client(d,khr,EGL_SYNC_FLUSH_COMMANDS_BIT_KHR,2000000000ULL)==EGL_CONDITION_SATISFIED_KHR);
+    CHECK(destroy(d,khr));
+    puts("PASS EGL native fence export, reimport, GPU wait, client wait and KHR fence");
+}
+
 int main(void)
 {
     int ion=open("/dev/ion",O_RDWR);
@@ -96,6 +125,7 @@ int main(void)
     EGLContext ctx=eglCreateContext(d,cfg,NULL,api);
     EGLSurface s=eglCreateWindowSurface(d,cfg,&win,NULL);
     CHECK(s && ctx && eglMakeCurrent(d,s,s,ctx));
+    sync_api(d);
     for (int i=0;i<180;i++) {
         glClearColor(i%2,1,0,1);
         glClear(GL_COLOR_BUFFER_BIT);
