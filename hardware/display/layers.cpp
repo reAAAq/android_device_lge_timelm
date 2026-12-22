@@ -111,17 +111,18 @@ bool covered(const Slice *s, int n) {
 }
 
 // At the end of an activity zoom, SurfaceFlinger subtracts the opaque
-// window from the workspace and wallpaper. A full-panel underlay still
-// gives the same result if higher opaque planes cover every missing pixel.
+// window from the workspace and wallpaper. MIUI ends both underlays at
+// the navigation bar. Extend each to its own frame only if opaque planes
+// above it cover every missing pixel, including the rest of the panel.
 bool canFillPanel(const hwc_layer_t &l, const Slice *above, int count) {
     const hwc_rect_t &f=l.displayFrame;
     const hwc_region_t &v=l.visibleRegionScreen;
-    if (f.left || f.top || f.right!=WIDTH || f.bottom!=HEIGHT ||
+    if (f.left || f.top || f.right!=WIDTH || f.bottom<=0 || f.bottom>HEIGHT ||
         l.transform || l.flags || !v.rects || v.numRects<2 || v.numRects>4 ||
         count<1 || count>=MAX_LAYERS) return false;
     Slice pieces[4+MAX_LAYERS]={};
     for (size_t i=0;i<v.numRects;++i) {
-        if (!inside(v.rects[i],WIDTH,HEIGHT)) return false;
+        if (!inside(v.rects[i],WIDTH,f.bottom)) return false;
         pieces[i].frame=v.rects[i];
         pieces[i].alpha=255;
         pieces[i].blend=HWC_BLENDING_NONE;
