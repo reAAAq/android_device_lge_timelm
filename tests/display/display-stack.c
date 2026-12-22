@@ -18,6 +18,7 @@ static const char *const names[]={
     "SRC_X","SRC_Y","SRC_W","SRC_H","alpha","zpos","blend_op"
 };
 enum { FIELDS=sizeof(names)/sizeof(names[0]) };
+enum { FB=0, CRTC=1, DST_W=4, DST_H=5, SRC_W=8, SRC_H=9 };
 struct plane {
     uint32_t id, property[FIELDS], index[FIELDS];
 };
@@ -93,6 +94,15 @@ int main(int argc,char **argv)
             for (int i=0;i<n;i++)
                 if (memcmp(visible.v[i],current.v[i],sizeof(current.v[i]))) mask|=1u<<i;
             printf("F %lld %lld %u %lld\n",seen,last ? seen-last : 0,mask,worst);
+            // Report the active scaler separately. Taps, delayed status
+            // bar redraws and an actual zoom can all change the same pipe.
+            for (int i=0;i<n;i++) {
+                const uint64_t *v=current.v[i];
+                if (!(mask & (1u<<i)) || !v[FB] || !v[CRTC]) continue;
+                if (v[SRC_W]!=(v[DST_W]<<16) || v[SRC_H]!=(v[DST_H]<<16))
+                    printf("Z %lld %u %u %u\n",seen,planes[i].id,
+                           (unsigned)v[DST_W],(unsigned)v[DST_H]);
+            }
             visible=current;
             last=seen;
             worst=0;
