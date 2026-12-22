@@ -426,7 +426,7 @@ checks successful window submissions and camera release on Back.
 After testing both entries check the system log for delayed pause errors
 and try one screen-off and wake cycle.
 
-### MIUI 6 startup
+### MIUI 7 startup
 
 Run `tests/miui-smoke` with the Android shell after boot and telephony
 service registration. A normal engineering shell with access to dumpsys

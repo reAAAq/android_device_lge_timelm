@@ -1,7 +1,8 @@
-# LG V60 ThinQ (timelm) · MIUI 6
+# LG V60 ThinQ (timelm) · MIUI 7
 
 Android 4.4.4 (API 19), based on the [CM11 device tree](https://github.com/reAAAq/android_device_lge_timelm/tree/3f3d0aaa2a953cdec936a0fdc373f463c74c50b7)
-and MiCode PatchROM. Follow the [MIUI build and installation guide](docs/MIUI6.md)
+with the [MIUI 6 device changes](https://github.com/reAAAq/android_device_lge_timelm/tree/7067b29fba384291a06c3bb7d8ea505c42d5d030)
+and MiCode PatchROM. Follow the [MIUI build and installation guide](docs/MIUI7.md)
 for this branch. The reference phone is a Timelm LAO rev 1.02 on slot A.
 MIUI has separate data and cache directories. The guides below describe
 the underlying CM11 port and its hardware tests.
@@ -37,6 +38,6 @@ runs the 32-bit Android userspace and the device-specific workers.
 
 ## Installation
 
-Use the [MIUI split package](docs/MIUI6.md) for boot, system and vendor.
+Use the [MIUI split package](docs/MIUI7.md) for boot, system and vendor.
 The generated userdata image is a host test fixture. Keep it off the device.
 Hardware binaries, private keys and build outputs stay outside this repository.
