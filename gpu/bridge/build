@@ -52,6 +52,7 @@ probe cm7-es2 -DES=2 /mnt/probes/gles.c
 probe cm7-load /mnt/bridge/load.c
 probe cm7-lifecycle /mnt/bridge/lifecycle.c
 probe cm7-threads /mnt/bridge/threads.c
+probe cm7-es3 /mnt/bridge/es3.c
 BUILD
 file "$bin"/{cm7-*,timelm-gpud,libGLES_timelm.so}
 python3 "$base/symbols.py" "$CM11/frameworks/native/opengl/include" "$bin"
