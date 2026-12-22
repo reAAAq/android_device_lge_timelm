@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "wire.h"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"ES3 %d: %s GL=%x EGL=%x\n",__LINE__,#x,glGetError(),eglGetError()); exit(1); } } while (0)
 static GLuint shader(GLenum t,const char *source)
 {
@@ -106,6 +107,22 @@ int main(void)
     glDeleteTextures(1,&block);
     puts("PASS ETC2 compressed texture with zero and nonzero PBO offsets");
     glDeleteVertexArrays(1,&vao);
+    enum { LARGE=12*1024*1024, EDGE=REGION-sizeof(struct command) };
+    GLubyte *mesh=malloc(LARGE);
+    CHECK(mesh);
+    for (int i=0;i<LARGE;i++) mesh[i]=(i*17+11)&255;
+    glBindBuffer(GL_ARRAY_BUFFER,buf);
+    glBufferData(GL_ARRAY_BUFFER,LARGE,mesh,GL_STATIC_DRAW);
+    GLubyte *slice=glMapBufferRange(GL_ARRAY_BUFFER,EDGE-64,128,GL_MAP_READ_BIT);
+    CHECK(slice && !memcmp(slice,mesh+EDGE-64,128));
+    CHECK(glUnmapBuffer(GL_ARRAY_BUFFER));
+    glBufferSubData(GL_ARRAY_BUFFER,4,LARGE-4,mesh);
+    slice=glMapBufferRange(GL_ARRAY_BUFFER,LARGE-64,64,GL_MAP_READ_BIT);
+    CHECK(slice && !memcmp(slice,mesh+LARGE-68,64));
+    CHECK(glUnmapBuffer(GL_ARRAY_BUFFER));
+    glDeleteBuffers(1,&buf);
+    free(mesh);
+    puts("PASS 12 MiB vertex store, split subdata and mapped boundary checks");
     CHECK(!glGetError());
     CHECK(eglReleaseThread() && eglDestroyContext(d,c) && eglDestroySurface(d,s) && eglTerminate(d));
     puts("PASS ES3 GLSL300, VAO, map, instancing, sync, 3D texture and PBO pixel");

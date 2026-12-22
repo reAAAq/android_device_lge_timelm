@@ -388,7 +388,7 @@ static void indexed(GLenum mode, GLsizei count, GLenum type, const void *indices
 {
     unsigned stride = width(type), max = 0;
     if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT && type != 0x1405) ||
-        (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
+        (!state->ebo && (unsigned)count > (REGION-sizeof(struct command))/stride)) { fail_gl(GL_INVALID_VALUE); return; }
     if (!count) return;
     const uint8_t *source=indices;
     if (state->ebo) {
@@ -397,7 +397,7 @@ static void indexed(GLenum mode, GLsizei count, GLenum type, const void *indices
             if (!state->array[i].enabled || state->array[i].buffer) continue;
             struct elements *v=*find_indices(state->ebo);
             uintptr_t offset=(uintptr_t)indices;
-            if (!v || offset>v->valid || count*stride>v->valid-offset) {
+            if (!v || offset>v->valid || (uint64_t)count*stride>v->valid-offset) {
                 fail_gl(GL_INVALID_OPERATION);
                 return;
             }
@@ -423,6 +423,22 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
     GL_GUARD();
     indexed(mode,count,type,indices,0,0,0);
 }
+/* Keep the fast single-command upload for ordinary meshes. Large game
+ * buffers cross the shared region as bounded subranges of one GL store. */
+static void buffer_write(GLenum t,GLintptr offset,GLsizeiptr n,const void *p)
+{
+    const unsigned limit=REGION-sizeof(struct command);
+    for (unsigned i=0;i<(unsigned)n;) {
+        unsigned size=(unsigned)n-i;
+        if (size>limit) size=limit;
+        if (!queue(BUFFER,ARGS(t,size,offset+i,1),(const uint8_t *)p+i,size)) {
+            fail_gl(GL_OUT_OF_MEMORY);
+            return;
+        }
+        i+=size;
+    }
+}
+
 void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
 {
     GL_GUARD();
@@ -442,18 +458,22 @@ void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
             state->mirrored+=sizeof(*v)+n;
         }
     }
-    enqueue(BUFFER,ARGS(t,n,usage,0),p,p ? n : 0);
+    if (p && (unsigned)n>REGION-sizeof(struct command)) {
+        if (!queue(BUFFER,ARGS(t,n,usage,0),NULL,0)) { fail_gl(GL_OUT_OF_MEMORY); return; }
+        buffer_write(t,0,n,p);
+    } else enqueue(BUFFER,ARGS(t,n,usage,0),p,p ? n : 0);
 }
 void glBufferSubData(GLenum t, GLintptr off, GLsizeiptr n, const void *p)
 {
     GL_GUARD();
-    if (off < 0 || n < 0 || (n && !p)) { fail_gl(GL_INVALID_VALUE); return; }
+    if (off < 0 || n < 0 || off>INT32_MAX-n || (n && !p)) { fail_gl(GL_INVALID_VALUE); return; }
     struct elements *v=*find_indices(buffer_name(t));
     if (v && n && (unsigned)off<=v->valid && (unsigned)n<=v->size-off) {
         memcpy(v->bytes+off,p,n);
         if ((unsigned)(off+n)>v->valid) v->valid=off+n;
     }
-    enqueue(BUFFER,ARGS(t,n,off,1),p,n);
+    if ((unsigned)n>REGION-sizeof(struct command)) buffer_write(t,off,n,p);
+    else enqueue(BUFFER,ARGS(t,n,off,1),p,n);
 }
 /* A full MIUI wallpaper can exceed the command area. Allocate the level
  * once, then send whole rows with the original GL_UNPACK_ALIGNMENT. */
