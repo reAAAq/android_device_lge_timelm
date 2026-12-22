@@ -122,8 +122,38 @@ static void checkOcclusion() {
     assert(!canFillPanel(l,&s,1));
 }
 
+static void checkMiuiZoom() {
+    hwc_rect_t areas[]={{0,0,WIDTH,2316}, {0,0,WIDTH,2316}, {2,83,1040,2297},
+                        {911,1341,1061,1491}, {0,0,WIDTH,60}, {0,2316,WIDTH,HEIGHT}};
+    timelm::Slice s[6]={};
+    for (int i=0;i<6;i++) {
+        s[i].frame=areas[i];
+        s[i].alpha=255;
+        s[i].blend=(i==0 || i==2 || i==5) ? HWC_BLENDING_NONE : HWC_BLENDING_PREMULT;
+    }
+    assert(planStack(s,6));
+    assert(s[1].blend==HWC_BLENDING_PREMULT);
+    hwc_rect_t visible[]={{0,0,WIDTH,83},{0,83,2,2297},
+                          {1040,83,WIDTH,2297},{0,2297,WIDTH,2316}};
+    hwc_layer_t l={};
+    l.displayFrame=areas[1];
+    l.visibleRegionScreen.numRects=4;
+    l.visibleRegionScreen.rects=visible;
+    assert(canFillPanel(l,s+2,4));
+    assert(canFillPanel(l,s+1,5));
+    s[2].alpha=254;
+    assert(!canFillPanel(l,s+2,4));
+    s[2].alpha=255;
+    ++s[5].frame.top;
+    assert(!canFillPanel(l,s+2,4));
+    --s[5].frame.top;
+    ++visible[3].bottom;
+    assert(!canFillPanel(l,s+2,4));
+}
+
 int main() {
     checkOcclusion();
+    checkMiuiZoom();
     assert(timelm::panoramic(1920,HEIGHT));
     assert(timelm::panoramic(HEIGHT,1920));
     assert(!timelm::panoramic(WIDTH,HEIGHT));
