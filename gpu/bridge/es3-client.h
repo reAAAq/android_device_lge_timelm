@@ -263,3 +263,45 @@ void glGetProgramBinary(GLuint p,GLsizei n,GLsizei *len,GLenum *format,void *dat
     if (format) *format=answer.value;
     if (answer.bytes && answer.bytes<=(unsigned)n) memcpy(data,output,answer.bytes);
 }
+
+/* Keep the pointer or PBO offset in word 11. A compressed transfer
+ * carries its byte count instead of an element type. */
+static void volume(uint32_t *args,const void *p)
+{
+    unsigned mode=args[10];
+    if (state->pbo_in) {
+        args[10]|=4;
+        args[11]=(uintptr_t)p;
+        enqueue(TEX_VOLUME,args,NULL,0);
+        return;
+    }
+    unsigned size=(mode&2) ? args[9] : span(&state->input,args[5],args[6],args[7],
+                                             args[8],args[9],state->unpack,1);
+    if (size==UINT32_MAX || ((mode&1) && size && !p)) { fail_gl(GL_INVALID_VALUE); return; }
+    args[11]=state->unpack;
+    enqueue(TEX_VOLUME,args,p,p ? size : 0);
+}
+void glTexImage3D(GLenum t,GLint level,GLint internal,GLsizei w,GLsizei h,GLsizei d,
+                  GLint border,GLenum f,GLenum type,const void *p)
+{
+    GL_GUARD();
+    volume(ARGS(t,level,internal,border,0,w,h,d,f,type,0),p);
+}
+void glTexSubImage3D(GLenum t,GLint level,GLint x,GLint y,GLint z,GLsizei w,GLsizei h,GLsizei d,
+                     GLenum f,GLenum type,const void *p)
+{
+    GL_GUARD();
+    volume(ARGS(t,level,x,y,z,w,h,d,f,type,1),p);
+}
+void glCompressedTexImage3D(GLenum t,GLint level,GLenum internal,GLsizei w,GLsizei h,GLsizei d,
+                            GLint border,GLsizei bytes,const void *p)
+{
+    GL_GUARD();
+    volume(ARGS(t,level,internal,border,0,w,h,d,0,bytes,2),p);
+}
+void glCompressedTexSubImage3D(GLenum t,GLint level,GLint x,GLint y,GLint z,GLsizei w,GLsizei h,
+                               GLsizei d,GLenum f,GLsizei bytes,const void *p)
+{
+    GL_GUARD();
+    volume(ARGS(t,level,x,y,z,w,h,d,f,bytes,3),p);
+}

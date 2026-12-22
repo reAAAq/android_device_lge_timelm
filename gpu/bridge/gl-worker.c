@@ -92,6 +92,26 @@ static unsigned worker_count(GLenum p)
     glGetIntegerv(p==0x86a3 ? 0x86a2 : p==0x8df8 ? 0x8df9 : 0x87fe,&n);
     return n>0 && n<4096 ? (unsigned)n : 0;
 }
+extern int es3_context(void);
+static int has_buffer(GLenum binding)
+{
+    GLint value=0;
+    glGetIntegerv(binding,&value);
+    return value!=0;
+}
+static uint32_t pixel_span(int pack,int w,int h,int d,GLenum format,GLenum type,unsigned alignment,int volume)
+{
+    if (!es3_context()) return image_bytes(w,h,format,type,alignment);
+    struct pixel_store p={0};
+    glGetIntegerv(pack ? GL_PACK_ROW_LENGTH : GL_UNPACK_ROW_LENGTH,(GLint *)&p.row);
+    glGetIntegerv(pack ? GL_PACK_SKIP_PIXELS : GL_UNPACK_SKIP_PIXELS,(GLint *)&p.x);
+    glGetIntegerv(pack ? GL_PACK_SKIP_ROWS : GL_UNPACK_SKIP_ROWS,(GLint *)&p.y);
+    if (volume) {
+        glGetIntegerv(GL_UNPACK_IMAGE_HEIGHT,(GLint *)&p.height);
+        glGetIntegerv(GL_UNPACK_SKIP_IMAGES,(GLint *)&p.z);
+    }
+    return span(&p,w,h,d,format,type,alignment,volume);
+}
 int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
 {
     const uint32_t *a = cmd->a;
@@ -127,13 +147,21 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
         if (a[3]) glBufferSubData(a[0],a[2],a[1],data);
         else glBufferData(a[0],a[1],size ? data : NULL,a[2]);
         break;
-    case UPLOAD:
-        if ((size || a[8]) && size != image_bytes(a[3],a[4],a[6],a[7],a[9])) return 0;
-        if (a[8]) glTexSubImage2D(a[0],a[1],a[2],a[5],a[3],a[4],a[6],a[7],data);
-        else glTexImage2D(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],size ? data : NULL);
+    case UPLOAD: {
+        if (a[10] && !has_buffer(GL_PIXEL_UNPACK_BUFFER_BINDING)) return 0;
+        if (!a[10] && (size || a[8]) && size!=pixel_span(0,a[3],a[4],1,a[6],a[7],a[9],0)) return 0;
+        const void *ptr=a[10] ? (const void *)(uintptr_t)a[11] : size ? data : NULL;
+        if (a[8]) glTexSubImage2D(a[0],a[1],a[2],a[5],a[3],a[4],a[6],a[7],ptr);
+        else glTexImage2D(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],ptr);
         break;
+    }
     case READ_PIXELS:
-        r->bytes = image_bytes(a[2],a[3],a[4],a[5],a[6]);
+        if (a[7]) {
+            if (!has_buffer(GL_PIXEL_PACK_BUFFER_BINDING)) return 0;
+            glReadPixels(a[0],a[1],a[2],a[3],a[4],a[5],(void *)(uintptr_t)a[8]);
+            break;
+        }
+        r->bytes = pixel_span(1,a[2],a[3],1,a[4],a[5],a[6],0);
         if (r->bytes > REGION) return 0;
         glReadPixels(a[0],a[1],a[2],a[3],a[4],a[5],out);
         break;
