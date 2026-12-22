@@ -13,3 +13,5 @@ struct native_frame {
 int import_frame(struct native_frame *, EGLDisplay, EGLConfig, int, int, int, int);
 int finish_frame(struct native_frame *);
 void free_frame(struct native_frame *, EGLDisplay);
+/* Caller owns the returned sync_file. A negative result requires finish_frame. */
+int export_render_fence(EGLDisplay);
