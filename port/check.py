@@ -38,6 +38,15 @@ def check(system):
     staged_gl = Path(__file__).resolve().parents[1] / "gpu/.out/apps/libGLES_timelm.so"
     require((system / "lib/egl/libGLES_timelm.so").read_bytes() == staged_gl.read_bytes(),
             "stale GLES bridge in CM11 product")
+    container = Path("priv-app/DefaultContainerService.apk")
+    reference = Path(os.environ["PATCHROM"]) / "nexus5/stockrom/system" / container
+    with ZipFile(reference) as expected, ZipFile(system / container) as installed:
+        dex = installed.read("classes.dex")
+        require(dex == expected.read("classes.dex") and b"isTheme\0" not in dex,
+                "media container incompatible with MIUI 6 PackageLite")
+    require("ro.opengles.version=196608" in props, "GLES 3.0 product property")
+    for path in ("lib/libsync.so", "lib/egl/libGLES.so"):
+        require((system / path).read_bytes() == (cm / path).read_bytes(), path)
     with ZipFile(system / "priv-app/MiuiKeyguard.apk") as keyguard:
         require(b"isAdapterReady\0" in keyguard.read("classes.dex"), "BLE guard")
     selinux = (system / "lib/libselinux.so").read_bytes()
