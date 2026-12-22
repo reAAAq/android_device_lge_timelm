@@ -171,3 +171,95 @@ void glGetSynciv(GLsync s,GLenum name,GLsizei n,GLsizei *length,GLint *values)
     if (length) *length=answer.bytes/4;
     if (answer.bytes==4 && n) memcpy(values,output,4);
 }
+
+static void names(GLuint p,GLsizei n,const GLchar *const *names,GLenum mode,GLuint *indices)
+{
+    if (n<0 || n>4096 || (n && !names)) { fail_gl(GL_INVALID_VALUE); return; }
+    size_t total=0;
+    for (int i=0;i<n;i++) {
+        if (!names[i] || strlen(names[i])>=REGION-sizeof(struct command)-total) {
+            fail_gl(GL_INVALID_VALUE); return;
+        }
+        total+=strlen(names[i])+1;
+    }
+    char *s=malloc(total+1);
+    if (!s) { fail_gl(GL_OUT_OF_MEMORY); return; }
+    size_t off=0;
+    for (int i=0;i<n;i++) {
+        size_t len=strlen(names[i])+1;
+        memcpy(s+off,names[i],len);
+        off+=len;
+    }
+    if (indices) {
+        call(UNIFORM_IDS,ARGS(p,n),s,total);
+        if (answer.bytes==4u*n) memcpy(indices,output,answer.bytes);
+    } else enqueue(VARYINGS,ARGS(p,n,mode),s,total);
+    free(s);
+}
+void glTransformFeedbackVaryings(GLuint p,GLsizei n,const GLchar *const *v,GLenum mode)
+{
+    GL_GUARD();
+    names(p,n,v,mode,NULL);
+}
+void glGetUniformIndices(GLuint p,GLsizei n,const GLchar *const *v,GLuint *ids)
+{
+    GL_GUARD();
+    names(p,n,v,0,ids);
+}
+void glGetActiveUniformsiv(GLuint p,GLsizei n,const GLuint *ids,GLenum key,GLint *params)
+{
+    GL_GUARD();
+    if (n<0 || n>4096) { fail_gl(GL_INVALID_VALUE); return; }
+    call(UNIFORM_INFO,ARGS(p,n,key),ids,4*n);
+    if (answer.bytes==4u*n && n) memcpy(params,output,answer.bytes);
+}
+void glGetActiveUniformBlockiv(GLuint p,GLuint i,GLenum key,GLint *params)
+{
+    GL_GUARD();
+    call(BLOCK_INFO,ARGS(p,i,key),NULL,0);
+    if (answer.bytes) memcpy(params,output,answer.bytes);
+}
+void glGetActiveUniformBlockName(GLuint p,GLuint i,GLsizei n,GLsizei *len,GLchar *str)
+{
+    GL_GUARD();
+    if (n<0 || (unsigned)n>REGION) { fail_gl(GL_INVALID_VALUE); return; }
+    call(GET_LOG,ARGS(3,p,n,i),NULL,0);
+    if (len) *len=answer.value;
+    if (n && answer.bytes<=(unsigned)n) memcpy(str,output,answer.bytes);
+}
+void glGetTransformFeedbackVarying(GLuint p,GLuint i,GLsizei n,GLsizei *len,
+                                   GLsizei *size,GLenum *type,GLchar *str)
+{
+    GL_GUARD();
+    active(p,i,n,len,size,type,str,2);
+}
+GLint glGetFragDataLocation(GLuint p,const GLchar *str)
+{
+    GL_GUARD(-1);
+    return call(GET_LOCATION,ARGS(p,2),str,strlen(str)+1);
+}
+GLuint glGetUniformBlockIndex(GLuint p,const GLchar *str)
+{
+    GL_GUARD(GL_INVALID_INDEX);
+    return call(GET_LOCATION,ARGS(p,3),str,strlen(str)+1);
+}
+void glGetUniformuiv(GLuint p,GLint location,GLuint *data)
+{
+    GL_GUARD();
+    uniform_value(p,location,data,2);
+}
+void glProgramBinary(GLuint p,GLenum format,const void *binary,GLsizei n)
+{
+    GL_GUARD();
+    if (n<0) { fail_gl(GL_INVALID_VALUE); return; }
+    enqueue(PROGRAM_BINARY,ARGS(p,n,1,format),binary,n);
+}
+void glGetProgramBinary(GLuint p,GLsizei n,GLsizei *len,GLenum *format,void *data)
+{
+    GL_GUARD();
+    if (n<0 || (unsigned)n>REGION) { fail_gl(GL_INVALID_VALUE); return; }
+    call(PROGRAM_BINARY,ARGS(p,n,0),NULL,0);
+    if (len) *len=answer.bytes;
+    if (format) *format=answer.value;
+    if (answer.bytes && answer.bytes<=(unsigned)n) memcpy(data,output,answer.bytes);
+}
