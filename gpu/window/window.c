@@ -226,16 +226,18 @@ int present_window(unsigned id)
     struct target *t=&targets[id];
     int slot=t->acquired;
     if (slot<0) return 0;
-    unsigned done=call(FRAME_DONE,ARGS(id,slot),NULL,0);
+    int fence;
+    unsigned done=finish_window(id,slot,&fence);
     if (!done) return 0;
     android_native_buffer_t *b=t->buffers[slot];
     int stride=b->stride;
-    /* The worker has completed its fence and invalidated the CPU cache. */
-    if (t->win->queueBuffer(t->win,b,-1)) return 0;
+    /* queueBuffer takes ownership even on failure. Ashmem needs the
+     * synchronous cache handoff and arrives with fence == -1. */
     t->acquired=-1;
+    if (t->win->queueBuffer(t->win,b,fence)) return 0;
     if (++t->posted==1 || !(t->posted%300))
         __android_log_print(ANDROID_LOG_INFO,"TimelmWindow","direct=%u %dx%d stride=%d sync=%s deferred=%u",
-                            t->posted,t->width,t->height,stride,done==2 ? "KHR" : "finish",t->deferred);
+                            t->posted,t->width,t->height,stride,done==3 ? "native" : done==2 ? "KHR" : "finish",t->deferred);
     return next_window(id,1);
 }
 

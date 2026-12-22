@@ -103,7 +103,8 @@ static int native_command(const struct command *cmd, struct answer *r)
         // before any of them could write to the previous front buffer.
         if (!r->value && cmd->a[2]) return 0;
     } else {
-        r->value=finish_frame(f);
+        if (f->dma) reply_fence=export_render_fence(eglGetCurrentDisplay());
+        r->value=reply_fence>=0 ? 3 : finish_frame(f);
         if (r->value) {
             presented++;
             record_native(context,id,slot);
