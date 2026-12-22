@@ -92,6 +92,90 @@ static void draw(void)
     glDisableClientState(GL_VERTEX_ARRAY);
 }
 #else
+#ifdef BRIDGE
+static void extensions(GLuint program)
+{
+    const char *ext=(const char *)glGetString(GL_EXTENSIONS);
+    EGL_OK(ext);
+    GLint count=0;
+    glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS,&count);
+    EGL_OK(count>=0 && count<4096);
+    GLint *formats=calloc(count+1,sizeof(*formats));
+    EGL_OK(formats);
+    formats[count]=123456;
+    glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS,formats);
+    EGL_OK(formats[count]==123456);
+    free(formats);
+    printf("ES2 compressed formats=%d extensions=%s\n",count,ext);
+    if (strstr(ext,"GL_OES_vertex_array_object")) {
+        void (*gen)(GLsizei,GLuint *)=(void *)eglGetProcAddress("glGenVertexArraysOES");
+        void (*bind)(GLuint)=(void *)eglGetProcAddress("glBindVertexArrayOES");
+        GLboolean (*valid)(GLuint)=(void *)eglGetProcAddress("glIsVertexArrayOES");
+        void (*del)(GLsizei,const GLuint *)=(void *)eglGetProcAddress("glDeleteVertexArraysOES");
+        EGL_OK(gen && bind && valid && del);
+        GLuint vao;
+        gen(1,&vao);
+        bind(vao);
+        EGL_OK(valid(vao));
+        del(1,&vao);
+        EGL_OK(!valid(vao));
+        check_gl("OES vertex array");
+    }
+    if (strstr(ext,"GL_EXT_map_buffer_range")) {
+        void *(*map)(GLenum,GLintptr,GLsizeiptr,GLbitfield)=(void *)eglGetProcAddress("glMapBufferRangeEXT");
+        void (*flush)(GLenum,GLintptr,GLsizeiptr)=(void *)eglGetProcAddress("glFlushMappedBufferRangeEXT");
+        GLboolean (*unmap)(GLenum)=(void *)eglGetProcAddress("glUnmapBufferOES");
+        EGL_OK(map && flush && unmap);
+        GLuint buf;
+        glGenBuffers(1,&buf);
+        glBindBuffer(GL_ARRAY_BUFFER,buf);
+        glBufferData(GL_ARRAY_BUFFER,16,NULL,GL_DYNAMIC_DRAW);
+        unsigned *m=map(GL_ARRAY_BUFFER,4,8,0x12); /* write + explicit flush */
+        EGL_OK(m);
+        m[1]=0x87654321;
+        flush(GL_ARRAY_BUFFER,4,4);
+        EGL_OK(unmap(GL_ARRAY_BUFFER));
+        m=map(GL_ARRAY_BUFFER,8,4,1);
+        EGL_OK(m && m[0]==0x87654321);
+        glDeleteBuffers(1,&buf);
+        check_gl("EXT mapped range");
+    }
+    if (strstr(ext,"GL_OES_get_program_binary")) {
+        void (*get)(GLuint,GLsizei,GLsizei *,GLenum *,void *)=(void *)eglGetProcAddress("glGetProgramBinaryOES");
+        void (*load)(GLuint,GLenum,const void *,GLint)=(void *)eglGetProcAddress("glProgramBinaryOES");
+        EGL_OK(get && load);
+        GLint bytes=0;
+        glGetProgramiv(program,0x8741,&bytes);
+        EGL_OK(bytes>=0 && bytes<=8388608);
+        if (bytes) {
+            GLuint cloned=glCreateProgram();
+            GLsizei size=0;
+            GLenum type=0;
+            void *binary=malloc(bytes);
+            EGL_OK(binary);
+            get(program,bytes,&size,&type,binary);
+            EGL_OK(size>0 && size<=bytes);
+            load(cloned,type,binary,size);
+            GLint linked=0;
+            glGetProgramiv(cloned,GL_LINK_STATUS,&linked);
+            EGL_OK(linked);
+            glDeleteProgram(cloned);
+            free(binary);
+        }
+        check_gl("OES program binary");
+        printf("ES2 program binary bytes=%d\n",bytes);
+    }
+    if (strstr(ext,"GL_EXT_discard_framebuffer")) {
+        void (*discard)(GLenum,GLsizei,const GLenum *)=(void *)eglGetProcAddress("glDiscardFramebufferEXT");
+        GLenum color=0x1800;
+        EGL_OK(discard);
+        discard(GL_FRAMEBUFFER,1,&color);
+        check_gl("EXT discard framebuffer");
+    }
+    check_gl("ES2 capabilities");
+}
+#endif
+
 static GLuint shader(GLenum type, const char *src)
 {
     GLuint id = glCreateShader(type);
@@ -129,6 +213,9 @@ static void draw(void)
         fprintf(stderr, "Link: %s\n", log);
         exit(1);
     }
+#ifdef BRIDGE
+    extensions(p);
+#endif
     glUseProgram(p);
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
