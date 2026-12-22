@@ -1,0 +1,173 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Pointer-bearing ES3 calls that cannot be derived from scalar prototypes. */
+static unsigned extension_count(void)
+{
+    if (!state->extension_list) {
+        const char *s=(const char *)glGetString(GL_EXTENSIONS);
+        if (!s || !(state->extension_list=strdup(s))) return 0;
+        char *save=NULL;
+        for (char *word=strtok_r(state->extension_list," ",&save);
+             word && state->extension_count<64;word=strtok_r(NULL," ",&save))
+            state->extensions[state->extension_count++]=word;
+    }
+    return state->extension_count;
+}
+const GLubyte *glGetStringi(GLenum name,GLuint index)
+{
+    GL_GUARD(NULL);
+    if (name!=GL_EXTENSIONS) { fail_gl(GL_INVALID_ENUM); return NULL; }
+    if (index>=extension_count()) { fail_gl(GL_INVALID_VALUE); return NULL; }
+    return (const GLubyte *)state->extensions[index];
+}
+void glBindVertexArray(GLuint vao)
+{
+    GL_GUARD();
+    if (!state->vao) state->saved_ebo=state->ebo;
+    GLuint ebo=call(VERTEX_BIND,ARGS(vao),NULL,0);
+    if (answer.bytes==4) {
+        memcpy(&state->vao,output,4);
+        state->ebo=ebo;
+    }
+}
+void glDeleteVertexArrays(GLsizei n,const GLuint *v)
+{
+    GL_GUARD();
+    if (n<0 || (unsigned)n>(REGION-sizeof(struct command))/4 || (n && !v)) {
+        fail_gl(GL_INVALID_VALUE); return;
+    }
+    for (int i=0;i<n;i++) if (v[i] && v[i]==state->vao) {
+        state->vao=0;
+        state->ebo=state->saved_ebo;
+    }
+    enqueue(VERTEX_DELETE,ARGS(n),v,n*4);
+}
+void glVertexAttribIPointer(GLuint i,GLint n,GLenum t,GLsizei stride,const void *ptr)
+{
+    GL_GUARD();
+    if (i>=16 || n<1 || n>4 || stride<0) { fail_gl(GL_INVALID_VALUE); return; }
+    if (state->vao) {
+        if (!state->vbo && ptr) { fail_gl(GL_INVALID_OPERATION); return; }
+        enqueue(VERTEX_POINTER,ARGS(i,n,t,0,stride,(uintptr_t)ptr,1),NULL,0);
+    } else array(ATTR+i,n,t,2,stride,ptr);
+}
+void glDrawRangeElements(GLenum mode,GLuint first,GLuint last,GLsizei n,GLenum type,const void *ptr)
+{
+    GL_GUARD();
+    if (last<first) { fail_gl(GL_INVALID_VALUE); return; }
+    indexed(mode,n,type,ptr,2,first,last);
+}
+void glDrawElementsInstanced(GLenum mode,GLsizei n,GLenum type,const void *ptr,GLsizei instances)
+{
+    GL_GUARD();
+    if (instances<0) { fail_gl(GL_INVALID_VALUE); return; }
+    indexed(mode,n,type,ptr,1,instances,0);
+}
+void glInvalidateSubFramebuffer(GLenum t,GLsizei n,const GLenum *v,GLint x,GLint y,GLsizei w,GLsizei h)
+{
+    GL_GUARD();
+    if (n<0 || (unsigned)n>(REGION-sizeof(struct command))/4) { fail_gl(GL_INVALID_VALUE); return; }
+    enqueue(ES3_INVALIDATE,ARGS(t,n,x,y,w,h),v,n*4);
+}
+
+/* Mapping pointers remain local. Explicit flushes publish exactly the
+ * supplied range, other writes become visible at unmap. */
+static GLuint bound(GLenum t)
+{
+    GLenum key;
+    switch (t) {
+    case GL_ELEMENT_ARRAY_BUFFER: case GL_ARRAY_BUFFER: return buffer_name(t);
+    case GL_PIXEL_PACK_BUFFER: return state->pbo_out;
+    case GL_PIXEL_UNPACK_BUFFER: return state->pbo_in;
+    case GL_COPY_READ_BUFFER: case GL_COPY_WRITE_BUFFER: key=t; break;
+    case GL_UNIFORM_BUFFER: key=GL_UNIFORM_BUFFER_BINDING; break;
+    case GL_TRANSFORM_FEEDBACK_BUFFER: key=GL_TRANSFORM_FEEDBACK_BUFFER_BINDING; break;
+    default: fail_gl(GL_INVALID_ENUM); return 0;
+    }
+    GLint id=0;
+    glGetIntegerv(key,&id);
+    return id;
+}
+static struct mapping **map_for(GLuint id)
+{
+    struct mapping **p=&state->maps;
+    while (*p && (*p)->buffer!=id) p=&(*p)->next;
+    return p;
+}
+void *glMapBufferRange(GLenum t,GLintptr off,GLsizeiptr n,GLbitfield flags)
+{
+    GL_GUARD(NULL);
+    GLuint id=bound(t);
+    if (off<0 || n<=0 || (unsigned)n>REGION-sizeof(struct command)) {
+        fail_gl(GL_INVALID_VALUE); return NULL;
+    }
+    if (!id || *map_for(id)) { fail_gl(GL_INVALID_OPERATION); return NULL; }
+    struct mapping *m=calloc(1,sizeof(*m)+n);
+    if (!m) { fail_gl(GL_OUT_OF_MEMORY); return NULL; }
+    if (!call(MAP_RANGE,ARGS(t,off,n,flags),NULL,0)) { free(m); return NULL; }
+    *m=(struct mapping){state->maps,id,n,flags};
+    state->maps=m;
+    if (answer.bytes==(unsigned)n) memcpy(m->data,output,n);
+    return m->data;
+}
+void glGetBufferPointerv(GLenum t,GLenum key,void **v)
+{
+    GL_GUARD();
+    if (key!=GL_BUFFER_MAP_POINTER) { fail_gl(GL_INVALID_ENUM); return; }
+    struct mapping *m=*map_for(bound(t));
+    *v=m ? m->data : NULL;
+}
+void glFlushMappedBufferRange(GLenum t,GLintptr offset,GLsizeiptr n)
+{
+    GL_GUARD();
+    struct mapping *m=*map_for(bound(t));
+    if (!m || !(m->flags&GL_MAP_FLUSH_EXPLICIT_BIT)) { fail_gl(GL_INVALID_OPERATION); return; }
+    if (n<0 || offset<0 || offset>m->size-n) { fail_gl(GL_INVALID_VALUE); return; }
+    enqueue(MAP_WRITE,ARGS(t,offset),m->data+offset,n);
+}
+GLboolean glUnmapBuffer(GLenum t)
+{
+    GL_GUARD(GL_FALSE);
+    struct mapping **p=map_for(bound(t)), *m=*p;
+    if (!m) { fail_gl(GL_INVALID_OPERATION); return GL_FALSE; }
+    int write=(m->flags&GL_MAP_WRITE_BIT) && !(m->flags&GL_MAP_FLUSH_EXPLICIT_BIT);
+    GLboolean ok=call(MAP_END,ARGS(t,0),m->data,write ? m->size : 0);
+    if (write) discard_indices(m->buffer);
+    *p=m->next;
+    free(m);
+    return ok;
+}
+
+/* A sync token is an index, never a Mesa handle or an ARM64 address. */
+GLsync glFenceSync(GLenum condition,GLbitfield flags)
+{
+    GL_GUARD(NULL);
+    return (GLsync)(uintptr_t)call(SYNC_CREATE,ARGS(condition,flags),NULL,0);
+}
+GLboolean glIsSync(GLsync s)
+{
+    GL_GUARD(0);
+    return call(SYNC_COMMAND,ARGS((uintptr_t)s,0),NULL,0);
+}
+void glDeleteSync(GLsync s)
+{
+    GL_GUARD();
+    enqueue(SYNC_COMMAND,ARGS((uintptr_t)s,1),NULL,0);
+}
+GLenum glClientWaitSync(GLsync s,GLbitfield flags,GLuint64 timeout)
+{
+    GL_GUARD(GL_WAIT_FAILED);
+    return call(SYNC_COMMAND,ARGS((uintptr_t)s,2,flags,(uint32_t)timeout,timeout>>32),NULL,0);
+}
+void glWaitSync(GLsync s,GLbitfield flags,GLuint64 timeout)
+{
+    GL_GUARD();
+    enqueue(SYNC_COMMAND,ARGS((uintptr_t)s,3,flags,(uint32_t)timeout,timeout>>32),NULL,0);
+}
+void glGetSynciv(GLsync s,GLenum name,GLsizei n,GLsizei *length,GLint *values)
+{
+    GL_GUARD();
+    if (n<0) { fail_gl(GL_INVALID_VALUE); return; }
+    call(SYNC_COMMAND,ARGS((uintptr_t)s,4,name,n),NULL,0);
+    if (length) *length=answer.bytes/4;
+    if (answer.bytes==4 && n) memcpy(values,output,4);
+}

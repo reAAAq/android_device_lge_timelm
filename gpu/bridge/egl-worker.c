@@ -122,6 +122,8 @@ void finish_session(void)
             printf("frames imported=%u direct=%u readback=%u\n",imports,presented,readbacks);
         extern void reset_imports(EGLDisplay);
         reset_imports(display);
+        extern void reset_syncs(void);
+        reset_syncs();
         eglTerminate(display);
         eglReleaseThread();
         display = EGL_NO_DISPLAY;

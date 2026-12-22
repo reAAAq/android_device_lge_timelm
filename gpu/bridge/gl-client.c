@@ -20,7 +20,19 @@ struct elements {
     unsigned buffer, size, valid;
     uint8_t bytes[];
 };
+struct mapping {
+    struct mapping *next;
+    GLuint buffer;
+    GLsizei size;
+    GLbitfield flags;
+    uint8_t data[];
+};
 struct client {
+    struct mapping *maps;
+    unsigned vao, saved_ebo, pbo_in, pbo_out;
+    char *extension_list;
+    const char *extensions[64];
+    unsigned extension_count;
     struct elements *indices;
     unsigned mirrored;
     struct array array[LIMIT];
@@ -37,6 +49,12 @@ void select_state(unsigned id)
 void drop_state(unsigned id)
 {
     for (unsigned i=0; i<5; ++i) free(states[id].strings[i]);
+    free(states[id].extension_list);
+    while (states[id].maps) {
+        struct mapping *m=states[id].maps;
+        states[id].maps=m->next;
+        free(m);
+    }
     while (states[id].indices) {
         struct elements *v=states[id].indices;
         states[id].indices=v->next;
@@ -51,6 +69,8 @@ static void enqueue(uint32_t op, const uint32_t *a, const void *p, size_t size)
 }
 static void binding(GLenum target, GLuint id)
 {
+    if (target==GL_PIXEL_UNPACK_BUFFER) state->pbo_in=id;
+    if (target==GL_PIXEL_PACK_BUFFER) state->pbo_out=id;
     if (target == GL_ARRAY_BUFFER) state->vbo = id;
     if (target == GL_ELEMENT_ARRAY_BUFFER) state->ebo = id;
 }
@@ -76,6 +96,9 @@ static void deleted_buffers(int count, const GLuint *names)
         unsigned id=names[i];
         if (!id) continue;
         discard_indices(id);
+        if (state->pbo_in==id) state->pbo_in=0;
+        if (state->pbo_out==id) state->pbo_out=0;
+        if (state->saved_ebo==id) state->saved_ebo=0;
         if (state->ebo==id) state->ebo=0;
         if (state->vbo==id) state->vbo=0;
     }
@@ -97,7 +120,7 @@ static void client_unit(GLenum texture)
 }
 static void enable_attrib(GLuint idx, int on)
 {
-    if (idx < 16) state->array[ATTR+idx].enabled = on;
+    if (!state->vao && idx < 16) state->array[ATTR+idx].enabled = on;
 }
 static void enable_array(GLenum which, int on)
 {
@@ -157,6 +180,8 @@ static GLint *limit_slot(GLenum name)
     return NULL;
 }
 static int snapshot(uint32_t vertices);
+extern int timelm_es3(void);
+static unsigned extension_count(void);
 static unsigned client_count(GLenum p)
 {
     unsigned result=query_count(p);
@@ -215,9 +240,11 @@ extern int timelm_es2(void);
 const GLubyte *glGetString(GLenum name)
 {
     GL_GUARD(0);
-    // The backend may implement ES 3.x, but the wire protocol has ES 2.0
-    // entry points. KitKat HWUI uses this value to select PBO font caches.
-    if (timelm_es2()) {
+    /* Keep HWUI on its requested ES2 path even if Mesa offers ES 3.2. */
+    if (timelm_es3()) {
+        if (name==GL_VERSION) return (const GLubyte *)"OpenGL ES 3.0 Timelm";
+        if (name==GL_SHADING_LANGUAGE_VERSION) return (const GLubyte *)"OpenGL ES GLSL ES 3.00";
+    } else if (timelm_es2()) {
         if (name == GL_VERSION) return (const GLubyte *)"OpenGL ES 2.0 Timelm";
         if (name == 0x8b8c) return (const GLubyte *)"OpenGL ES GLSL ES 1.00";
     }
@@ -245,7 +272,7 @@ static unsigned width(unsigned type)
 {
     switch (type) {
     case GL_BYTE: case GL_UNSIGNED_BYTE: return 1;
-    case GL_SHORT: case GL_UNSIGNED_SHORT: return 2;
+    case GL_HALF_FLOAT: case GL_SHORT: case GL_UNSIGNED_SHORT: return 2;
     case GL_FLOAT: case GL_FIXED: case 0x1404: case 0x1405: return 4;
     default: return 0;
     }
@@ -270,7 +297,10 @@ void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean norm, GLsizei 
 {
     GL_GUARD();
     if (i >= 16) { fail_gl(GL_INVALID_VALUE); return; }
-    array(ATTR+i,n,t,norm,s,p);
+    if (state->vao) {
+        if (!state->vbo && p) { fail_gl(GL_INVALID_OPERATION); return; }
+        enqueue(VERTEX_POINTER,ARGS(i,n,t,norm,s,(uintptr_t)p,0),NULL,0);
+    } else array(ATTR+i,n,t,norm,s,p);
 }
 
 void glPointSizePointerOES(GLenum type, GLsizei stride, const void *data)
@@ -302,6 +332,7 @@ void glGetVertexAttribPointerv(GLuint i, GLenum pname, void **ptr)
 /* Client memory is sampled at draw time. A VBO pointer is a byte offset. */
 static int snapshot(uint32_t vertices)
 {
+    if (state->vao) return 1;
     for (unsigned i=0; i<LIMIT; ++i) {
         const struct array *v = &state->array[i];
         if (!v->enabled) continue;
@@ -326,9 +357,9 @@ void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 #endif
     if (count && snapshot((unsigned)first+count)) enqueue(DRAW,ARGS(mode,first,count),NULL,0);
 }
-void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
+static void indexed(GLenum mode, GLsizei count, GLenum type, const void *indices,
+                    unsigned kind, GLuint first, GLuint last)
 {
-    GL_GUARD();
     unsigned stride = width(type), max = 0;
     if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT && type != 0x1405) ||
         (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
@@ -357,10 +388,15 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
         }
     }
     if (snapshot(source ? max+1 : 0))
-        enqueue(INDEXED, ARGS(mode,count,type,state->ebo,state->ebo ? (uintptr_t)indices : 0),
+        enqueue(INDEXED, ARGS(mode,count,type,state->ebo,state->ebo ? (uintptr_t)indices : 0,kind,first,last),
                 indices, state->ebo ? 0 : count*stride);
 }
 
+void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
+{
+    GL_GUARD();
+    indexed(mode,count,type,indices,0,0,0);
+}
 void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
 {
     GL_GUARD();
@@ -579,11 +615,14 @@ void glShaderBinary(GLsizei n, const GLuint *ids, GLenum type, const void *data,
     free(msg);
 }
 
+#include "es3-client.h"
+
 void (*lookup(const char *name))(void)
 {
     if (!name) return NULL;
 #define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
 #include "lookup.inc"
+#include "es3-lookup.inc"
 #ifdef TIMELM_APPS
     ENTRY(eglCreateImageKHR) ENTRY(eglDestroyImageKHR) ENTRY(glEGLImageTargetTexture2DOES)
 #endif

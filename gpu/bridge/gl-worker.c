@@ -8,6 +8,8 @@
 #include "ops.h"
 #include "formats.h"
 
+static GLsync syncs[SLOTS];
+void reset_syncs(void) { memset(syncs,0,sizeof(syncs)); }
 static int vertex_array(const uint32_t *a, const void *data, uint32_t bytes)
 {
     /* Preserve each snapshot even when a large draw spans multiple batches.
@@ -36,7 +38,8 @@ static int vertex_array(const uint32_t *a, const void *data, uint32_t bytes)
         glClientActiveTexture(GL_TEXTURE0+slot-3);
         glTexCoordPointer(a[1],a[2],a[4],ptr);
         glClientActiveTexture(GL_TEXTURE0+a[8]);
-    } else glVertexAttribPointer(slot-11,a[1],a[2],a[3],a[4],ptr);
+    } else if (a[3]==2) glVertexAttribIPointer(slot-11,a[1],a[2],a[4],ptr);
+    else glVertexAttribPointer(slot-11,a[1],a[2],a[3],a[4],ptr);
     glBindBuffer(GL_ARRAY_BUFFER, a[7]);
     return 1;
 }
@@ -92,6 +95,7 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     uint32_t size = cmd->bytes;
     switch (cmd->op) {
 #include "decode.inc"
+#include "es3-worker.inc"
     case GET_VALUES: r->value = glGetError(); break;
     case GL_STRING: {
         const char *s = (const char *)glGetString(a[0]);
@@ -104,10 +108,17 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     }
     case ARRAY: return vertex_array(a, data, size);
     case DRAW: glDrawArrays(a[0],a[1],a[2]); break;
-    case INDEXED:
+    case INDEXED: {
         if (!a[3] && (uint64_t)a[1]*(a[2] == GL_UNSIGNED_BYTE ? 1 : a[2]==GL_UNSIGNED_SHORT ? 2 : 4) != size) return 0;
-        glDrawElements(a[0],a[1],a[2],a[3] ? (const void *)(uintptr_t)a[4] : data);
+        GLint ebo=0;
+        glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING,&ebo);
+        if (!!ebo!=!!a[3]) return 0;
+        const void *ptr=ebo ? (const void *)(uintptr_t)a[4] : data;
+        if (a[5]==1) glDrawElementsInstanced(a[0],a[1],a[2],ptr,a[6]);
+        else if (a[5]==2) glDrawRangeElements(a[0],a[6],a[7],a[1],a[2],ptr);
+        else glDrawElements(a[0],a[1],a[2],ptr);
         break;
+    }
     case BUFFER:
         if ((size || a[3]) && size != a[1]) return 0;
         if (a[3]) glBufferSubData(a[0],a[2],a[1],data);
