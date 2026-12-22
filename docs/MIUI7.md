@@ -94,8 +94,48 @@ setup wizard and requires its own USB debugging authorization.
 * ThemeManager uses MiCode's `miui.shell` service, running as UID 1000 in
   the `timelm_theme` domain. The ramdisk labels binderfs and creates the
   theme directories. The executable has no setuid bit.
+* MiCode's FindDevice client calls the Binder service `miui.fdpp` during
+  telephony broadcasts. The V60 starts the stock daemon as UID 1000 in
+  `timelm_fdpp`. The original permission checks stay in the MiCode library.
+  Run [the delayed test](../tests/README.md#miui-7-finddevice) in addition
+  to checking that the daemon has registered.
+* This KitKat distribution attempts to load `com.miui.server.TidaService`
+  reflectively. The pinned MiCode binaries contain no implementation.
+  SystemServerInjector catches the exception and startup continues.
 
-Run the [device checks](../tests/README.md#miui-6-startup) after unlocking
+Run the [device checks](../tests/README.md#miui-7-startup) after unlocking
 the phone. Also compare the SurfaceFlinger and system_server process IDs
 with the earliest boot trace. Check the kernel log for `invalid ib size`
 during the first launcher transition after an update.
+
+## First boot on USB
+
+A new MIUI profile has its own debugging permissions. With USB connected,
+the authorization dialog can open before the setup wizard. Handle the
+dialog on the device. The KitKat framework signals boot completion when
+the home stack is in front. If the wizard has not appeared, return to
+Home and verify `sys.boot_completed` and the window in focus.
+The engineering image keeps a separate clock offset for this profile.
+Set the local time and zone during setup if network time is unavailable.
+
+## Hardware observations
+
+The first V60 build (`86980d6`) displayed the Chinese welcome page,
+launcher, Settings and Calculator at 1080 × 2460. The launcher was opened
+directly during setup. Camera2 produced rear preview frames and released
+the camera on return to the launcher. Wi-Fi scanning returned 18 entries.
+Association, cellular service and Xiaomi cloud functions were not tested.
+The inherited no-modem configuration can coincide with a Xiaomi system
+framework warning about an invalid device ID.
+
+At 152 seconds the first build logged a background FindDevice ANR during
+`SERVICE_STATE`. Its main thread was waiting for the missing `miui.fdpp`
+service. The follow-up image (`8b5cde8`) includes the daemon startup and
+its SELinux policy. Recovery verified the installed images on the V60.
+
+The signed follow-up image reached Provision in the ARM64 guest with
+SELinux enforcing and both MIUI Binder services registered. A second
+guest run used that same system image and an instrumented copy of the
+ramdisk to extend the observation window. The FindDevice service and
+client kept their process IDs from 80 to 183 seconds. The system log
+showed no FindDevice ANR. Check the same interval on hardware separately.
