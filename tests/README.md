@@ -472,3 +472,13 @@ during setup or launch Themes. Run `tests/miui-themes` from the engineering
 shell while the page is visible. It checks the foreground window, the
 original theme UID and the mapped GLES library without selecting a theme.
 Check the current boot log for an EGL initialization exception as well.
+
+### MIUI 7 launcher icons
+
+After setup, keep Settings and Themes visible on the home page. Run
+`sh miui-launcher settings` and `sh miui-launcher themes` from the
+engineering shell with the script on the device. Each run reads the
+clickable icon's bounds using UI Automator, opens the app three times
+and returns home after each launch. The test checks foreground packages
+and the launcher PID. Run `miui-smoke` again after the last cycle to
+catch crashes recorded earlier in this boot.
