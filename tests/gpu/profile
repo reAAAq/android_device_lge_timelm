@@ -1,0 +1,59 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run on an unlocked MIUI desktop alongside the API19 and display probes.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+cd "${0%/*}"
+[ "$(getprop ro.miui.ui.version.name)" = V7 ]
+old_mode=$(settings get system screen_brightness_mode)
+old_light=$(settings get system screen_brightness)
+old_timeout=$(settings get system screen_off_timeout)
+reader=
+restore() {
+    if [ -n "$reader" ]; then kill "$reader" 2>/dev/null || true; fi
+    settings put system screen_off_timeout "$old_timeout"
+    settings put system screen_brightness "$old_light"
+    settings put system screen_brightness_mode "$old_mode"
+}
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+settings put system screen_brightness_mode 0
+settings put system screen_brightness 102
+settings put system screen_off_timeout 600000
+sleep 2
+g=/sys/class/kgsl/kgsl-3d0
+p=/sys/class/power_supply
+sample() {
+    while :; do
+        read t other </proc/uptime
+        read v <"$p/usb/voltage_now"
+        read i <"$p/usb/input_current_now"
+        read bv <"$p/bms/voltage_now"
+        read bi <"$p/bms/current_now"
+        read temp <"$p/battery/temp"
+        read gt <"$g/temp"
+        read freq <"$g/gpuclk"
+        read light </sys/class/backlight/panel0-backlight/brightness
+        echo "$t $v $i $bv $bi $temp $gt $freq $light"
+        usleep 240000
+    done
+}
+run() {
+    name=$1
+    shift
+    sample >"$name.power" &
+    reader=$!
+    "$@" >"$name.log"
+    kill "$reader" 2>/dev/null || true
+    wait "$reader" 2>/dev/null || true
+    reader=
+    echo "PASS $name"
+}
+if [ "$#" = 0 ]; then
+    dumpsys window windows | grep mCurrentFocus | grep -q com.miui.home
+    run idle sleep 10
+    run home sh ./miui-cadence
+    run icons sh ./miui-launcher settings --trace
+else
+    run load "$@"
+fi
