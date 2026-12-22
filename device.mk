@@ -86,6 +86,9 @@ PRODUCT_COPY_FILES += \
 TIMELM_GPU := device/lge/timelm/gpu/.out/apps
 ifneq ($(wildcard $(TIMELM_GPU)/SHA256SUMS),)
 PRODUCT_PROPERTY_OVERRIDES += debug.timelm.hwui=apps debug.timelm.sf=gpu
+# The native ScreenshotClient requests CPU-readable output. Render its
+# capture to an FBO and read it back with the bridge's row batching.
+PRODUCT_PROPERTY_OVERRIDES += ro.bq.gpu_to_cpu_unsupported=1
 PRODUCT_PROPERTY_OVERRIDES += ro.opengles.version=131072
 PRODUCT_COPY_FILES += \
     device/lge/timelm/gpu/bridge/start-apps:system/bin/timelm-gpu \
