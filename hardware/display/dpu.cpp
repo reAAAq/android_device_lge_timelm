@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sync/sync.h>
 #include <cutils/log.h>
 #define __user
 #include <drm.h>
@@ -94,6 +95,8 @@ struct State {
     Completion completion;
     bool asyncAllowed, asyncPlan, fenceClient, allPlanes;
     unsigned queued, syncFallback, clientFences, mixedQueued;
+    unsigned planeWaits, cpuWaits;
+    bool disableInput;
     // Stored as fd+1 so a zero-initialized state has no pending fences.
     int live[MAX_LAYERS];
     unsigned direct, demoted, released;
@@ -265,8 +268,24 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client, int 
     d.pending=0;
     if (!!base!=!!d.first || !!base!=!!client) return -EINVAL;
     if (base) d.plan[0].fb=base;
-    // HWC 1.1 supplies acquire fences at set(), after prepare().
-    // Dereference the registered buffers only after waiting on them.
+    // The HWC adapter owns all descriptors through set(). Only direct
+    // scanout can delegate a wait to SDE. Stage copies always wait first.
+    int acquire[MAX_LAYERS]={};
+    unsigned delegated=0;
+    const bool native=d.asyncPlan && !d.disableInput && d.mixer.acceptsFences(count);
+    for (int i=0;i<count;i++) {
+        const bool target=base && !i;
+        const hwc_layer_1_t *layer=target ? client : outputs ? &outputs[i-d.first] : NULL;
+        if (!layer || layer->acquireFenceFd<0) continue;
+        int fd=layer->acquireFenceFd;
+        if (native && fd>0 && (target || d.slots[d.next[i]][i].generation)) {
+            acquire[i]=fd;
+            ++delegated;
+        } else {
+            ++d.cpuWaits;
+            if (sync_wait(fd,1000)<0) return -errno;
+        }
+    }
     int err=0;
     int created[MAX_LAYERS]={};
     // KitKat attaches the FB target's release fence to FramebufferSurface
@@ -319,14 +338,26 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client, int 
     }
     if (!err && d.asyncPlan && (!retireFd || duplicate>=0)) {
         cookie=0x54494d4500000000ULL | d.frames;
-        err=d.mixer.submit(d.plan,count,d.active,false,cookie);
+        err=d.mixer.submit(d.plan,count,d.active,false,cookie,acquire);
         if (err) {
             cookie=0;
             ++d.syncFallback;
-            if (err!=-EBUSY) d.asyncAllowed=false;
-            err=d.mixer.submit(d.plan,count,d.active,false);
+            if (err!=-EBUSY) {
+                if (delegated) d.disableInput=true;
+                else d.asyncAllowed=false;
+            }
+            err=0;
+        } else d.planeWaits+=delegated;
+    }
+    if (!err && !cookie) {
+        // Nonblocking rejection and retire-fd allocation failure both
+        // retry without the property, after waiting on every producer.
+        for (int i=0;i<count;i++) if (acquire[i]) {
+            ++d.cpuWaits;
+            if (sync_wait(acquire[i],1000)<0) { err=-errno; break; }
         }
-    } else if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
+        if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
+    }
     if (present>=0) {
         if (cookie) {
             *retireFd=duplicate;
@@ -436,14 +467,14 @@ void reportDpu(char *out,int size) {
         if (d.slots[i][j].fb) bytes+=d.slots[i][j].bytes;
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
         "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
-        "  timelm pan moves=%u directPans=%u clientFences=%u mixedQueued=%u\n"
+        "  timelm pan moves=%u directPans=%u clientFences=%u mixedQueued=%u planeWaits=%u cpuWaits=%u\n"
         "  timelm pipes fifth=%u fivePlane=%u fiveRejected=%u "
         "sixth=%u sixPlane=%u sixFull=%u sixQueued=%u sixRejected=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
         d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
-        d.pans,d.directPans,d.clientFences,d.mixedQueued,
+        d.pans,d.directPans,d.clientFences,d.mixedQueued,d.planeWaits,d.cpuWaits,
         d.mixer.count>=5 ? d.mixer.planes[4].id : 0,d.fivePlane,d.fiveRejected,
         d.mixer.count>=6 ? d.mixer.planes[5].id : 0,d.sixPlane,d.sixFull,d.sixQueued,d.sixRejected,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
