@@ -159,3 +159,28 @@ int finish_frame(struct native_frame *f)
     }
     return done;
 }
+
+int export_render_fence(EGLDisplay display)
+{
+    static PFNEGLCREATESYNCKHRPROC create;
+    static PFNEGLDESTROYSYNCKHRPROC destroy;
+    static PFNEGLDUPNATIVEFENCEFDANDROIDPROC duplicate;
+    static int checked;
+    if (!checked) {
+        const char *ext=eglQueryString(display,EGL_EXTENSIONS);
+        if (ext && strstr(ext,"EGL_ANDROID_native_fence_sync")) {
+            create=(void *)eglGetProcAddress("eglCreateSyncKHR");
+            destroy=(void *)eglGetProcAddress("eglDestroySyncKHR");
+            duplicate=(void *)eglGetProcAddress("eglDupNativeFenceFDANDROID");
+        }
+        checked=1;
+    }
+    if (!create || !destroy || !duplicate) return -1;
+    EGLSyncKHR sync=create(display,EGL_SYNC_NATIVE_FENCE_ANDROID,NULL);
+    if (sync==EGL_NO_SYNC_KHR) { eglGetError(); return -1; }
+    glFlush();
+    int fd=duplicate(display,sync);
+    destroy(display,sync);
+    if (fd<0) eglGetError();
+    return fd;
+}
