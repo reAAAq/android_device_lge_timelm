@@ -17,6 +17,41 @@ home=com.miui.home
 pid=$(pidof "$home") || fail launcher
 layout="/data/local/tmp/timelm-home-$$.xml"
 trap 'rm -f "$layout"' EXIT
+trace=${2:-}
+case "$trace" in
+    "") ;;
+    --trace)
+        focus "$home" || fail foreground
+        planes=$({
+            ./display-planes | awk '/^plane=/ { split($1,a,"=");print a[2] }'
+            dumpsys SurfaceFlinger | awk '/timelm pipes/ {
+                for (i=3;i<=NF;i++) if ($i ~ /^(fifth|sixth)=/) {
+                    split($i,a,"="); if (a[2]>0) print a[2]
+                }
+            }'
+        } | awk '!seen[$1]++')
+        set -- $planes
+        [ "$#" -ge 4 ] && [ "$#" -le 6 ] || fail planes
+        echo "PIPES $*"
+        dumpsys SurfaceFlinger | grep ' timelm '
+        ;;
+    *) fail 'unexpected option' ;;
+esac
+observe() {
+    [ -n "$trace" ] || return 0
+    echo "WINDOW $1$cycle"
+    ./display-stack 2 $planes &
+    reader=$!
+    usleep 120000
+}
+finish() {
+    if [ -n "$trace" ]; then
+        wait "$reader" || fail display-stack
+        dumpsys SurfaceFlinger | grep ' timelm '
+    else
+        sleep "$1"
+    fi
+}
 for cycle in 1 2 3; do
     focus "$home" || fail 'open the launcher page containing the target icon'
     rm -f "$layout"
@@ -32,11 +67,13 @@ for cycle in 1 2 3; do
     focus "$home" || fail 'focus changed'
     # The default floating assistant overlaps the center of the Themes tile.
     # Stay inside the icon artwork, away from the outer edge of the screen.
+    observe open
     input tap "$(( $1 + ($3-$1)/4 ))" "$(( $2 + ($4-$2)/4 ))"
-    sleep 2
+    finish 2
     focus "$target" || fail "did not open $target"
+    observe home
     input keyevent 3
-    sleep 1
+    finish 1
     focus "$home" || fail 'launcher did not return'
     [ "$(pidof "$home")" = "$pid" ] || fail 'launcher restarted'
     echo "PASS $target icon and Home $cycle, launcher pid=$pid"

@@ -482,3 +482,34 @@ clickable icon's bounds using UI Automator, opens the app three times
 and returns home after each launch. The test checks foreground packages
 and the launcher PID. Run `miui-smoke` again after the last cycle to
 catch crashes recorded earlier in this boot.
+
+### MIUI 7 desktop and window transitions
+
+Run `tests/build-native` and `tests/build-api19` in the KitKat build
+environment. Put `display-cadence`, `display-planes`, `display-stack`,
+`timelm-api19.jar`, `miui-cadence` and `miui-launcher` in one temporary
+directory on the phone. Use the default static wallpaper in portrait.
+Keep the floating assistant visible and Settings on the current home page.
+
+```sh
+sh miui-cadence
+sh miui-launcher settings --trace
+```
+
+The first test tracks the workspace plane, the producer timestamps in
+column three of SurfaceFlinger's latency dump, and HWC counter deltas.
+It requires a 60 Hz refresh period and fewer than 10% long intervals
+on both streams. Each 256 ms swipe has a pause after it. The HWC 1.2
+implementation supplies layer release fences. Without a display retire
+fence, KitKat estimates column two from refresh boundaries. It can repeat
+a timestamp and skip the next one even when the producer cadence is stable.
+
+The second test measures three real icon launches and Home presses. In
+each window, `F` records a stable change across the monitored DRM planes.
+`Z` records the time in microseconds since observation began, physical
+plane ID, destination width and height for a changed, scaled plane.
+Count differences between successive `Z` entries on the same plane
+within one zoom. Time between an icon highlight and the first scale
+step is a separate metric. Discard interrupted runs, including any
+Xiaomi account warning that takes focus. Compare counter deltas across
+the run, since the first sample includes boot and unlock activity.
