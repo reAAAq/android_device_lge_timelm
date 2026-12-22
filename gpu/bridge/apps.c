@@ -16,6 +16,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "../app-uid.h"
 
 enum { MAX_CLIENTS = 24, MAX_PER_UID = 3, MAX_SYSTEM = 8 };
 static struct slot { pid_t pid; uid_t uid; } slots[MAX_CLIENTS];
@@ -28,7 +29,7 @@ static int alloc_slot(uid_t uid)
         else if (slots[i].uid == uid) used++;
     }
     // SF, the atlas service and system-UID apps each own a context.
-    return used < (uid == 9999 ? MAX_SYSTEM : MAX_PER_UID) ? available : -1;
+    return used < (uid == 1000 ? MAX_SYSTEM : MAX_PER_UID) ? available : -1;
 }
 
 static int worker(int client, uid_t uid, pid_t parent, int (*run)(int))
@@ -95,11 +96,10 @@ int serve_apps(int server, int (*run)(int))
         struct ucred peer;
         len = sizeof(peer);
         if (!getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &len) &&
-            len == sizeof(peer) && (peer.uid == 1000 ||
-                                    (peer.uid >= 10000 && peer.uid <= 19999))) {
-            // Settings and SF have separate sessions. Never inherit system privileges.
-            uid_t render_uid = peer.uid == 1000 ? 9999 : peer.uid;
-            int i = alloc_slot(render_uid);
+            len == sizeof(peer)) {
+            uid_t render_uid = timelm_render_uid(peer.uid);
+            // Charge each peer separately even when workers share AID_NOBODY.
+            int i = render_uid ? alloc_slot(peer.uid) : -1;
             if (i >= 0) {
                 pid_t pid = fork();
                 if (!pid) {
@@ -108,7 +108,7 @@ int serve_apps(int server, int (*run)(int))
                     if (sigprocmask(SIG_SETMASK, &old, NULL)) _exit(1);
                     _exit(worker(client, render_uid, parent, run));
                 }
-                if (pid > 0) slots[i] = (struct slot){pid, render_uid};
+                if (pid > 0) slots[i] = (struct slot){pid, peer.uid};
             }
         }
         close(client);
