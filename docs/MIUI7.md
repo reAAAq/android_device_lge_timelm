@@ -13,6 +13,9 @@ The signed miuisystem APK carries the V60 device features. The power service
 uses the V7 injector directly. The location service passes its context and
 provider map to the five-argument V7 initializer.
 
+See the [G10 graphics test report](G10.md) for the device measurements,
+standalone probe coverage and remaining system checks.
+
 ## Prepare the work area
 
 Use a Linux host with bubblewrap, overlay mounts, Python 3, GNU Make,
