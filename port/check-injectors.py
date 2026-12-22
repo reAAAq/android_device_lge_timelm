@@ -10,6 +10,31 @@ CALL = re.compile(r"^\s*invoke-static(?:/range)?\s+\{[^}]*\}, (L[^;\s]+Injector;
 METHOD = re.compile(r"^\.method [^\n]*\bstatic (?:\S+ )*(\S+\(\S+)$", re.M)
 
 
+def check_activity_policy(root):
+    # Some KitKat hooks have an ordinary service as their target. They do
+    # not appear in the static Injector set below.
+    server = root / "services/smali/com/android/server"
+    app = root / "framework/smali/android/app"
+    security = root / "framework2/smali/miui/security/SecurityManager.smali"
+    checks = [
+        (app / "Activity.smali", app / "ActivityInjector.smali",
+         "checkAccessControl(Landroid/app/Activity;)V"),
+        (app / "ActivityInjector.smali", security, "checkAccessControl(Landroid/app/Activity;I)V"),
+        (server / "am/ActivityStackSupervisor.smali", server / "am/ExtraActivityManagerService.smali",
+         "checkAccessControl(Landroid/content/Context;Landroid/content/pm/ActivityInfo;"
+         "Landroid/content/Intent;ZII)Landroid/content/Intent;"),
+        (server / "LocationManagerServiceInjector.smali", server / "LocationManagerService.smali",
+         "callIsCurrentProfile(I)Z"),
+    ]
+    for caller, callee, signature in checks:
+        body = callee.read_text()
+        owner = re.search(r"^\.class .*?(L[^;]+;)$", body, re.M).group(1)
+        if (owner + "->" + signature not in caller.read_text()
+                or not re.search(r"^\.method (?:\S+ )*" + re.escape(signature) + "$", body, re.M)):
+            raise SystemExit(f"Unresolved MIUI policy method in {caller.name}: {signature}")
+    print("PASS MIUI launch, resume and location policy callbacks")
+
+
 def check(root):
     definitions = {}
     calls = set()
@@ -37,3 +62,4 @@ def check(root):
 
 if __name__ == "__main__":
     check(Path(sys.argv[1]))
+    check_activity_policy(Path(sys.argv[1]))

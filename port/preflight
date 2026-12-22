@@ -10,7 +10,7 @@ python3 -B "$here/check.py" system
 dd if=system.img of=vm-super.raw bs=1M seek=1 conv=sparse status=none
 "${TIMELM_VM:?path to the timelm ARM64 guest runner}" "$PWD" qemu=1 >vm.log 2>&1
 "$here/../tools/check-display-log" vm.log
-if grep -aqE 'add_service.*PERMISSION DENIED|ANR in |Fatal signal [0-9]+|FATAL EXCEPTION|Unable to construct file descriptor table|VM aborting|System server process .* has died|cannot setfilecon dir|Could not find method com.android.server.(power.PowerManagerService.goToSleepNoUpdateLocked|ConnectivityService.stopUsingNetworkFeature)' vm.log; then
+if grep -aqE 'add_service.*PERMISSION DENIED|ANR in |Fatal signal [0-9]+|FATAL EXCEPTION|Unable to construct file descriptor table|VM aborting|System server process .* has died|cannot setfilecon dir|Could not find method (miui.security.SecurityManager.checkAccessControl|com.android.server.(am.ExtraActivityManagerService.checkAccessControl|LocationManagerService.callIsCurrentProfile|power.PowerManagerService.goToSleepNoUpdateLocked|ConnectivityService.stopUsingNetworkFeature))' vm.log; then
     echo 'VM framework failure' >&2
     exit 1
 fi
