@@ -16,6 +16,12 @@ def check_activity_policy(root):
     server = root / "services/smali/com/android/server"
     app = root / "framework/smali/android/app"
     security = root / "framework2/smali/miui/security/SecurityManager.smali"
+    options = (app / "ActivityOptions.smali").read_text()
+    for name in ("makeClipRevealAnimation", "makeScaleUpAnimation"):
+        sig = name + "(Landroid/view/View;IIII)Landroid/app/ActivityOptions;"
+        if options.count(".method public static " + sig + "\n") != 1:
+            raise SystemExit("Missing or ambiguous MiuiHome launch API: " + sig)
+    print("PASS MiuiHome icon launch animation API")
     checks = [
         (app / "Activity.smali", app / "ActivityInjector.smali",
          "checkAccessControl(Landroid/app/Activity;)V"),
