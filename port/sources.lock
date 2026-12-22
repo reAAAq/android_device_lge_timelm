@@ -1,7 +1,7 @@
 path	remote	branch	commit	tracked_files
-android	https://github.com/MiCode/patchrom_android	v6-android-4.4.4	475d2b201ec35533eabac34cec62371ba66a9417	15342
-build	https://github.com/MiCode/patchrom_build	miui-6	e087646b28fa86e47395586d3c239693455d165e	22
-manifest	https://github.com/MiCode/patchrom	miui-6	c62e3a378abce78814fd859778cdf254a2e07def	3
-miui	https://github.com/MiCode/patchrom_miui	v6-android-4.4.4	e3273fc107dc535d89d150485900a89e39c96f57	2407
-nexus5	https://github.com/MiCode/patchrom_nexus5	v6-android-4.4.4	99e7232cc063e586030f65f0be37006fdfac955e	11600
-tools	https://github.com/MiCode/patchrom_tools	miui-6	37ad8b07556abae20b7af8ab383bfc48492928f8	103
+android	https://github.com/MiCode/patchrom_android	v7-android-4.4.4	1adaf14b0a47dc504d3c3a9b5efbc9f9e8c743ad	15280
+build	https://github.com/MiCode/patchrom_build	miui-7	fd2cce8bd5df61a0d5606b948a326c0144c344a8	23
+manifest	https://github.com/MiCode/patchrom	miui-7	983c593ea33d33b4a02648dea4cf58a246e53ab3	3
+miui	https://github.com/MiCode/patchrom_miui	v7-android-4.4.4	396495b5204dc6703c748de49fd9c740f458398b	2090
+nexus5	https://github.com/MiCode/patchrom_nexus5	v7-android-4.4.4	51d7c51c7a9484c72a7694dc018e89e6a69520e3	11599
+tools	https://github.com/MiCode/patchrom_tools	miui-7	65d0fe2ffd9874c7f09616bd8494c9644c56981a	105
