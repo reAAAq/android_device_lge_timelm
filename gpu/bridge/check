@@ -24,6 +24,9 @@ while [ "$i" -lt "$rounds" ]; do
     probe ./cm7-lifecycle
     probe ./cm7-es1
     probe ./cm7-es2
+    probe ./cm7-threads
+    probe ./cm7-es3
+    probe ./cm7-window
 done
 probe ./cm7-load draw 1
 probe ./cm7-load copy 1
