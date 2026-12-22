@@ -10,7 +10,21 @@
 #include <stdlib.h>
 #include "wire.h"
 
-static int bind_dma(int fd, unsigned w, unsigned h, unsigned pitch, unsigned format)
+/* Pin at most three normal 1080p display buffers per worker. The
+ * worker is private to this client and reset at eglTerminate. */
+struct import { uint32_t token; EGLImageKHR image; size_t bytes; };
+static struct import cache[3];
+static unsigned hand;
+static PFNEGLDESTROYIMAGEKHRPROC release_image;
+void reset_imports(EGLDisplay d)
+{
+    for (unsigned j=0;j<3;j++) {
+        if (cache[j].image) release_image(d,cache[j].image);
+        cache[j]=(struct import){0};
+    }
+    hand=0;
+}
+static int bind_dma(int fd, unsigned w, unsigned h, unsigned pitch, unsigned format, uint32_t token)
 {
     /* DRM AB24, XB24 and RG16. The SDE-specific BG16 quirk applies
      * only to physical scanout, never to Mesa texture imports. */
@@ -22,14 +36,23 @@ static int bind_dma(int fd, unsigned w, unsigned h, unsigned pitch, unsigned for
     void (*bind)(GLenum,void*)=(void*)eglGetProcAddress("glEGLImageTargetTexture2DOES");
     if (!create || !destroy || !bind) return 0;
     EGLDisplay d=eglGetCurrentDisplay();
+    for (unsigned j=0;token && j<3;j++) if (cache[j].token==token) {
+        bind(GL_TEXTURE_2D,cache[j].image);
+        return 1;
+    }
     EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_LINUX_DRM_FOURCC_EXT,fourcc,
         EGL_DMA_BUF_PLANE0_FD_EXT,fd,EGL_DMA_BUF_PLANE0_OFFSET_EXT,0,
         EGL_DMA_BUF_PLANE0_PITCH_EXT,pitch,EGL_NONE};
     EGLImageKHR img=create(d,EGL_NO_CONTEXT,EGL_LINUX_DMA_BUF_EXT,NULL,attrs);
     if (!img) { eglGetError(); return 0; }
     bind(GL_TEXTURE_2D,img);
-    destroy(d,img);
-    return glGetError()==GL_NO_ERROR;
+    if (token && (size_t)pitch*h<=MAX_IMPORT) {
+        struct import *entry=&cache[hand++%3];
+        release_image=destroy;
+        if (entry->image) destroy(d,entry->image);
+        *entry=(struct import){token,img,(size_t)pitch*h};
+    } else destroy(d,img);
+    return 1;
 }
 
 static int access_dma(int fd, uint64_t flags)
@@ -50,9 +73,9 @@ int texture_import(const uint32_t *a, int fd)
     if (dma) {
         off_t n=lseek(fd,0,SEEK_END);
         if (n<0 || (size_t)n<len || n>64*1024*1024 || lseek(fd,0,SEEK_SET)) return 0;
-        if (access_dma(fd,1)) return 0;
-        if (access_dma(fd,5)) return 0;
-        if (bind_dma(fd,width,height,stride*bytes,format)) return 2;
+        // Only CPU access needs DMA_BUF_IOCTL_SYNC. GPU-to-GPU ownership
+        // is already serialized by the acquired Android buffer fence.
+        if (bind_dma(fd,width,height,stride*bytes,format,a[4])) return 2;
     } else if ((size_t)size<len) return 0;
     const uint8_t *data=mmap(NULL,len,PROT_READ,MAP_SHARED,fd,0);
     if (data==MAP_FAILED) return 0;

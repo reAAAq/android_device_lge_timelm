@@ -23,9 +23,27 @@ static int compositor(void)
     return mode;
 }
 #define EXTERNAL_TARGET 0x8d65
+/* Android may recycle the same numeric fd for another buffer. Only an
+ * EGLImage lifetime, pinned by a reference, identifies a reusable import. */
+struct image {
+    android_native_buffer_t *buffer;
+    uint32_t token, refs;
+};
+static uint32_t next_image;
+static void put_image(struct image *i)
+{
+    if (!i || --i->refs) return;
+    i->buffer->common.decRef(&i->buffer->common);
+    free(i);
+}
+static int bind_image(struct image *i)
+{
+    android_native_buffer_t *b=i->buffer;
+    return import_texture(b->handle->data[0],ARGS(b->width,b->height,b->stride,b->format,i->token));
+}
 struct attachment {
     GLuint name;
-    android_native_buffer_t *buffer;
+    struct image *image;
     int dirty;
     struct attachment *next;
 };
@@ -48,24 +66,27 @@ EGLImageKHR eglCreateImageKHR(EGLDisplay d, EGLContext ctx, EGLenum target,
         b->common.magic!=ANDROID_NATIVE_BUFFER_MAGIC || !b->handle ||
         b->handle->numFds!=1 || !b->common.incRef || !b->common.decRef)
         return EGL_NO_IMAGE_KHR;
+    struct image *i=malloc(sizeof(*i));
+    if (!i) return EGL_NO_IMAGE_KHR;
+    *i=(struct image){b,++next_image,1};
     b->common.incRef(&b->common);
-    return (EGLImageKHR)b;
+    return (EGLImageKHR)i;
 }
 EGLBoolean eglDestroyImageKHR(EGLDisplay d, EGLImageKHR image)
 {
     CLIENT_GUARD;
-    android_native_buffer_t *b=(android_native_buffer_t *)image;
-    if (!d || !b) return EGL_FALSE;
-    b->common.decRef(&b->common);
+    if (!d || !image) return EGL_FALSE;
+    put_image(image);
     return EGL_TRUE;
 }
 void glEGLImageTargetTexture2DOES(GLenum target, void *image)
 {
     GL_GUARD();
-    android_native_buffer_t *b=image;
+    struct image *i=image;
+    android_native_buffer_t *b=i ? i->buffer : NULL;
     if (b && (target==GL_TEXTURE_2D || (target==EXTERNAL_TARGET &&
                                          (timelm_es2() || !compositor())))) {
-        int result=import_texture(b->handle->data[0],ARGS(b->width,b->height,b->stride,b->format));
+        int result=bind_image(i);
         if (!result) fail_gl(GL_INVALID_OPERATION);
         return;
     }
@@ -81,9 +102,9 @@ void glEGLImageTargetTexture2DOES(GLenum target, void *image)
         t->next=textures;
         textures=t;
     }
-    b->common.incRef(&b->common);
-    if (t->buffer) t->buffer->common.decRef(&t->buffer->common);
-    t->buffer=b;
+    ++i->refs;
+    put_image(t->image);
+    t->image=i;
     t->dirty=1;
 }
 static void release_textures(GLsizei n, const GLuint *names)
@@ -95,7 +116,7 @@ static void release_textures(GLsizei n, const GLuint *names)
         if (*it) {
             struct attachment *t=*it;
             *it=t->next;
-            t->buffer->common.decRef(&t->buffer->common);
+            put_image(t->image);
             free(t);
         }
     }
@@ -105,12 +126,19 @@ static void prepare_external(void)
     if (!using_external) return;
     struct attachment *t=find_texture(external_name);
     if (!t || !t->dirty) return;
-    android_native_buffer_t *b=t->buffer;
-    int result=import_texture(b->handle->data[0],ARGS(b->width,b->height,b->stride,b->format));
+    struct image *i=t->image;
+    android_native_buffer_t *b=i->buffer;
+    int result=bind_image(i);
     if (!result) { fail_gl(GL_INVALID_OPERATION); return; }
     t->dirty=0;
     static unsigned count;
     if (++count<=12 || count%120==0)
         __android_log_print(ANDROID_LOG_INFO,"TimelmImage","import=%u mode=%d %dx%d fmt=%d",
                             count,result,b->width,b->height,b->format);
+}
+
+void reset_images(void)
+{
+    while (textures) release_textures(1,&textures->name);
+    external_name=using_external=0;
 }
