@@ -155,7 +155,7 @@ int main(int argc, char **argv)
     struct sigaction sa = {.sa_handler = stopping};
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
-    printf("timelm-gpud ready pid=%d wire=%08x\n", getpid(), WIRE_VERSION);
+    printf("timelm-gpud ready pid=%d wire=%08x " WIRE_LABEL "\n", getpid(), WIRE_VERSION);
     /* No EGL initialization in the listener. Each worker owns its GPU state. */
     while (!stop) {
         int client = accept4(server, NULL, NULL, SOCK_CLOEXEC);

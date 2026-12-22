@@ -180,7 +180,8 @@ manual = sorted(name for name in methods if name not in names and
 (out/"es3-lookup.inc").write_text("".join(f"ENTRY({n})\n" for n in manual))
 version = hashlib.sha256(Path(__file__).with_name("wire.h").read_bytes() +
                          "\n".join(worker).encode()).hexdigest()[:8]
-(out/"ops.h").write_text(f"#define WIRE_VERSION 0x{version}u\nenum {{ FIRST_OP=SCALAR_BASE,\n" +
+(out/"ops.h").write_text(f'#define WIRE_LABEL "timelm-gles3-wire-{version}"\n' +
+                         f"#define WIRE_VERSION 0x{version}u\nenum {{ FIRST_OP=SCALAR_BASE,\n" +
                           ",\n".join(ops) + "\n};\n")
 (out/"encode.inc").write_text("\n".join(client)+"\n")
 (out/"decode.inc").write_text("\n".join(worker)+"\n")
