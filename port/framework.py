@@ -49,6 +49,27 @@ def adapt(path, content):
     return content
 
 
+def location_policy():
+    # MIUI 7 tracks both active receivers and the original location providers.
+    # Pass the constructor context and live maps under the service's own lock.
+    path = Path("services.jar.out/smali/com/android/server/LocationManagerService.smali")
+    service = "Lcom/android/server/LocationManagerService;"
+    injector = service[:-1] + "Injector;->init(" + service + "Ljava/lang/Object;"
+    constructor = ".method public constructor <init>(Landroid/content/Context;)V"
+    text = once(path.read_text(), constructor + "\n    .locals 2", constructor + "\n    .locals 3")
+    old = "invoke-static {p0, v0, v1}, " + injector + "Ljava/util/HashMap;)V"
+    prefix = text.split(old)[0]
+    for entry in ("iget-object v0, p0, " + service + "->mLock:Ljava/lang/Object;",
+                  "iget-object v1, p0, " + service + "->mReceivers:Ljava/util/HashMap;",
+                  "iput-object v0, p0, " + service + "->mRealProviders:Ljava/util/HashMap;"):
+        if entry not in prefix:
+            raise ValueError(entry)
+    new = ("iget-object v2, p0, " + service + "->mRealProviders:Ljava/util/HashMap;\n"
+           "    invoke-static {p0, v0, p1, v2, v1}, " + injector +
+           "Landroid/content/Context;Ljava/util/HashMap;Ljava/util/HashMap;)V")
+    path.write_text(once(text, old, new))
+
+
 def main():
     # Camera2 on this product was built with CM11's Qualcomm Camera API.
     # Keep the complete class family matched to libandroid_runtime.
@@ -118,3 +139,4 @@ def bluetooth_settings():
 if __name__ == "__main__":
     main()
     bluetooth_settings()
+    location_policy()
