@@ -19,6 +19,8 @@
 
 int serve_apps(int server, int (*run)(int));
 
+int reply_fence=-1;
+
 static int session(int fd)
 {
     int mem = memfd_create("timelm-gpu", MFD_CLOEXEC|MFD_ALLOW_SEALING);
@@ -71,6 +73,7 @@ static int session(int fd)
             const struct command *cmd = (const void *)(snapshot+off);
             off += sizeof(*cmd);
             if (cmd->bytes > REGION || align8(cmd->bytes) > t.bytes-off) return 1;
+            if (cmd->op==FRAME_DONE && off!=t.bytes) return 1;
             if (!execute(cmd, snapshot+off, map+REGION, &reply)) {
                 fprintf(stderr, "rejected op %u bytes %u\n", cmd->op, cmd->bytes);
                 return 1;
@@ -78,7 +81,20 @@ static int session(int fd)
             ++commands;
             off += align8(cmd->bytes);
         }
-        if (send(fd, &reply, sizeof(reply), MSG_NOSIGNAL) != sizeof(reply)) break;
+        if (reply_fence>=0) {
+            iov=(struct iovec){&reply,sizeof(reply)};
+            msg.msg_controllen=sizeof(aux);
+            msg.msg_flags=0;
+            c=CMSG_FIRSTHDR(&msg);
+            c->cmsg_level=SOL_SOCKET;
+            c->cmsg_type=SCM_RIGHTS;
+            c->cmsg_len=CMSG_LEN(sizeof(int));
+            memcpy(CMSG_DATA(c),&reply_fence,sizeof(int));
+            do n=sendmsg(fd,&msg,MSG_NOSIGNAL); while (n<0 && errno==EINTR);
+            close(reply_fence);
+            reply_fence=-1;
+            if (n!=sizeof(reply)) break;
+        } else if (send(fd, &reply, sizeof(reply), MSG_NOSIGNAL) != sizeof(reply)) break;
     }
     finish_session();
     printf("session pid=%d commands=%u batches=%u\n", getpid(), commands, serial);
