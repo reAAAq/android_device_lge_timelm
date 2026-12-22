@@ -15,6 +15,7 @@ echo "PatchROM workspace $stage"
 # Build independent smali archives in parallel. The remaining legacy
 # rules share APKTool's cache, the staging tree and release metadata.
 "$here/sandbox" "$stage" 'make -j4 out/{framework,framework2,services,android.policy,telephony-common}.jar'
+python3 -B "$here/check-injectors.py" "$stage/out"
 "$here/sandbox" "$stage" 'make -j1 fullota'
 cd "$stage"
 unzip -tq out/target_files.zip
