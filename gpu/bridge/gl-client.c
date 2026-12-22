@@ -2,6 +2,7 @@
 #include <GLES/gl.h>
 #include <stdlib.h>
 #include "transport.h"
+#include "guard.h"
 #include "ops.h"
 #include "formats.h"
 
@@ -158,6 +159,7 @@ static GLint *limit_slot(GLenum name)
 
 GLenum glGetError(void)
 {
+    GL_GUARD(0);
     if (state->error) { unsigned e = state->error; state->error = 0; return e; }
     uint32_t e = call(GET_VALUES, ARGS(0), NULL, 0);
     // HWUI drains errors in a loop. A dead worker cannot clear its queue.
@@ -175,7 +177,7 @@ GLenum glGetError(void)
 static void filter_extensions(char *s)
 {
     static const char *const keep[] = {
-        "GL_OES_texture_npot", "GL_OES_element_index_uint",
+        "GL_OES_draw_texture", "GL_OES_texture_npot", "GL_OES_element_index_uint",
         "GL_OES_packed_depth_stencil", "GL_OES_rgb8_rgba8",
         "GL_OES_depth24", "GL_OES_depth32", "GL_OES_standard_derivatives",
         "GL_OES_texture_float", "GL_OES_texture_half_float",
@@ -202,6 +204,7 @@ static void filter_extensions(char *s)
 extern int timelm_es2(void);
 const GLubyte *glGetString(GLenum name)
 {
+    GL_GUARD(0);
     // The backend may implement ES 3.x, but the wire protocol has ES 2.0
     // entry points. KitKat HWUI uses this value to select PBO font caches.
     if (timelm_es2()) {
@@ -245,25 +248,29 @@ static void array(unsigned slot, int n, GLenum t, int norm, int stride, const vo
     struct array *v = &state->array[slot];
     *v = (struct array){p,n,t,norm,stride,state->vbo,v->enabled};
 }
-void glVertexPointer(GLint n, GLenum t, GLsizei s, const void *p) { array(POSITION,n,t,0,s,p); }
-void glColorPointer(GLint n, GLenum t, GLsizei s, const void *p) { array(COLOR,n,t,0,s,p); }
-void glNormalPointer(GLenum t, GLsizei s, const void *p) { array(NORMAL,3,t,0,s,p); }
+void glVertexPointer(GLint n, GLenum t, GLsizei s, const void *p) { GL_GUARD(); array(POSITION,n,t,0,s,p); }
+void glColorPointer(GLint n, GLenum t, GLsizei s, const void *p) { GL_GUARD(); array(COLOR,n,t,0,s,p); }
+void glNormalPointer(GLenum t, GLsizei s, const void *p) { GL_GUARD(); array(NORMAL,3,t,0,s,p); }
 void glTexCoordPointer(GLint n, GLenum t, GLsizei s, const void *p)
 {
+    GL_GUARD();
     array(TEX+state->unit,n,t,0,s,p);
 }
 void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean norm, GLsizei s, const void *p)
 {
+    GL_GUARD();
     if (i >= 16) { fail_gl(GL_INVALID_VALUE); return; }
     array(ATTR+i,n,t,norm,s,p);
 }
 
 void glPointSizePointerOES(GLenum type, GLsizei stride, const void *data)
 {
+    GL_GUARD();
     array(POINT,1,type,0,stride,data);
 }
 void glGetPointerv(GLenum pname, void **ptr)
 {
+    GL_GUARD();
     unsigned i;
     switch (pname) {
     case GL_VERTEX_ARRAY_POINTER: i=POSITION; break;
@@ -277,6 +284,7 @@ void glGetPointerv(GLenum pname, void **ptr)
 }
 void glGetVertexAttribPointerv(GLuint i, GLenum pname, void **ptr)
 {
+    GL_GUARD();
     if (i>=16 || pname!=0x8645) { fail_gl(GL_INVALID_VALUE); return; }
     *ptr=(void *)state->array[ATTR+i].ptr;
 }
@@ -301,6 +309,7 @@ static int snapshot(uint32_t vertices)
 }
 void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
+    GL_GUARD();
     if (first < 0 || count < 0) { fail_gl(GL_INVALID_VALUE); return; }
 #ifdef TIMELM_APPS
     if (count) prepare_external();
@@ -309,6 +318,7 @@ void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 }
 void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
 {
+    GL_GUARD();
     unsigned stride = width(type), max = 0;
     if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT) ||
         (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
@@ -342,6 +352,7 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
 
 void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
 {
+    GL_GUARD();
     if (n < 0) { fail_gl(GL_INVALID_VALUE); return; }
     unsigned id=buffer_name(t);
     discard_indices(id);
@@ -362,6 +373,7 @@ void glBufferData(GLenum t, GLsizeiptr n, const void *p, GLenum usage)
 }
 void glBufferSubData(GLenum t, GLintptr off, GLsizeiptr n, const void *p)
 {
+    GL_GUARD();
     if (off < 0 || n < 0 || (n && !p)) { fail_gl(GL_INVALID_VALUE); return; }
     struct elements *v=*find_indices(buffer_name(t));
     if (v && n && (unsigned)off<=v->valid && (unsigned)n<=v->size-off) {
@@ -411,15 +423,18 @@ static void upload_texture(GLenum t, GLint level, GLint internal, GLint x, GLint
 void glTexImage2D(GLenum t, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border,
                   GLenum f, GLenum type, const void *p)
 {
+    GL_GUARD();
     upload_texture(t,level,internal,0,0,w,h,border,f,type,p,0);
 }
 void glTexSubImage2D(GLenum t, GLint level, GLint x, GLint y, GLsizei w, GLsizei h,
                      GLenum f, GLenum type, const void *p)
 {
+    GL_GUARD();
     upload_texture(t,level,0,x,y,w,h,0,f,type,p,1);
 }
 void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type, void *p)
 {
+    GL_GUARD();
     uint32_t n = image_bytes(w,h,f,type,state->pack);
     if (!p || n == UINT32_MAX) { fail_gl(GL_INVALID_VALUE); return; }
     /* The 1088 x 2460 RGBA capture exceeds our shared reply area.
@@ -448,6 +463,7 @@ void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type,
 
 void glShaderSource(GLuint shader, GLsizei count, const GLchar **text, const GLint *lengths)
 {
+    GL_GUARD();
     if (count < 1 || !text) { fail_gl(GL_INVALID_VALUE); return; }
     size_t total=0;
     for (int i=0; i<count; ++i) {
@@ -477,19 +493,22 @@ static void log_text(unsigned kind, GLuint id, GLsizei size, GLsizei *n, GLchar 
     if (n) *n = answer.value;
     if (size && answer.bytes <= (unsigned)size) memcpy(s,output,answer.bytes);
 }
-void glGetProgramInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(0,id,m,n,s); }
-void glGetShaderInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(1,id,m,n,s); }
-void glGetShaderSource(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { log_text(2,id,m,n,s); }
+void glGetProgramInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { GL_GUARD(); log_text(0,id,m,n,s); }
+void glGetShaderInfoLog(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { GL_GUARD(); log_text(1,id,m,n,s); }
+void glGetShaderSource(GLuint id, GLsizei m, GLsizei *n, GLchar *s) { GL_GUARD(); log_text(2,id,m,n,s); }
 void glBindAttribLocation(GLuint p, GLuint i, const GLchar *s)
 {
+    GL_GUARD();
     enqueue(ATTRIBUTE, ARGS(p,i), s, strlen(s)+1);
 }
 GLint glGetAttribLocation(GLuint p, const GLchar *s)
 {
+    GL_GUARD(0);
     return call(GET_LOCATION, ARGS(p,0), s, strlen(s)+1);
 }
 GLint glGetUniformLocation(GLuint p, const GLchar *s)
 {
+    GL_GUARD(0);
     return call(GET_LOCATION, ARGS(p,1), s, strlen(s)+1);
 }
 
@@ -506,14 +525,17 @@ static void active(GLuint p, GLuint i, GLsizei capacity, GLsizei *length, GLint 
 }
 void glGetActiveAttrib(GLuint p, GLuint i, GLsizei m, GLsizei *l, GLint *s, GLenum *t, GLchar *n)
 {
+    GL_GUARD();
     active(p,i,m,l,s,t,n,0);
 }
 void glGetActiveUniform(GLuint p, GLuint i, GLsizei m, GLsizei *l, GLint *s, GLenum *t, GLchar *n)
 {
+    GL_GUARD();
     active(p,i,m,l,s,t,n,1);
 }
 void glGetAttachedShaders(GLuint p, GLsizei capacity, GLsizei *count, GLuint *shaders)
 {
+    GL_GUARD();
     if (capacity<0 || (unsigned)capacity>REGION/4) { fail_gl(GL_INVALID_VALUE); return; }
     call(ATTACHED,ARGS(p,capacity),NULL,0);
     if (count) *count=answer.bytes/4;
@@ -521,6 +543,7 @@ void glGetAttachedShaders(GLuint p, GLsizei capacity, GLsizei *count, GLuint *sh
 }
 void glGetShaderPrecisionFormat(GLenum stage, GLenum precision, GLint *range, GLint *bits_out)
 {
+    GL_GUARD();
     call(PRECISION,ARGS(stage,precision),NULL,0);
     if (answer.bytes==12) { memcpy(range,output,8); memcpy(bits_out,output+8,4); }
 }
@@ -529,10 +552,11 @@ static void uniform_value(GLuint p, GLint loc, void *data, unsigned floating)
     call(GET_UNIFORM,ARGS(p,loc,floating),NULL,0);
     if (answer.bytes && answer.bytes<=64) memcpy(data,output,answer.bytes);
 }
-void glGetUniformfv(GLuint p, GLint loc, GLfloat *data) { uniform_value(p,loc,data,1); }
-void glGetUniformiv(GLuint p, GLint loc, GLint *data) { uniform_value(p,loc,data,0); }
+void glGetUniformfv(GLuint p, GLint loc, GLfloat *data) { GL_GUARD(); uniform_value(p,loc,data,1); }
+void glGetUniformiv(GLuint p, GLint loc, GLint *data) { GL_GUARD(); uniform_value(p,loc,data,0); }
 void glShaderBinary(GLsizei n, const GLuint *ids, GLenum type, const void *data, GLsizei len)
 {
+    GL_GUARD();
     if (n<=0 || len<0 || 4ULL*n+len>REGION-sizeof(struct command)) {
         fail_gl(GL_INVALID_VALUE); return;
     }

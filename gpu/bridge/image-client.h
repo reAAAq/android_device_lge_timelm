@@ -41,6 +41,7 @@ static struct attachment *find_texture(GLuint name)
 EGLImageKHR eglCreateImageKHR(EGLDisplay d, EGLContext ctx, EGLenum target,
                              EGLClientBuffer pixels, const EGLint *attrs)
 {
+    CLIENT_GUARD;
     (void)attrs;
     android_native_buffer_t *b=(android_native_buffer_t *)pixels;
     if (!d || ctx || target!=EGL_NATIVE_BUFFER_ANDROID || !b ||
@@ -52,6 +53,7 @@ EGLImageKHR eglCreateImageKHR(EGLDisplay d, EGLContext ctx, EGLenum target,
 }
 EGLBoolean eglDestroyImageKHR(EGLDisplay d, EGLImageKHR image)
 {
+    CLIENT_GUARD;
     android_native_buffer_t *b=(android_native_buffer_t *)image;
     if (!d || !b) return EGL_FALSE;
     b->common.decRef(&b->common);
@@ -59,6 +61,7 @@ EGLBoolean eglDestroyImageKHR(EGLDisplay d, EGLImageKHR image)
 }
 void glEGLImageTargetTexture2DOES(GLenum target, void *image)
 {
+    GL_GUARD();
     android_native_buffer_t *b=image;
     if (b && (target==GL_TEXTURE_2D || (target==EXTERNAL_TARGET &&
                                          (timelm_es2() || !compositor())))) {
