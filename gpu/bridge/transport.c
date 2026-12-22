@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <stdio.h>
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/uio.h>
@@ -72,7 +73,7 @@ fail:
     return 0;
 }
 
-static int flush_batch(int buffer)
+static int flush_batch(int buffer, int *fence)
 {
     if (fd < 0) return 0;
     if (!used) return 1;
@@ -105,31 +106,63 @@ static int flush_batch(int buffer)
         do n=sendmsg(fd,&msg,MSG_NOSIGNAL); while (n<0 && errno==EINTR);
     }
     if (n == sizeof(t)) {
-        do n = recv(fd, &answer, sizeof(answer), 0); while (n < 0 && errno == EINTR);
+        int received=-1;
+        if (fence) {
+            struct iovec iov={&answer,sizeof(answer)};
+            union { struct cmsghdr align; char data[CMSG_SPACE(sizeof(int))]; } aux;
+            struct msghdr msg={0};
+            msg.msg_iov=&iov;
+            msg.msg_iovlen=1;
+            msg.msg_control=aux.data;
+            msg.msg_controllen=sizeof(aux);
+            do n=recvmsg(fd,&msg,0x40000000 /* MSG_CMSG_CLOEXEC */); while (n<0 && errno==EINTR);
+            struct cmsghdr *c=n>0 ? CMSG_FIRSTHDR(&msg) : NULL;
+            if (c && c->cmsg_level==SOL_SOCKET && c->cmsg_type==SCM_RIGHTS) {
+                size_t count=(c->cmsg_len-CMSG_LEN(0))/sizeof(int);
+                for (size_t i=0;i<count;++i) {
+                    int v;
+                    memcpy(&v,CMSG_DATA(c)+i*sizeof(int),sizeof(int));
+                    if (count==1) received=v;
+                    else close(v);
+                }
+                if (count!=1) n=-1;
+            }
+            if (msg.msg_flags & (MSG_TRUNC|MSG_CTRUNC) ||
+                ((answer.value==3)!=(received>=0))) n=-1;
+        } else do n=recv(fd,&answer,sizeof(answer),0); while (n<0 && errno==EINTR);
         if (n == sizeof(answer) && answer.serial == serial && answer.bytes <= REGION) {
+            if (fence) *fence=received;
             used = 0;
             return 1;
         }
+        if (received>=0) close(received);
     }
     fprintf(stderr, "timelm-gpu: lost worker at batch %u\n", serial);
     close_channel();
     return 0;
 }
 
-int submit(void) { return flush_batch(-1); }
+int finish_window(unsigned id, unsigned slot, int *fence)
+{
+    *fence=-1;
+    if (!queue(FRAME_DONE,ARGS(id,slot),NULL,0) || !flush_batch(-1,fence)) return 0;
+    return answer.value;
+}
+
+int submit(void) { return flush_batch(-1,NULL); }
 
 /* The one-time import ticket carries exactly one handle, never a GL batch. */
 int import_texture(int buffer, const uint32_t *args)
 {
     if (buffer<0 || !submit() || !queue(TEXTURE_IMPORT,args,NULL,0) ||
-        !flush_batch(buffer)) return 0;
+        !flush_batch(buffer,NULL)) return 0;
     return answer.value;
 }
 
 int import_buffer(int buffer, const uint32_t *args)
 {
     return buffer>=0 && submit() && queue(FRAME_IMPORT,args,NULL,0) &&
-           flush_batch(buffer) && answer.value;
+           flush_batch(buffer,NULL) && answer.value;
 }
 
 int queue(uint32_t op, const uint32_t *args, const void *data, size_t bytes)
