@@ -91,12 +91,19 @@ static void discard_indices(unsigned id)
         free(v);
     }
 }
+static struct mapping **map_for(GLuint id);
 static void deleted_buffers(int count, const GLuint *names)
 {
     for (int i=0;i<count;++i) {
         unsigned id=names[i];
         if (!id) continue;
         discard_indices(id);
+        struct mapping **link=map_for(id);
+        if (*link) {
+            struct mapping *m=*link;
+            *link=m->next;
+            free(m);
+        }
         if (state->pbo_in==id) state->pbo_in=0;
         if (state->pbo_out==id) state->pbo_out=0;
         if (state->saved_ebo==id) state->saved_ebo=0;
@@ -225,8 +232,8 @@ GLenum glGetError(void)
 }
 // Mesa advertises the worker's extension set. Keep format and shader
 // capabilities that use core API calls. Never advertise unforwarded entry
-// points (notably QCOM tiling, debug markers and framebuffer discard).
-static void filter_extensions(char *s)
+// points (notably QCOM tiling and debug markers).
+static void filter_extensions(char *s,int programmable)
 {
     static const char *const keep[] = {
         "GL_OES_vertex_array_object", "GL_EXT_map_buffer_range",
@@ -243,7 +250,7 @@ static void filter_extensions(char *s)
     while (*src) {
         while (*src==' ') ++src;
         size_t n=strcspn(src," ");
-        for (int i=0; keep[i]; ++i) {
+        for (int i=programmable ? 0 : 4; keep[i]; ++i) {
             if (strlen(keep[i])==n && !memcmp(src,keep[i],n)) {
                 if (dst!=s) *dst++=' ';
                 memmove(dst,src,n);
@@ -268,11 +275,11 @@ const GLubyte *glGetString(GLenum name)
         if (name == 0x8b8c) return (const GLubyte *)"OpenGL ES GLSL ES 1.00";
     }
     unsigned idx = name == 0x8b8c ? 4 : name - GL_VENDOR;
-    if (idx > 4) { fail_gl(GL_INVALID_ENUM); return NULL; }
+    if (idx > 4 || (idx==4 && name!=GL_SHADING_LANGUAGE_VERSION)) { fail_gl(GL_INVALID_ENUM); return NULL; }
     if (!state->strings[idx] && call(GL_STRING, ARGS(name), NULL, 0)) {
         state->strings[idx] = strdup((char *)output);
         if (name == GL_EXTENSIONS && state->strings[idx]) {
-            filter_extensions(state->strings[idx]);
+            filter_extensions(state->strings[idx],timelm_es2());
 #ifdef TIMELM_APPS
             static const char extra[] = " GL_OES_EGL_image GL_OES_EGL_image_external";
             size_t len = strlen(state->strings[idx]);
