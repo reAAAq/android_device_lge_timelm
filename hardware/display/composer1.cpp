@@ -210,9 +210,14 @@ static int present(Device *dev,size_t displays,List **lists) {
             hwc_layer_1_t &a=l->hwLayers[k];
             a.releaseFenceFd=-1;
             int fence=a.acquireFenceFd;
-            a.acquireFenceFd=-1;
             if (fence<0) continue;
             android_atomic_inc(&c->waits);
+            // Leave the promoted suffix and any mixed client target
+            // available to the planner until the atomic ioctl returns.
+            if (!i && c->prepared==l && c->promoted>0 &&
+                k+c->promoted+1>=l->numHwLayers && (k+1<l->numHwLayers || c->mixed))
+                continue;
+            a.acquireFenceFd=-1;
             if (!i && sync_wait(fence,1000)<0) err=-errno;
             close(fence);
         }
@@ -238,6 +243,11 @@ static int present(Device *dev,size_t displays,List **lists) {
             err=c->fb->post(c->fb,fb);
             if (!err) android_atomic_inc(&c->software);
         }
+    }
+    // HWC owns the original descriptors on success and failure.
+    for (int k=0;k<=n;++k) {
+        int &fd=l->hwLayers[k].acquireFenceFd;
+        if (fd>=0) { close(fd); fd=-1; }
     }
     if (err) {
         android_atomic_inc(&c->failures);
