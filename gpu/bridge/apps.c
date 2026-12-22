@@ -36,7 +36,7 @@ static int alloc_slot(uid_t uid)
 /* Use the platform-managed application cache only after dropping to the
  * client uid. Never create directories as root or share system workers'
  * cache with applications. Unknown process names retain the no-disk path. */
-static void shader_cache(pid_t peer)
+void shader_cache(pid_t peer)
 {
     if (getuid()<10000) return;
     char path[256], name[192]={0};
@@ -45,7 +45,7 @@ static void shader_cache(pid_t peer)
     if (fd<0) return;
     ssize_t n=read(fd,name,sizeof(name)-1);
     close(fd);
-    if (n<=0 || n==(ssize_t)sizeof(name)-1) return;
+    if (n<=0 || !memchr(name,0,n)) return;
     name[strcspn(name,":")]=0;
     if (!*name || name[0]=='.' ||
         name[strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.")]) return;

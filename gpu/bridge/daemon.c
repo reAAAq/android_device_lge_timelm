@@ -174,6 +174,7 @@ int main(int argc, char **argv)
                 signal(SIGTERM, SIG_DFL);
                 prctl(PR_SET_PDEATHSIG, SIGTERM);
                 if (getppid() != parent) _exit(1);
+                if (argc==2) shader_cache(peer.pid);
                 _exit(session(client));
             }
             if (pid < 0) perror("fork");
