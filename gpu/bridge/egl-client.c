@@ -333,6 +333,10 @@ EGLBoolean eglTerminate(EGLDisplay d)
     }
     select_state(0);
     draw = read_surface = current = NULL;
+#ifdef TIMELM_APPS
+    extern void reset_images(void);
+    reset_images();
+#endif
     initialized=0;
     memset(owner,0,sizeof(owner));
     memset(surface_owner,0,sizeof(surface_owner));
