@@ -89,7 +89,7 @@ PRODUCT_PROPERTY_OVERRIDES += debug.timelm.hwui=apps debug.timelm.sf=gpu
 # The native ScreenshotClient requests CPU-readable output. Render its
 # capture to an FBO and read it back with the bridge's row batching.
 PRODUCT_PROPERTY_OVERRIDES += ro.bq.gpu_to_cpu_unsupported=1
-PRODUCT_PROPERTY_OVERRIDES += ro.opengles.version=131072
+PRODUCT_PROPERTY_OVERRIDES += ro.opengles.version=196608
 PRODUCT_COPY_FILES += \
     device/lge/timelm/gpu/bridge/start-apps:system/bin/timelm-gpu \
     $(TIMELM_GPU)/libGLES_timelm.so:system/lib/egl/libGLES_timelm.so \
