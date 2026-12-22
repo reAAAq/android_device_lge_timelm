@@ -30,6 +30,11 @@ layers=$(dumpsys SurfaceFlinger)
 echo "$layers" |grep -Eq 'GLES: .*Adreno .*650' || fail GLES
 echo "$layers" |grep -Eq 'timelm HWC 1[.]2 .*failures=0 ' || fail HWC
 echo "$layers" |grep -Eq 'timelm SDE ready=1 .*commits=[1-9][0-9]* .*errors=0 ' || fail DPU
+# MIUI localizes crash window titles. ActivityManager exposes the state
+# even while the panel is asleep or the dialog has lost focus.
+if dumpsys activity processes |grep -Eq 'crashing=true|notResponding=true'; then
+    fail 'crashed or unresponsive process'
+fi
 focus=$(dumpsys window windows |grep 'mCurrentFocus=')
 case "$focus" in
     *'Application Error:'*|*'Application Not Responding:'*) fail 'foreground error dialog' ;;
