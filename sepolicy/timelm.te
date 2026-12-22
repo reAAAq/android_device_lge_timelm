@@ -55,3 +55,14 @@ allow { system system_app platform_app } timelm_theme_data:file { create_file_pe
 allow appdomain timelm_theme_data:dir r_dir_perms;
 allow appdomain timelm_theme_data:file { r_file_perms map };
 allow timelm_theme device:lnk_file read;
+
+# The MIUI FindDevice client runs as platform_app. The daemon authenticates
+# callers through the Android permission service in system_server.
+type timelm_fdpp, domain;
+type timelm_fdpp_exec, exec_type, file_type;
+init_daemon_domain(timelm_fdpp)
+binder_use(timelm_fdpp)
+binder_call(platform_app, timelm_fdpp)
+binder_call(timelm_fdpp, system)
+allow timelm_fdpp timelm_fdpp_exec:file map;
+allow timelm_fdpp device:lnk_file read;

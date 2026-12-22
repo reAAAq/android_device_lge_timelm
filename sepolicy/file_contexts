@@ -7,3 +7,4 @@
 /dev/cpu_dma_latency      u:object_r:timelm_qos_device:s0
 /system/xbin/shelld       u:object_r:timelm_theme_exec:s0
 /data/system/(theme|theme_config|customized_icons)(/.*)? u:object_r:timelm_theme_data:s0
+/system/bin/fdpp          u:object_r:timelm_fdpp_exec:s0

@@ -151,3 +151,9 @@ service miui_shell /system/xbin/shelld
     class main
     user root
     group root
+
+# FindDevice consults the Binder service during early telephony broadcasts.
+service miui_fdpp /system/bin/fdpp daemon
+    class main
+    user system
+    group system
