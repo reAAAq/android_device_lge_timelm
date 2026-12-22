@@ -17,7 +17,7 @@ cp packed/rev102-empty-dtbo/boot.img stockrom/
 find system -type f -executable -printf '%p 0 2000 755\n'
 find system -type f ! -executable -printf '%p 0 0 644\n') >metadata/filesystem_config.txt
 (cd stockrom;zip -0qr ../stockrom.zip boot.img system)
-for module in framework-res miuisystem framework.jar.out framework2.jar.out \
+for module in framework-res framework.jar.out framework2.jar.out \
     telephony-common.jar.out android.policy.jar.out services.jar.out; do
     cp -r "${PATCHROM:?}/nexus5/$module" .
     touch "$module"

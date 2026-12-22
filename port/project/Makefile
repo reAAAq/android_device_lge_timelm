@@ -2,12 +2,11 @@
 local-zip-file := stockrom.zip
 local-out-zip-file := MIUI_timelm.zip
 local-density := XXHDPI
-local-miui-modified-apps := miuisystem
-local-phone-apps := Bluetooth BluetoothExt Camera2 CertInstaller HTMLViewer KeyChain \
-    LatinIME PacProcessor PicoTts PrintSpooler UserDictionaryProvider WAPPushManager
-local-phone-priv-apps := BackupRestoreConfirmation DefaultContainerService \
+local-phone-apps := Bluetooth BluetoothExt Camera2 CertInstaller KeyChain \
+    LatinIME PacProcessor PicoTts PrintSpooler WAPPushManager
+local-phone-priv-apps := BackupRestoreConfirmation \
     ExternalStorageProvider FusedLocation InputDevices OneTimeInitializer \
-    ProxyHandler SharedStorageBackup Shell VpnDialogs
+    ProxyHandler SharedStorageBackup Shell
 local-pre-zip := local-search
 include $(PORT_BUILD)/porting.mk
 

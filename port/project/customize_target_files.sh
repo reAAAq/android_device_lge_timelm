@@ -25,12 +25,21 @@ while read -r file; do
     mkdir -p "$(dirname "$file")"
     cp -P "$p/system/$file" "$file"
 done < <(cd "$p/system" && find . -type l)
+# This branch ships a complete miuisystem.apk. Include timelm features
+# before signing, keeping the original resource IDs and compiled classes.
+features=assets/device_features/timelm.xml
+mkdir -p assets/device_features
+cp ../../../timelm.xml "$features"
+zip -q app/miuisystem.apk "$features"
+rm "$features"
+rmdir assets/device_features assets
 test -s app/Camera2.apk
 test -s priv-app/MiuiHome.apk
 test -s priv-app/MiuiKeyguard.apk
 ../../../keyguard priv-app/MiuiKeyguard.apk
 test -s priv-app/MiuiSystemUI.apk
-grep -qx ro.miui.ui.version.name=V6 build.prop
+grep -qx ro.miui.ui.version.name=V7 build.prop
+grep -qx ro.miui.ui.version.code=5 build.prop
 grep -qx ro.product.mod_device=timelm build.prop
 sed -i -e 's/^ro.product.locale.language=.*/ro.product.locale.language=zh/' \
     -e 's/^ro.product.locale.region=.*/ro.product.locale.region=CN/' build.prop
