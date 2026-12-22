@@ -38,11 +38,12 @@ int main(int argc, char **argv)
         GET(MODE_OBJ_GETPROPERTIES,q);
         if (q.count_props>96) return 1;
         if (inventory) {
-            int type=-1, child=-1;
+            int type=-1, child=-1, input=0;
             for (unsigned j=0;j<q.count_props;++j) {
                 struct drm_mode_get_property prop={.prop_id=props[j]};
                 GET(MODE_GETPROPERTY,prop);
                 if (!strcmp(prop.name,"type")) type=values[j];
+                if (!strcmp(prop.name,"input_fence")) input=prop.prop_id;
                 if (!strcmp(prop.name,"capabilities") && values[j]) {
                     char text[4096]={0};
                     struct drm_mode_get_blob blob={.blob_id=values[j],
@@ -56,8 +57,8 @@ int main(int argc, char **argv)
                     }
                 }
             }
-            printf("plane=%u crtc=%u possible=%#x type=%d shared=%d\n",
-                   p.plane_id,p.crtc_id,p.possible_crtcs,type,child);
+            printf("plane=%u crtc=%u possible=%#x type=%d shared=%d input_fence=%d\n",
+                   p.plane_id,p.crtc_id,p.possible_crtcs,type,child,input);
             continue;
         }
         ++active;
