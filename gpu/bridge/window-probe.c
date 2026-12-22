@@ -102,6 +102,34 @@ int main(void)
         CHECK(eglSwapBuffers(d,s));
     }
     CHECK(posted==180);
+    PFNEGLCREATEIMAGEKHRPROC create=(void *)eglGetProcAddress("eglCreateImageKHR");
+    PFNEGLDESTROYIMAGEKHRPROC destroy=(void *)eglGetProcAddress("eglDestroyImageKHR");
+    void (*image)(GLenum,void *)=(void *)eglGetProcAddress("glEGLImageTargetTexture2DOES");
+    CHECK(create && destroy && image);
+    GLuint texture,fb;
+    glGenFramebuffers(1,&fb);
+    glBindFramebuffer(GL_FRAMEBUFFER,fb);
+    glGenTextures(1,&texture);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    EGLImageKHR held[3];
+    for (unsigned i=0;i<3;i++) {
+        held[i]=create(d,EGL_NO_CONTEXT,EGL_NATIVE_BUFFER_ANDROID,&buffers[i],NULL);
+        CHECK(held[i]!=EGL_NO_IMAGE_KHR);
+    }
+    for (unsigned i=0;i<9;i++) {
+        unsigned slot=i%3;
+        image(GL_TEXTURE_2D,held[slot]);
+        CHECK(glGetError()==GL_NO_ERROR);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+        CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
+        unsigned pixel=0;
+        glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,&pixel);
+        CHECK(glGetError()==GL_NO_ERROR && pixel==(slot==1 ? 0xff00ff00u : 0xff00ffffu));
+    }
+    for (unsigned i=0;i<3;i++) CHECK(destroy(d,held[i]));
+    glDeleteFramebuffers(1,&fb);
+    glDeleteTextures(1,&texture);
+    puts("PASS three EGLImage buffers rebound nine times and read through an FBO");
     CHECK(eglReleaseThread() && eglDestroySurface(d,s) && eglDestroyContext(d,ctx));
     CHECK(eglTerminate(d) && !refs);
     for (int i=0;i<3;i++) {
