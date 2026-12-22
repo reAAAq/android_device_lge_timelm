@@ -43,6 +43,7 @@ observe() {
     ./display-stack 2 $planes &
     reader=$!
     usleep 120000
+    if [ -n "${TIMELM_TRACE_CLOCK:-}" ]; then ./display-stack --stamp; fi
 }
 finish() {
     if [ -n "$trace" ]; then
