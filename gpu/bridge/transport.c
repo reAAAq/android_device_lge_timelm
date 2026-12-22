@@ -14,6 +14,10 @@
 #include "../window/window.h"
 #endif
 #include "ops.h"
+#ifdef TIMELM_PRIVATE_TEST
+#undef ENDPOINT
+#define ENDPOINT "timelm-gpu.sock"
+#endif
 
 static int fd = -1;
 static uint8_t *input;

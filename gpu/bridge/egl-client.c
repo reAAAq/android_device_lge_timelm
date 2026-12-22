@@ -40,7 +40,7 @@ EGLint eglGetError(void) { CLIENT_GUARD; EGLint e = error; error = EGL_SUCCESS; 
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 {
     CLIENT_GUARD;
-#ifdef TIMELM_APPS
+#if defined(TIMELM_APPS) && !defined(TIMELM_PRIVATE_TEST)
     uid_t uid = getuid();
     if (!timelm_render_uid(uid) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
 #endif
