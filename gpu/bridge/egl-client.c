@@ -164,7 +164,8 @@ EGLBoolean eglGetConfigAttrib(EGLDisplay d, EGLConfig c, EGLint key, EGLint *val
 QUERY(eglQueryContext, EGLContext, CTX_ATTR)
 QUERY(eglQuerySurface, EGLSurface, SURFACE_ATTR)
 static unsigned char es2[SLOTS];
-int timelm_es2(void) { return es2[ID(current)]; }
+int timelm_es2(void) { return es2[ID(current)]>=2; }
+int timelm_es3(void) { return es2[ID(current)]>=3; }
 
 EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share, const EGLint *attrs)
 {
@@ -173,7 +174,7 @@ EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share, const E
     if (!id || id >= SLOTS) return EGL_NO_CONTEXT;
     es2[id] = 0;
     for (unsigned i=0; attrs && i<128 && attrs[i]!=EGL_NONE; i+=2)
-        if (attrs[i]==EGL_CONTEXT_CLIENT_VERSION) es2[id] = attrs[i+1]>=2;
+        if (attrs[i]==EGL_CONTEXT_CLIENT_VERSION) es2[id] = attrs[i+1];
     return (EGLContext)id;
 }
 EGLSurface eglCreatePbufferSurface(EGLDisplay d, EGLConfig c, const EGLint *attrs)

@@ -139,6 +139,8 @@ for name, (ret, types) in sorted(methods.items()):
     if name == "glDrawArraysInstanced":
         body += "if(x1<0||x2<0||x3<0){fail_gl(GL_INVALID_VALUE);return;} if(x2 && !snapshot((unsigned)x1+x2))return;"
     if name == "glGetIntegerv":
+        body += ("if(timelm_es3()){if(x0==GL_NUM_EXTENSIONS){*x1=extension_count();return;}"
+                 "if(x0==GL_MAJOR_VERSION||x0==GL_MINOR_VERSION){*x1=x0==GL_MAJOR_VERSION?3:0;return;}}")
         body += "GLint *cached=limit_slot(x0); if(cached && *cached>0){*x1=*cached;return;}"
         result += "if(cached && answer.bytes==4 && *x1>0)*cached=*x1;"
     if name == "glDeleteTextures":
@@ -163,6 +165,9 @@ for name, (ret, types) in sorted(methods.items()):
     {after}
     return 1;
 }}""")
+manual = sorted(name for name in methods if name not in names and
+                re.search(r"\b" + name + r"\(", Path(__file__).with_name("es3-client.h").read_text()))
+(out/"es3-lookup.inc").write_text("".join(f"ENTRY({n})\n" for n in manual))
 version = hashlib.sha256(Path(__file__).with_name("wire.h").read_bytes() +
                          "\n".join(worker).encode()).hexdigest()[:8]
 (out/"ops.h").write_text(f"#define WIRE_VERSION 0x{version}u\nenum {{ FIRST_OP=SCALAR_BASE,\n" +
