@@ -1,0 +1,24 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Minetest 5.4.1 in a local single-player world, default controls, landscape.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+game=net.minetest.minetest
+pid=$(pidof "$game")
+[ -n "$pid" ]
+read start other </proc/uptime
+finish=$((${start%.*}+180))
+cycles=0
+while :; do
+    read t other </proc/uptime
+    [ "${t%.*}" -lt "$finish" ] || break
+    [ "$(pidof "$game")" = "$pid" ]
+    dumpsys window windows | grep mCurrentFocus | grep -q "$game/.*GameActivity"
+    read temp </sys/class/power_supply/battery/temp
+    read gpu </sys/class/kgsl/kgsl-3d0/temp
+    [ "$temp" -lt 430 ] && [ "$gpu" -lt 85000 ]
+    input swipe 1700 490 1450 490 700
+    input swipe 1450 490 1700 490 700
+    cycles=$((cycles+1))
+done
+echo "PASS world cycles=$cycles pid=$pid"

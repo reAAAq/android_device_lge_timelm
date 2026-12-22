@@ -28,6 +28,19 @@ def report(root):
               'USB_W=%.3f peak_GPU_C=%.1f peak_battery_C=%.1f light=%d' %
               (mean(usb), max(r[6] for r in data)/1000, max(r[5] for r in data)/10, min(light)))
     if phases == ['load']:
+        trace = root / 'app-worker.log'
+        if trace.is_file():
+            start, end = data[0][0], data[-1][0]
+            frames = [int(m[2])/1e6 for m in re.finditer(
+                r"^frame (\d+) \d+ \d+ \d+ (\d+)$", trace.read_text(), re.M)
+                if start <= int(m[2])/1e6 <= end]
+            if len(frames)<2 or frames[-1]-frames[0] < (end-start)*0.95:
+                raise ValueError("game stopped or frame log incomplete")
+            intervals = [(b-a)*1000 for a,b in zip(frames,frames[1:])]
+            if min(intervals)<=0:
+                raise ValueError("non-monotonic frames")
+            print('submit_ms',stats(intervals),'average_fps=%.2f' % (1000/mean(intervals)),
+                  'over_50_ms=%d' % sum(t>50 for t in intervals))
         return
     home = (root / 'home.log').read_text()
     trace = (root / 'icons.log').read_text()
