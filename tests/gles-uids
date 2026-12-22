@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Exercise the common loader, EGL client and listener UID mapping on the host.
+set -eu
+tree=$(cd "$(dirname "$0")/.." && pwd)
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -I"$tree/gpu" -x c -o "$t/uids" - <<'C'
+#include <assert.h>
+#include <limits.h>
+#include "app-uid.h"
+int main(void)
+{
+    for (unsigned uid = 0; uid < 200000; ++uid) {
+        unsigned mapped = timelm_render_uid(uid);
+        if (uid == 1000 || (uid >= 9800 && uid <= 9802))
+            assert(mapped == 9999);
+        else if (uid >= 10000 && uid <= 19999)
+            assert(mapped == uid);
+        else
+            assert(mapped == 0);
+    }
+    assert(timelm_render_uid(UINT_MAX) == 0);
+    return 0;
+}
+C
+"$t/uids"
+echo 'PASS MIUI and system workers run as nobody, app workers retain their own UID, other UIDs denied'
