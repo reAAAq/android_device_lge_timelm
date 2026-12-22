@@ -9,11 +9,13 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 cat >"$t/test.c" <<'C'
 #include <GLES/gl.h>
+#include <GLES3/gl3.h>
+#define GL_GUARD(value) ((void)0)
 #include <assert.h>
 #include <stdio.h>
 #include "wire.h"
 #include "formats.h"
-static struct { unsigned unpack; } client, *state=&client;
+static struct { unsigned unpack, pbo_in; struct pixel_store input; } client, *state=&client;
 static unsigned char src[24*1024*1024];
 static unsigned y, x, row, pitch, calls, allocs, error, width, height, format;
 static void fail_gl(int e) { error=e; }
