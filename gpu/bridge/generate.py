@@ -122,6 +122,12 @@ for name, (ret, types) in sorted(methods.items()):
     if size:
         idx = len(types)-1
         elem = "1u" if "GLvoid" in types[-1] else f"sizeof(*x{idx})"
+        compressed = name in ("glCompressedTexImage2D", "glCompressedTexSubImage2D")
+        if compressed:
+            # A PBO offset is not client memory, including the zero offset.
+            offset_args = ",".join(packed + ["1", f"(uintptr_t)x{idx}"])
+            body += f"if(state->pbo_in){{enqueue({op},ARGS({offset_args}),NULL,0);return;}}"
+            args[-1] = f"(a[{idx}] ? (void *)(uintptr_t)a[{idx+1}] : (void *)data)"
         client_size = size.replace("query_count", "client_count")
         body += f"uint64_t n=({client_size})*{elem};"
         body += f"if(n>REGION-sizeof(struct command)||(n&&!x{idx})){{fail_gl(GL_INVALID_VALUE);return;}}"
@@ -130,7 +136,11 @@ for name, (ret, types) in sorted(methods.items()):
         check = f"uint64_t n=({expr})*{elem};"
         if kind == "input":
             send = f"x{idx},n"
-            check += "if(n!=cmd->bytes)return 0;"
+            if compressed:
+                check += (f"if(a[{idx}]){{if(cmd->bytes||!has_buffer(GL_PIXEL_UNPACK_BUFFER_BINDING))return 0;}}"
+                          "else if(n!=cmd->bytes)return 0;")
+            else:
+                check += "if(n!=cmd->bytes)return 0;"
         else:
             sync = True
             check += "if(n>REGION)return 0;"
