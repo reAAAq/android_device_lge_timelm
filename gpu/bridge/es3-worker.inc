@@ -71,3 +71,46 @@ case SYNC_COMMAND: {
     }
     break;
 }
+case VARYINGS:
+case UNIFORM_IDS: {
+    if (a[1]>4096) return 0;
+    const GLchar *strings[4096];
+    const uint8_t *ptr=data;
+    for (unsigned i=0;i<a[1];i++) {
+        strings[i]=(const char *)ptr;
+        ptr=memchr(ptr,0,data+size-ptr);
+        if (!ptr) return 0;
+        ++ptr;
+    }
+    if (cmd->op==VARYINGS) glTransformFeedbackVaryings(a[0],a[1],strings,a[2]);
+    else {
+        glGetUniformIndices(a[0],a[1],strings,(GLuint *)out);
+        r->bytes=a[1]*4;
+    }
+    break;
+}
+case UNIFORM_INFO:
+    if (a[1]>4096 || size!=a[1]*4) return 0;
+    glGetActiveUniformsiv(a[0],a[1],(const GLuint *)data,a[2],(GLint *)out);
+    r->bytes=a[1]*4;
+    break;
+case BLOCK_INFO: {
+    GLint n=1;
+    if (a[2]==GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES)
+        glGetActiveUniformBlockiv(a[0],a[1],GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS,&n);
+    if (n<0 || n>REGION/4) return 0;
+    glGetActiveUniformBlockiv(a[0],a[1],a[2],(GLint *)out);
+    r->bytes=n*4;
+    break;
+}
+case PROGRAM_BINARY:
+    if (a[2]) {
+        if (a[1]!=size) return 0;
+        glProgramBinary(a[0],a[3],data,size);
+    } else {
+        if (a[1]>REGION) return 0;
+        GLsizei n=0;
+        glGetProgramBinary(a[0],a[1],&n,&r->value,out);
+        r->bytes=n;
+    }
+    break;
