@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <GLES/gl.h>
+#include <GLES3/gl3.h>
 #include <stdlib.h>
 #include "transport.h"
 #include "guard.h"
@@ -155,6 +156,7 @@ static GLint *limit_slot(GLenum name)
     }
     return NULL;
 }
+static int snapshot(uint32_t vertices);
 static unsigned client_count(GLenum p)
 {
     unsigned result=query_count(p);
@@ -470,7 +472,7 @@ void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum type,
     } while (first < h);
 }
 
-void glShaderSource(GLuint shader, GLsizei count, const GLchar **text, const GLint *lengths)
+void glShaderSource(GLuint shader, GLsizei count, const GLchar *const *text, const GLint *lengths)
 {
     GL_GUARD();
     if (count < 1 || !text) { fail_gl(GL_INVALID_VALUE); return; }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <EGL/egl.h>
 #include <GLES/gl.h>
-#include <GLES2/gl2.h>
+#include <GLES3/gl3.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include "wire.h"
