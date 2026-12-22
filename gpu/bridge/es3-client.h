@@ -131,7 +131,7 @@ GLboolean glUnmapBuffer(GLenum t)
     if (!m) { fail_gl(GL_INVALID_OPERATION); return GL_FALSE; }
     int write=(m->flags&GL_MAP_WRITE_BIT) && !(m->flags&GL_MAP_FLUSH_EXPLICIT_BIT);
     GLboolean ok=call(MAP_END,ARGS(t,0),m->data,write ? m->size : 0);
-    if (write) discard_indices(m->buffer);
+    if (m->flags&GL_MAP_WRITE_BIT) discard_indices(m->buffer);
     *p=m->next;
     free(m);
     return ok;
