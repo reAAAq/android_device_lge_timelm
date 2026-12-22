@@ -21,7 +21,7 @@ for file in media/venus media/vidc-stream display/display-{palette,planes,cadenc
 done
 
 cxx=arm-linux-androideabi-g++
-for name in layers vblank; do
+for name in layers vblank fences; do
     extra=("$top/tests/display/display-$name.cpp")
     if [ "$name" = layers ]; then extra+=("$top/hardware/display/layers.cpp"); fi
     "$cxx" "${platform[@]}" -std=gnu++98 -O2 -Wall -fno-short-enums -nostdinc -nostdinc++ \
