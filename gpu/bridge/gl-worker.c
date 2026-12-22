@@ -78,6 +78,14 @@ static unsigned uniform_size(GLuint program, GLint location)
     return result*4;
 }
 
+static unsigned worker_count(GLenum p)
+{
+    unsigned result=query_count(p);
+    if (result) return result;
+    GLint n=0;
+    glGetIntegerv(p==0x86a3 ? 0x86a2 : p==0x8df8 ? 0x8df9 : 0x87fe,&n);
+    return n>0 && n<4096 ? (unsigned)n : 0;
+}
 int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
 {
     const uint32_t *a = cmd->a;
@@ -97,7 +105,7 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     case ARRAY: return vertex_array(a, data, size);
     case DRAW: glDrawArrays(a[0],a[1],a[2]); break;
     case INDEXED:
-        if (!a[3] && (uint64_t)a[1]*(a[2] == GL_UNSIGNED_BYTE ? 1 : 2) != size) return 0;
+        if (!a[3] && (uint64_t)a[1]*(a[2] == GL_UNSIGNED_BYTE ? 1 : a[2]==GL_UNSIGNED_SHORT ? 2 : 4) != size) return 0;
         glDrawElements(a[0],a[1],a[2],a[3] ? (const void *)(uintptr_t)a[4] : data);
         break;
     case BUFFER:

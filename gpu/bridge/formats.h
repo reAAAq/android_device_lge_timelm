@@ -10,7 +10,7 @@ static unsigned query_count(unsigned p)
     case 0x0b02: case 0x8129: return 3;
     case 0x0b12: case 0x0b22: case 0x0b70: case 0x0d3a:
     case 0x846d: case 0x846e: return 2;
-    /* Variable size queries are not exposed by this test client. */
+    /* Resolve variable counts against the active GL context. */
     case 0x86a3: case 0x8df8: case 0x87ff: return 0;
     default: return 1;
     }
