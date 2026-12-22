@@ -111,6 +111,9 @@ for name, (ret, types) in sorted(methods.items()):
             check += "if(n>REGION)return 0;"
             after = "r->bytes=n;"
             result = f"if(n && answer.bytes==n)memcpy(x{idx},output,n);"
+    if name == "glGetIntegerv":
+        body += "GLint *cached=limit_slot(x0); if(cached && *cached>0){*x1=*cached;return;}"
+        result += "if(cached && answer.bytes==4 && *x1>0)*cached=*x1;"
     if name == "glDeleteTextures":
         body += "\n#ifdef TIMELM_APPS\nrelease_textures(x0,x1);\n#endif\n"
     if name == "glDeleteBuffers":
