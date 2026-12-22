@@ -89,7 +89,7 @@ for name, (ret, types) in sorted(methods.items()):
     send, result = "NULL,0", ""
     check, after = "", ""
     sync = ret != "void" or name in ("glFinish", "glFlush")
-    body = hooks.get(name, "")
+    body = ("GL_GUARD();" if ret == "void" else "GL_GUARD(0);") + hooks.get(name, "")
     # SurfaceFlinger binds one external texture at a time on GL_TEXTURE0.
     if name in ("glEnable", "glDisable", "glBindTexture") or name.startswith("glTexParameter"):
         hook = {"glEnable": "using_external=1;", "glDisable": "using_external=0;",
