@@ -70,6 +70,42 @@ def location_policy():
     path.write_text(once(text, old, new))
 
 
+def activity_access():
+    # ActivityInjector looks up the Activity's user and invokes SecurityManager.
+    path = Path("framework.jar.out/smali/android/app/Activity.smali")
+    text = path.read_text()
+    start = text.index('.method protected onResume()V')
+    end = text.index('.end method', start)
+    resume = text[start:end]
+    begin = resume.index('    const-string v1, "security"')
+    call = "Lmiui/security/SecurityManager;->checkAccessControl(Landroid/app/Activity;)V"
+    stop = resume.index(call, begin) + len(call)
+    hook = "    invoke-static {p0}, Landroid/app/ActivityInjector;->checkAccessControl(Landroid/app/Activity;)V"
+    path.write_text(once(text, resume[begin:stop], hook))
+
+    # MIUI 7 checks launches for a result and the target user. Keep v4 as
+    # ActivityInfo for the following resolveCheckIntent call.
+    path = Path("services.jar.out/smali/com/android/server/am/ActivityStackSupervisor.smali")
+    text = path.read_text()
+    for param in ('p6, "resultTo"', 'p8, "requestCode"', 'p15, "userId"'):
+        if ".param " + param not in text:
+            raise ValueError(param)
+    prefix = ("Lcom/android/server/am/ExtraActivityManagerService;->checkAccessControl("
+              "Landroid/content/Context;Landroid/content/pm/ActivityInfo;Landroid/content/Intent;")
+    old = "invoke-static {v2, v4, v3}, " + prefix + ")Landroid/content/Intent;"
+    new = """move-object v5, v2
+    move-object v6, v4
+    move-object v7, v3
+    const/4 v8, 0x0
+    if-eqz p6, :timelm_check_launch
+    const/4 v8, 0x1
+    :timelm_check_launch
+    move/from16 v9, p8
+    move/from16 v10, p15
+    invoke-static/range {v5 .. v10}, """ + prefix + "ZII)Landroid/content/Intent;"
+    path.write_text(once(text, old, new))
+
+
 def main():
     # Camera2 on this product was built with CM11's Qualcomm Camera API.
     # Keep the complete class family matched to libandroid_runtime.
@@ -140,3 +176,4 @@ if __name__ == "__main__":
     main()
     bluetooth_settings()
     location_policy()
+    activity_access()
