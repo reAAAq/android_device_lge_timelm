@@ -27,8 +27,9 @@ static int open_card(void)
 
 static const struct plane *lookup(int fd, unsigned id)
 {
-    static struct plane cache[4];
-    for (unsigned i=0; i<4; i++) {
+    /* Three software buffers plus the full-screen rotation planes. */
+    static struct plane cache[8];
+    for (unsigned i=0; i<sizeof(cache)/sizeof(cache[0]); i++) {
         if (cache[i].id==id) return &cache[i];
         if (cache[i].id) continue;
         struct drm_mode_fb_cmd fb={.fb_id=id};
