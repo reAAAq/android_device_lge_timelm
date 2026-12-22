@@ -5,7 +5,8 @@ set -eu
 export PATH=/system/bin:/bin:/sbin
 fail() { echo "FAIL $*" >&2; exit 1; }
 [ "$(getprop ro.product.device)" = timelm ] || fail device
-[ "$(getprop ro.miui.ui.version.name)" = V6 ] || fail framework
+[ "$(getprop ro.miui.ui.version.name)" = V7 ] || fail framework
+[ "$(getprop ro.miui.ui.version.code)" = 5 ] || fail version-code
 [ "$(getprop sys.boot_completed)" = 1 ] || fail boot
 [ "$(getenforce)" = Enforcing ] || fail SELinux
 for name in miui.shell MiuiInit security phone.0; do
@@ -29,4 +30,4 @@ focus=$(dumpsys window windows |grep 'mCurrentFocus=')
 case "$focus" in
     *'Application Error:'*|*'Application Not Responding:'*) fail 'foreground error dialog' ;;
 esac
-echo 'PASS MIUI 6 framework, theme service, phone process, system apps and Adreno 650 display'
+echo 'PASS MIUI 7 framework, theme service, phone process, system apps and Adreno 650 display'

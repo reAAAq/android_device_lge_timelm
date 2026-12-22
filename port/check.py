@@ -17,17 +17,19 @@ def check(system):
     miui = Path(os.environ["PATCHROM"]) / "miui/XXHDPI/system"
     props = (system / "build.prop").read_text().splitlines()
     for prop in ("ro.product.device=timelm", "ro.build.version.sdk=19",
-                 "ro.miui.ui.version.name=V6", "ro.sf.lcd_density=480",
+                 "ro.miui.ui.version.name=V7", "ro.miui.ui.version.code=5", "ro.sf.lcd_density=480",
                  "ro.bq.gpu_to_cpu_unsupported=1"):
         require(prop in props, prop)
     stock = {a.name for a in miui.glob("*app/*.apk")}
     apps = [a for a in system.glob("*app/*.apk")]
-    require(len(stock) == 68, "MiCode manifest")
-    require(len(apps) == len({a.name for a in apps}) == 90, "app count or duplicate")
+    require(len(stock) == 81, "MiCode manifest")
+    require(len(apps) == len({a.name for a in apps}) == 99, "app count or duplicate")
     require(stock.issubset({a.name for a in apps}), "missing MIUI app")
     for path in ("app/Camera2.apk", "priv-app/QuickSearchBox.apk", "priv-app/MiuiKeyguard.apk",
                  "priv-app/MiuiHome.apk", "priv-app/MiuiSystemUI.apk", "framework/framework-ext-res.apk",
-                 "etc/timelm-miui/gallery/city.db", "lib/libkcmutil.so", "lib/libbrowser_arch_indicator.so"):
+                 "etc/timelm-miui/gallery/city.db", "lib/libkcmutil.so", "lib/liblzma.so",
+                 "lib/libxmpass_sdk_patcher.so", "lib/xmpass_libweibosdkcore.so",
+                 "etc/timelm-miui/precust_theme/precust.zip", "etc/timelm-miui/resolves_miui.conf"):
         require((system / path).stat().st_size > 0, path)
     for path in ("bin/app_process", "bin/servicemanager", "bin/debuggerd", "bin/dexopt",
                  "lib/libselinux.so", "lib/libdvm.so", "lib/libandroid_runtime.so",
@@ -38,6 +40,10 @@ def check(system):
     staged_gl = Path(__file__).resolve().parents[1] / "gpu/.out/apps/libGLES_timelm.so"
     require((system / "lib/egl/libGLES_timelm.so").read_bytes() == staged_gl.read_bytes(),
             "stale GLES bridge in CM11 product")
+    with ZipFile(system / "app/miuisystem.apk") as device:
+        features = Path(__file__).resolve().parent / "project/timelm.xml"
+        require(device.read("assets/device_features/timelm.xml") == features.read_bytes(),
+                "MIUI device features")
     with ZipFile(system / "priv-app/MiuiKeyguard.apk") as keyguard:
         require(b"isAdapterReady\0" in keyguard.read("classes.dex"), "BLE guard")
     selinux = (system / "lib/libselinux.so").read_bytes()
@@ -68,7 +74,7 @@ def check(system):
     for path in ("app/miui.apk", "app/miuisystem.apk", "framework/framework-ext-res.apk",
                  "media/theme/default/icons"):
         require(("/system/" + path).encode() + b"\0" in (system / "lib/libdvm.so").read_bytes(), path)
-    print("PASS MIUI 6, 68 MiCode apps, 22 product apps, 5 patched jars, native runtime and display")
+    print("PASS MIUI 7, 81 MiCode apps, 18 product apps, 5 patched jars, native runtime and display")
 
 
 if __name__ == "__main__":
