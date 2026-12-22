@@ -120,6 +120,8 @@ void finish_session(void)
         for (unsigned i=1;i<SLOTS;i++) if (formats[i]) release_frames(i);
         if (imports || readbacks)
             printf("frames imported=%u direct=%u readback=%u\n",imports,presented,readbacks);
+        extern void reset_imports(EGLDisplay);
+        reset_imports(display);
         eglTerminate(display);
         eglReleaseThread();
         display = EGL_NO_DISPLAY;

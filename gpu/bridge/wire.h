@@ -20,6 +20,7 @@ enum { MAX_IMPORT = 12*1024*1024 };
 #define ARGS(...) ((uint32_t[WORDS]){__VA_ARGS__})
 struct command { uint32_t op, bytes, a[WORDS]; };
 struct ticket { uint32_t serial, bytes; };
+/* TEXTURE_IMPORT a[4] is the client EGLImage lifetime token. */
 /* FRAME_DONE value 3 transfers exactly one native sync_file. */
 struct answer { uint32_t serial, value, bytes, error; };
 enum {
