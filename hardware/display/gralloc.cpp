@@ -56,7 +56,15 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     const bool panorama = (usage & displayUsage) == displayUsage &&
         (usage & GRALLOC_USAGE_SW_WRITE_MASK) && !(usage & GRALLOC_USAGE_PROTECTED) &&
         format == HAL_PIXEL_FORMAT_RGBX_8888 && timelm::panoramic(w,h);
-    const bool linear = atlas || panorama || (usage & TIMELM_LINEAR_USAGE);
+    // SurfaceFlinger creates the rotation snapshot as an EGLImage FBO,
+    // outside the EGL window path that normally requests linear storage.
+    // An ashmem import uploads a private texture and loses GPU writes.
+    const int captureUsage = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN |
+        GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_HW_TEXTURE;
+    const bool capture = (usage & captureUsage) == captureUsage &&
+        !(usage & GRALLOC_USAGE_PROTECTED) && format == HAL_PIXEL_FORMAT_RGBA_8888 &&
+        w <= 4096 && h <= 4096;
+    const bool linear = atlas || panorama || capture || (usage & TIMELM_LINEAR_USAGE);
     if (linear) {
         if (w > 4096 || h > 4096 || bpp == 3) return -EINVAL;
         row = linear_stride(w, bpp) * bpp;
@@ -66,6 +74,7 @@ static int allocate(alloc_device_t *dev, int w, int h, int format, int usage,
     size_t bytes = roundUpToPageSize(row * h);
     int fd = linear ? timelm::allocateCached(bytes) : -1;
     bool dma = fd>=0;
+    if (capture && !dma) return -ENOMEM;
     if (!dma) fd = ashmem_create_region("gralloc-buffer", bytes);
     if (fd < 0) return -errno;
     private_handle_t *handle = new private_handle_t(fd, bytes, dma ? TIMELM_DMA : 0);
