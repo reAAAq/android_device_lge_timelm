@@ -113,6 +113,7 @@ struct State {
     } shown[MAX_LAYERS];
     unsigned reused, copied, scaled, scaleRejected, pans, directPans;
     unsigned fivePlane, fiveRejected;
+    unsigned sixPlane, sixFull, sixQueued, sixRejected;
     bool resizing;
     bool probed, ready, fault;
     unsigned frames, rotated, tests, rejected, restores, errors;
@@ -248,6 +249,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
     int err=d.mixer.submit(d.plan,n,d.active,true);
     // Some mixer configurations cannot route every advertised pipe at
     // once. Reject only this plan and retry a smaller overlay suffix.
+    if (err && n==6) { ++d.sixRejected; return false; }
     if (err && n==5) { ++d.fiveRejected; return false; }
     if (err && d.resizing) { ++d.scaleRejected; return false; }
     if (err) return problem("test",err);
@@ -369,6 +371,11 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
     }
     if (d.resizing) ++d.scaled;
     if (count==5) ++d.fivePlane;
+    if (count==6) {
+        ++d.sixPlane;
+        if (!base) ++d.sixFull;
+        if (cookie) ++d.sixQueued;
+    }
     ++d.frames;
     return 0;
 }
@@ -413,13 +420,15 @@ void reportDpu(char *out,int size) {
     snprintf(out,size,"  timelm SDE ready=%d planes=%d active=%d commits=%u tests=%u "
         "rotated=%u rejected=%u restores=%u errors=%u last=%d stagingKiB=%u copied=%u reused=%u scaled=%u scaleRejected=%u fences=%d direct=%u released=%u demoted=%u async=%u syncFallback=%u\n"
         "  timelm pan moves=%u directPans=%u clientFences=%u mixedQueued=%u\n"
-        "  timelm pipes fifth=%u fivePlane=%u fiveRejected=%u\n"
+        "  timelm pipes fifth=%u fivePlane=%u fiveRejected=%u "
+        "sixth=%u sixPlane=%u sixFull=%u sixQueued=%u sixRejected=%u\n"
         "  timelm fallback skip=%u region=%u geometry=%u stack=%u lastLayer=%d/%d "
         "flags=%x rects=%u crop=%d,%d,%d,%d frame=%d,%d,%d,%d\n",
         d.ready,d.mixer.count,d.active,d.frames,d.tests,d.rotated,d.rejected,
         d.restores,d.errors,d.lastError,bytes/1024,d.copied,d.reused,d.scaled,d.scaleRejected,d.release.source.id!=0,d.direct,d.released+d.completion.released,d.demoted,d.queued,d.syncFallback,
         d.pans,d.directPans,d.clientFences,d.mixedQueued,
         d.mixer.count>=5 ? d.mixer.planes[4].id : 0,d.fivePlane,d.fiveRejected,
+        d.mixer.count>=6 ? d.mixer.planes[5].id : 0,d.sixPlane,d.sixFull,d.sixQueued,d.sixRejected,
         d.skip,d.region,d.geometry,d.coverage,d.layer,d.count,d.flags,d.rects,
         d.crop.left,d.crop.top,d.crop.right,d.crop.bottom,
         d.frame.left,d.frame.top,d.frame.right,d.frame.bottom);

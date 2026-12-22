@@ -5,8 +5,9 @@
 #include "display.h"
 
 namespace timelm {
-// Wallpaper, workspace, animated app and the two system bars.
-enum { MAX_LAYERS = 5 };
+// Wallpaper, workspace, animated app, floating assistant and both bars.
+// Discovery and the atomic test gate the extra plane on each device.
+enum { MAX_LAYERS = 6 };
 
 inline bool panoramic(int w, int h) {
     return w<=4096 && h<=4096 &&
