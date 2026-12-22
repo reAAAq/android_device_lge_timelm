@@ -223,6 +223,8 @@ GLenum glGetError(void)
 static void filter_extensions(char *s)
 {
     static const char *const keep[] = {
+        "GL_OES_vertex_array_object", "GL_EXT_map_buffer_range",
+        "GL_OES_get_program_binary", "GL_EXT_discard_framebuffer",
         "GL_OES_draw_texture", "GL_OES_texture_npot", "GL_OES_element_index_uint",
         "GL_OES_packed_depth_stencil", "GL_OES_rgb8_rgba8",
         "GL_OES_depth24", "GL_OES_depth32", "GL_OES_standard_derivatives",
@@ -650,9 +652,31 @@ void glShaderBinary(GLsizei n, const GLuint *ids, GLenum type, const void *data,
 
 #include "es3-client.h"
 
+static void discard_framebuffer(GLenum target,GLsizei n,const GLenum *attachments)
+{
+    GL_GUARD();
+    if (n<0 || (unsigned)n>(REGION-sizeof(struct command))/4) {
+        fail_gl(GL_INVALID_VALUE);
+        return;
+    }
+    enqueue(DISCARD,ARGS(target,n),attachments,n*4);
+}
 void (*lookup(const char *name))(void)
 {
     if (!name) return NULL;
+#define ALIAS(alias,func) if (!strcmp(name,#alias)) return (void (*)(void))func
+    ALIAS(glBindVertexArrayOES,glBindVertexArray);
+    ALIAS(glGenVertexArraysOES,glGenVertexArrays);
+    ALIAS(glIsVertexArrayOES,glIsVertexArray);
+    ALIAS(glDeleteVertexArraysOES,glDeleteVertexArrays);
+    ALIAS(glMapBufferRangeEXT,glMapBufferRange);
+    ALIAS(glFlushMappedBufferRangeEXT,glFlushMappedBufferRange);
+    ALIAS(glUnmapBufferOES,glUnmapBuffer);
+    ALIAS(glGetBufferPointervOES,glGetBufferPointerv);
+    ALIAS(glGetProgramBinaryOES,glGetProgramBinary);
+    ALIAS(glProgramBinaryOES,glProgramBinary);
+    ALIAS(glDiscardFramebufferEXT,discard_framebuffer);
+#undef ALIAS
 #define ENTRY(func) if (!strcmp(name, #func)) return (void (*)(void))func;
 #include "lookup.inc"
 #include "es3-lookup.inc"

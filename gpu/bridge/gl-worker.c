@@ -119,6 +119,12 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     switch (cmd->op) {
 #include "decode.inc"
 #include "es3-worker.inc"
+    case DISCARD: {
+        void (*discard)(GLenum,GLsizei,const GLenum *)=(void *)eglGetProcAddress("glDiscardFramebufferEXT");
+        if ((uint64_t)a[1]*4!=size || !discard) return 0;
+        discard(a[0],a[1],(const GLenum *)data);
+        break;
+    }
     case GET_VALUES: r->value = glGetError(); break;
     case GL_STRING: {
         const char *s = (const char *)glGetString(a[0]);

@@ -8,6 +8,7 @@
 #ifdef TIMELM_WINDOW
 #include "../window/window.h"
 #include <hardware/hardware.h>
+#include <android/log.h>
 #endif
 #define DISPLAY ((EGLDisplay)1)
 #define ID(x) ((uint32_t)(uintptr_t)(x))
@@ -171,7 +172,13 @@ EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext share, const E
 {
     CLIENT_GUARD;
     uint32_t id = request(d, CONTEXT, ARGS(ID(c), ID(share)), attrs ? attrs : none);
-    if (!id || id >= SLOTS) return EGL_NO_CONTEXT;
+    if (!id || id>=SLOTS) {
+#ifdef TIMELM_WINDOW
+        __android_log_print(ANDROID_LOG_WARN,"TimelmEGL","context cfg=%u share=%u error=%x",
+                            ID(c),ID(share),error);
+#endif
+        return EGL_NO_CONTEXT;
+    }
     es2[id] = 0;
     for (unsigned i=0; attrs && i<128 && attrs[i]!=EGL_NONE; i+=2)
         if (attrs[i]==EGL_CONTEXT_CLIENT_VERSION) es2[id] = attrs[i+1];
