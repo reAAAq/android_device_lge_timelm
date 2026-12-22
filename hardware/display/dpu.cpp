@@ -258,7 +258,7 @@ bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *list, unsigned base, co
     return true;
 }
 
-int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
+int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client, int *retireFd) {
     State &d=state;
     if (!d.pending) return -EINVAL;
     int count=d.pending;
@@ -310,7 +310,14 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
     }
 
     uint64_t cookie=0;
-    if (!err && d.asyncPlan) {
+    // Duplicate before submitting. A blocking fallback is already
+    // complete on return and must not publish a pending descriptor.
+    int present=-1, duplicate=-1;
+    if (!err && d.asyncPlan && retireFd) {
+        present=d.release.create();
+        if (present>=0) duplicate=fcntl(present,F_DUPFD_CLOEXEC,0);
+    }
+    if (!err && d.asyncPlan && (!retireFd || duplicate>=0)) {
         cookie=0x54494d4500000000ULL | d.frames;
         err=d.mixer.submit(d.plan,count,d.active,false,cookie);
         if (err) {
@@ -320,6 +327,16 @@ int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client) {
             err=d.mixer.submit(d.plan,count,d.active,false);
         }
     } else if (!err) err=d.mixer.submit(d.plan,count,d.active,false);
+    if (present>=0) {
+        if (cookie) {
+            *retireFd=duplicate;
+            d.completion.presented=present+1;
+        } else {
+            d.release.signal(present);
+            if (duplicate>=0) close(duplicate);
+            close(present);
+        }
+    }
     if (err) {
         for (int i=0;i<count;++i) if (created[i]) {
             int &copy=(base && !i ? *client : outputs[i-d.first]).releaseFenceFd;

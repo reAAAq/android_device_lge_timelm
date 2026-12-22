@@ -13,12 +13,13 @@ struct Request {
     buffer_handle_t target;
     hwc_layer_1_t *outputs;
     hwc_layer_1_t *client;
+    int *retire;
 };
 int control(const gralloc_module_t *, int op, ...);
 
 // All access below is serialized by the display lock in drm.cpp.
 bool prepareDpu(int fd, unsigned crtc, hwc_layer_list_t *, unsigned base, const hwc_layer_1_t *outputs);
-int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client);
+int commitDpu(unsigned base, hwc_layer_1_t *outputs, hwc_layer_1_t *client, int *retireFd);
 int restorePrimary(unsigned fb);
 void reportDpu(char *out, int size);
 bool dpuActive();
