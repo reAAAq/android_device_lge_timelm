@@ -62,10 +62,12 @@ static int session(int fd)
             const struct command *cmd=(const void *)snapshot;
             if (c->cmsg_level!=SOL_SOCKET || c->cmsg_type!=SCM_RIGHTS ||
                 c->cmsg_len!=CMSG_LEN(sizeof(int)) || CMSG_NXTHDR(&msg,c) ||
-                t.bytes!=sizeof(*cmd) || (cmd->op!=FRAME_IMPORT && cmd->op!=TEXTURE_IMPORT) || cmd->bytes) return 1;
+                t.bytes!=sizeof(*cmd) || (cmd->op!=FRAME_IMPORT && cmd->op!=TEXTURE_IMPORT && cmd->op!=FENCE_WAIT) || cmd->bytes) return 1;
             int buffer;
             memcpy(&buffer,CMSG_DATA(c),sizeof(buffer));
-            reply.value=cmd->op==TEXTURE_IMPORT ? texture_import(cmd->a,buffer) : register_buffer(cmd->a,buffer);
+            if (cmd->op==FENCE_WAIT) reply.value=wait_render_fence(buffer);
+            else if (cmd->op==TEXTURE_IMPORT) reply.value=texture_import(cmd->a,buffer);
+            else reply.value=register_buffer(cmd->a,buffer);
             close(buffer);
             ++commands;
         } else for (uint32_t off = 0; off < t.bytes;) {
@@ -73,7 +75,7 @@ static int session(int fd)
             const struct command *cmd = (const void *)(snapshot+off);
             off += sizeof(*cmd);
             if (cmd->bytes > REGION || align8(cmd->bytes) > t.bytes-off) return 1;
-            if (cmd->op==FRAME_DONE && off!=t.bytes) return 1;
+            if ((cmd->op==FRAME_DONE || cmd->op==FENCE_EXPORT) && off!=t.bytes) return 1;
             if (!execute(cmd, snapshot+off, map+REGION, &reply)) {
                 fprintf(stderr, "rejected op %u bytes %u\n", cmd->op, cmd->bytes);
                 return 1;
