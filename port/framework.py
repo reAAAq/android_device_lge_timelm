@@ -67,6 +67,22 @@ def location_policy():
     new = ("iget-object v2, p0, " + service + "->mRealProviders:Ljava/util/HashMap;\n"
            "    invoke-static {p0, v0, p1, v2, v1}, " + injector +
            "Landroid/content/Context;Ljava/util/HashMap;Ljava/util/HashMap;)V")
+    # The MIUI policy injector asks the service whether a listener belongs
+    # to the foreground user before taking over its location updates.
+    if "callIsCurrentProfile(I)Z" in text:
+        raise ValueError("unexpected existing foreground user helper")
+    text += """
+.method final callIsCurrentProfile(I)Z
+    .locals 1
+    iget v0, p0, Lcom/android/server/LocationManagerService;->mCurrentUserId:I
+    if-ne p1, v0, :other_profile
+    const/4 v0, 0x1
+    return v0
+    :other_profile
+    const/4 v0, 0x0
+    return v0
+.end method
+"""
     path.write_text(once(text, old, new))
 
 
