@@ -3,6 +3,7 @@
 #include <EGL/egl.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include "../app-uid.h"
 #include "transport.h"
 #ifdef TIMELM_WINDOW
 #include "../window/window.h"
@@ -36,9 +37,8 @@ EGLint eglGetError(void) { EGLint e = error; error = EGL_SUCCESS; return e; }
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
 {
 #ifdef TIMELM_APPS
-    // The EGL loader selects Settings and SurfaceFlinger individually.
     uid_t uid = getuid();
-    if ((uid != 1000 && (uid < 10000 || uid > 19999)) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
+    if (!timelm_render_uid(uid) || access(ENDPOINT, W_OK)) return EGL_NO_DISPLAY;
 #endif
     return id == EGL_DEFAULT_DISPLAY ? DISPLAY : EGL_NO_DISPLAY;
 }
