@@ -455,3 +455,11 @@ Keyguard and the launcher after swiping up. A black background with a
 working clock can indicate an oversized texture upload. An entirely black
 screen capture can indicate a separate readback failure. Compare with
 the physical panel before diagnosing scanout.
+
+### MIUI 7 FindDevice
+
+Run `tests/miui-finddevice` from the engineering shell once the Android
+framework is up. It watches the Binder provider and client until at least
+180 seconds after boot and checks the current boot's system log for a
+broadcast timeout. This local check does not use a Xiaomi account or
+request the device location.

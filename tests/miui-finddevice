@@ -1,0 +1,23 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run just after first boot. The first SERVICE_STATE timeout on the V60
+# was visible after 152 seconds of uptime, well after the UI appeared.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+fail() { echo "FAIL $*" >&2; exit 1; }
+[ "$(getprop ro.miui.ui.version.name)" = V7 ] || fail framework
+service check miui.fdpp | grep -Fq 'Service miui.fdpp: found' || fail service
+daemon=$(pidof fdpp) || fail daemon
+client=$(pidof com.xiaomi.finddevice) || fail client
+uptime_seconds() { cut -d. -f1 /proc/uptime; }
+while [ "$(uptime_seconds)" -lt 180 ]; do
+    sleep 5
+    [ "$(pidof fdpp)" = "$daemon" ] || fail daemon-restarted
+    [ "$(pidof com.xiaomi.finddevice)" = "$client" ] || fail client-restarted
+done
+[ -r /run/system.log ] || fail system-log
+if tr '\000' '\n' </run/system.log | grep -Fq 'ANR in com.xiaomi.finddevice'; then
+    fail broadcast-timeout
+fi
+service check miui.fdpp | grep -Fq 'Service miui.fdpp: found' || fail service-lost
+echo "PASS MIUI FindDevice service and client at $(uptime_seconds)s"
