@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Connect MiCode's KitKat classes to the native methods of the actual ROM."""
+import os
 import re
 from pathlib import Path
 from shutil import copyfile
@@ -84,6 +85,23 @@ def location_policy():
 .end method
 """
     path.write_text(once(text, old, new))
+
+
+def launcher_animation():
+    # The MiCode device overlay predates MiuiHome's icon animation API.
+    # Import the KitKat adapter from the pinned MIUI 7 framework.
+    relative = Path("framework.jar.out/smali/android/app/ActivityOptions.smali")
+    upstream = (Path(os.environ["PATCHROM"]) / "android" / relative).read_text()
+    target = relative.read_text()
+    signature = "(Landroid/view/View;IIII)Landroid/app/ActivityOptions;"
+    clip = "makeClipRevealAnimation" + signature
+    scale = "makeScaleUpAnimation" + signature
+    methods = re.findall(r"(?ms)^\.method public static " + re.escape(clip)
+                         + r"\n.*?^\.end method", upstream)
+    if (len(methods) != 1 or "Landroid/app/ActivityOptions;->" + scale not in methods[0]
+            or clip in target or ".method public static " + scale not in target):
+        raise ValueError("unexpected MIUI 7 launcher animation interface")
+    relative.write_text(target + "\n" + methods[0] + "\n")
 
 
 def activity_access():
@@ -193,3 +211,4 @@ if __name__ == "__main__":
     bluetooth_settings()
     location_policy()
     activity_access()
+    launcher_animation()
