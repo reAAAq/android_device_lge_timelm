@@ -82,6 +82,15 @@ setup wizard and requires its own USB debugging authorization.
   before the command buffer fix can submit a page-aligned 4 MiB IB, one
   dword beyond the KGSL limit. Run `tests/turnip-ib "$OUT/mesa-25.0.7"`
   against the patched source before staging the GPU runtime.
+* Rebuild both sides of the GLES bridge with `gpu/bridge/build` and stage
+  them together with `gpu/stage-apps`. The loader, client and listener
+  share the MIUI UID policy in [app-uid.h](../gpu/app-uid.h). The listener
+  accounts sessions per peer and confines platform workers to UID 9999.
+  The theme picker uses UID 9801 and requires GLES 2 during first boot.
+* MiuiHome calls `ActivityOptions.makeClipRevealAnimation` only when
+  opening an icon. The reference device overlay lacks this API. The
+  build imports the adapter from MiCode's pinned Android project and
+  verifies the signature of its KitKat scaling callback before signing.
 * The target SQLite extension supplies the phonebook index used by
   ContactsProvider. The local implementation is derived from
   [AOSP code in CM10.1](../compat/sqlite/README.md).
@@ -138,4 +147,26 @@ SELinux enforcing and both MIUI Binder services registered. A second
 guest run used that same system image and an instrumented copy of the
 ramdisk to extend the observation window. The FindDevice service and
 client kept their process IDs from 80 to 183 seconds. The system log
-showed no FindDevice ANR. Check the same interval on hardware separately.
+showed no FindDevice ANR. The physical V60 on that image also passed
+the service and client test after 9,013 seconds of uptime.
+
+On the V60, the setup theme picker in `8b5cde8` hit an uninitialized EGL
+config. The follow-up build `790b7af` opened the picker and Themes with
+the hardware client mapped at UID 9801. Once setup finished, tapping a
+launcher icon exposed a separate missing method in ActivityOptions.
+Direct activity starts had missed this path.
+
+The V60 running `1369c2b` retained the completed setup. Three Settings
+icon launches and three Themes icon launches returned to the original
+launcher process. Each test used the visible icon, with the default
+floating assistant left in place. The same system server, SystemUI and
+compositor survived six sleep and wake cycles. The rear preview queue
+advanced from 38 to 99 over two seconds and closed on return. FindDevice
+passed the local check at 182 seconds. There were no new launcher or
+theme crashes, ANRs, HWC failures or SDE commit errors during the run.
+
+The Xiaomi device ID warning remains disruptive. The system recorded
+four `WARN_INVALID_DEVICE_ID` launches in the first 275 seconds, including
+a warning visible after unlocking. Dismissing it returns to the foreground
+application. A running FindDevice process does not establish a working
+Xiaomi account, cloud backup or remote location service.
