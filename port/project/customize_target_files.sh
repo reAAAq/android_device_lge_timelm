@@ -47,10 +47,15 @@ cd ..
 # Slot updates never format userdata. Seed only the bundled MIUI data
 # assets on first boot, without third-party data applications.
 mkdir SYSTEM/etc/timelm-miui
-cp -r DATA/miui/{cust,gallery,mms,yellowpage} SYSTEM/etc/timelm-miui/
-# KitKat relies on a separate library for read-only system packages.
-unzip -p SYSTEM/priv-app/Browser.apk lib/armeabi-v7a/libbrowser_arch_indicator.so > SYSTEM/lib/libbrowser_arch_indicator.so
-unzip -p SYSTEM/app/KingSoftCleaner.apk lib/armeabi/libkcmutil.so > SYSTEM/lib/libkcmutil.so
+cp -r DATA/miui/{cust,gallery,mms,yellowpage,precust_theme,videoplugins,resolves_miui.conf} SYSTEM/etc/timelm-miui/
+# These four 32-bit libraries are bundled inside the APKs only.
+# KitKat searches /system/lib for preinstalled system packages.
+for lib in libkcmutil.so liblzma.so; do
+    unzip -p SYSTEM/app/KingSoftCleaner.apk "lib/armeabi/$lib" >"SYSTEM/lib/$lib"
+done
+for lib in libxmpass_sdk_patcher.so xmpass_libweibosdkcore.so; do
+    unzip -p SYSTEM/app/XMPass.apk "lib/armeabi-v7a/$lib" >"SYSTEM/lib/$lib"
+done
 # The CM manifest includes unrelated unit test and CTS keys. Sign the
 # actual package set with the merged MiCode and product certificates.
 python - <<'PY'
