@@ -34,12 +34,14 @@ def check(system):
     for path in ("bin/app_process", "bin/servicemanager", "bin/debuggerd", "bin/dexopt",
                  "lib/libselinux.so", "lib/libdvm.so", "lib/libandroid_runtime.so",
                  "lib/hw/hwcomposer.timelm.so", "lib/hw/gralloc.timelm.so",
-                 "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud",
+                 "lib/egl/libGLES.so", "lib/egl/libGLES_timelm.so", "lib64/timelm/timelm-gpud",
                  "lib64/timelm/libvulkan_freedreno.so"):
         require((system / path).read_bytes() == (cm / path).read_bytes(), path)
-    staged_gl = Path(__file__).resolve().parents[1] / "gpu/.out/apps/libGLES_timelm.so"
-    require((system / "lib/egl/libGLES_timelm.so").read_bytes() == staged_gl.read_bytes(),
-            "stale GLES bridge in CM11 product")
+    staged = Path(__file__).resolve().parents[1] / "gpu/.out/apps"
+    for path, source in (("lib/egl/libGLES_timelm.so", "libGLES_timelm.so"),
+                         ("lib64/timelm/timelm-gpud", "runtime/timelm-gpud")):
+        require((system / path).read_bytes() == (staged / source).read_bytes(),
+                f"stale GLES component in CM11 product: {path}")
     with ZipFile(system / "app/miuisystem.apk") as device:
         features = Path(__file__).resolve().parent / "project/timelm.xml"
         require(device.read("assets/device_features/timelm.xml") == features.read_bytes(),
