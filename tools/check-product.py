@@ -4,6 +4,7 @@
 import argparse
 import gzip
 import hashlib
+import re
 import struct
 import subprocess
 import sys
@@ -31,6 +32,16 @@ def read_ramdisk(path):
         require(name not in entries and offset + size <= len(data), name)
         entries[name] = (fields[1], data[offset:offset+size])
         offset = (offset + size + 3) & ~3
+
+
+def check_gpu_pair(client, worker):
+    # A matching SHA256SUMS can still describe two different protocol
+    # builds or the legacy ES2 runtime. Reject both before a flash.
+    def protocol(path):
+        tags = set(re.findall(rb"timelm-gles3-wire-[0-9a-f]{8}", path.read_bytes()))
+        require(len(tags) == 1, f"missing or ambiguous ES3 wire version in {path.name}")
+        return tags.pop()
+    require(protocol(client) == protocol(worker), "EGL client and GPU worker wire mismatch")
 
 
 def main():
@@ -124,6 +135,7 @@ def main():
                 "GPU service socket")
         require(b"/dev/socket/timelm_gpu" in (system/"lib/egl/libGLES_timelm.so").read_bytes(),
                 "expected the apps build of the EGL client")
+        check_gpu_pair(system/"lib/egl/libGLES_timelm.so", system/"lib64/timelm/timelm-gpud")
         paths = {"libGLES_timelm.so": "lib/egl/libGLES_timelm.so",
                  "timelm-ld64": "bin/timelm-ld64"}
         for line in manifest.read_text().splitlines():

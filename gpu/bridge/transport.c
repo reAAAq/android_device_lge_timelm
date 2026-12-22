@@ -64,6 +64,7 @@ int open_channel(void)
     int mem;
     memcpy(&mem, CMSG_DATA(c), sizeof(mem));
     if (n != sizeof(hello) || hello[0] != WIRE_VERSION || hello[1] != REGION) {
+        fprintf(stderr,"timelm-gpu: incompatible worker, expected " WIRE_LABEL "\n");
         close(mem);
         goto fail;
     }
