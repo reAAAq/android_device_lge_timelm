@@ -35,6 +35,12 @@ echo "$layers" |grep -Eq 'timelm SDE ready=1 .*commits=[1-9][0-9]* .*errors=0 ' 
 if dumpsys activity processes |grep -Eq 'crashing=true|notResponding=true'; then
     fail 'crashed or unresponsive process'
 fi
+# ActivityManager drops the crash flag after the dialog closes. This boot's
+# log also catches a launcher that already restarted behind a new window.
+[ -r /run/system.log ] || fail system-log
+if tr '\000' '\n' </run/system.log | grep -Eq '^(Process: |ANR in )(com[.]miui[.]home|com[.]android[.]thememanager)(,|:| |$)'; then
+    fail 'launcher or theme failure during this boot'
+fi
 focus=$(dumpsys window windows |grep 'mCurrentFocus=')
 case "$focus" in
     *'Application Error:'*|*'Application Not Responding:'*) fail 'foreground error dialog' ;;
