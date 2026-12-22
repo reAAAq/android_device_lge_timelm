@@ -93,6 +93,25 @@ static unsigned worker_count(GLenum p)
     return n>0 && n<4096 ? (unsigned)n : 0;
 }
 extern int es3_context(void);
+extern int native_read_surface(void);
+
+/* The Mesa surfaceless visual can be BGRA while our imported gralloc
+ * storage is DRM_FORMAT_ABGR8888. In that case request native byte order
+ * for RGBA. Keep offscreen surfaces, FBOs and RGB565 on Mesa's path. */
+static GLenum read_format(GLenum format,GLenum type)
+{
+    const GLenum bgra=0x80e1;
+    if (!native_read_surface() || type!=GL_UNSIGNED_BYTE ||
+        (format!=GL_RGBA && format!=bgra)) return format;
+    GLint fb=0,red=0;
+    glGetIntegerv(es3_context() ? GL_READ_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING,&fb);
+    if (fb) return format;
+    glGetIntegerv(GL_RED_BITS,&red);
+    // RGBX reports RGBA as its preferred read format even though the
+    // Mesa 25.0.7 visual is BGRX. Both 8888 and 8880 imports use AB24.
+    if (red==8) return format==GL_RGBA ? bgra : GL_RGBA;
+    return format;
+}
 static int has_buffer(GLenum binding)
 {
     GLint value=0;
@@ -164,12 +183,12 @@ int graphics(const struct command *cmd, const uint8_t *data, uint8_t *out, struc
     case READ_PIXELS:
         if (a[7]) {
             if (!has_buffer(GL_PIXEL_PACK_BUFFER_BINDING)) return 0;
-            glReadPixels(a[0],a[1],a[2],a[3],a[4],a[5],(void *)(uintptr_t)a[8]);
+            glReadPixels(a[0],a[1],a[2],a[3],read_format(a[4],a[5]),a[5],(void *)(uintptr_t)a[8]);
             break;
         }
         r->bytes = pixel_span(1,a[2],a[3],1,a[4],a[5],a[6],0);
         if (r->bytes > REGION) return 0;
-        glReadPixels(a[0],a[1],a[2],a[3],a[4],a[5],out);
+        glReadPixels(a[0],a[1],a[2],a[3],read_format(a[4],a[5]),a[5],out);
         break;
     case SHADER: {
         const char *s = (const char *)data;
