@@ -12,7 +12,7 @@
 #define __user
 #include <drm.h>
 
-enum { MAX_PLANES=5, MAX_PROPERTIES=96 };
+enum { MAX_PLANES=6, MAX_PROPERTIES=96 };
 static const char *const names[]={
     "FB_ID","CRTC_ID","CRTC_X","CRTC_Y","CRTC_W","CRTC_H",
     "SRC_X","SRC_Y","SRC_W","SRC_H","alpha","zpos","blend_op"
