@@ -32,7 +32,7 @@ enum {
     VERTEX_BIND, VERTEX_DELETE, VERTEX_POINTER, ES3_INVALIDATE,
     MAP_RANGE, MAP_WRITE, MAP_END, SYNC_CREATE, SYNC_COMMAND,
     VARYINGS, UNIFORM_IDS, UNIFORM_INFO, BLOCK_INFO, PROGRAM_BINARY,
-    TEX_VOLUME, SCALAR_BASE = 128
+    TEX_VOLUME, DISCARD, SCALAR_BASE = 128
 };
 static inline uint32_t align8(uint32_t n) { return (n+7u) & ~7u; }
 static inline uint32_t bits(float f) { uint32_t n; memcpy(&n, &f, 4); return n; }
