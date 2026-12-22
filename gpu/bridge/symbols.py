@@ -16,7 +16,7 @@ for api in ("GLES/gl.h", "GLES2/gl2.h", "GLES3/gl3.h"):
         sys.exit(f"{api}: empty API or missing {sorted(missing)}")
     print(api, len(expected), "symbols present")
 
-for program in ("cm7-es1", "cm7-es2", "cm7-load", "cm7-lifecycle"):
+for program in ("cm7-es1", "cm7-es2", "cm7-load", "cm7-lifecycle", "cm7-es3", "cm7-threads"):
     elf = check_output(["readelf", "-hld", build / program], text=True)
     needed = set(re.findall(r"Shared library: \[(.*?)\]", elf))
     if not ("ELF32" in elf and "/system/bin/linker" in elf and "libGLES_timelm.so" in needed

@@ -158,16 +158,22 @@ static void upload_etc1(GLenum target, GLint level, int w, int h, GLint border,
     }
     unsigned align=state->unpack;
     unsigned stride=(w*3+align-1)&~(align-1);
-    if ((uint64_t)stride*h>REGION-sizeof(struct command)) {
-        fail_gl(GL_OUT_OF_MEMORY);
-        return;
-    }
-    void *pixels=calloc(h,stride);
+    /* ETC1 blocks span four rows. Keep scratch under 512 KiB on
+     * large levels instead of expanding a whole wallpaper or atlas. */
+    unsigned rows=(512u*1024/stride)&~3u;
+    if (rows>(unsigned)h) rows=h;
+    void *pixels=calloc(rows,stride);
     if (!pixels) { fail_gl(GL_OUT_OF_MEMORY); return; }
-    if (etc1_decode_image(source,pixels,w,h,3,stride))
-        fail_gl(GL_INVALID_VALUE);
-    else
-        glTexImage2D(target,level,GL_RGB,w,h,0,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+    glTexImage2D(target,level,GL_RGB,w,h,0,GL_RGB,GL_UNSIGNED_BYTE,NULL);
+    for (unsigned y=0;y<(unsigned)h;y+=rows) {
+        unsigned lines=h-y<rows ? h-y : rows;
+        size_t off=(size_t)(y/4)*((w+3)/4)*8;
+        if (etc1_decode_image((const uint8_t *)source+off,pixels,w,lines,3,stride)) {
+            fail_gl(GL_INVALID_VALUE);
+            break;
+        }
+        glTexSubImage2D(target,level,0,y,w,lines,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+    }
     free(pixels);
 }
 #endif
