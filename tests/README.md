@@ -463,3 +463,12 @@ framework is up. It watches the Binder provider and client until at least
 180 seconds after boot and checks the current boot's system log for a
 broadcast timeout. This local check does not use a Xiaomi account or
 request the device location.
+
+### MIUI 7 theme picker
+
+Run `tests/gles-uids` on the host. After staging both the app client and
+the GPU worker, rebuild the product. On the V60, open the theme picker
+during setup or launch Themes. Run `tests/miui-themes` from the engineering
+shell while the page is visible. It checks the foreground window, the
+original theme UID and the mapped GLES library without selecting a theme.
+Check the current boot log for an EGL initialization exception as well.

@@ -1,0 +1,17 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Read-only check with the MIUI theme picker or the Themes app in front.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+fail() { echo "FAIL $*" >&2; exit 1; }
+pkg=com.android.thememanager
+[ "$(getprop ro.miui.ui.version.name)" = V7 ] || fail framework
+pid=$(pidof "$pkg") || fail process
+awk '/^Uid:/{ok=($2==9801 && $3==9801)} END {exit !ok}' "/proc/$pid/status" || fail identity
+for n in 1 2 3; do
+    dumpsys window windows | grep 'mCurrentFocus=' | grep -Fq "$pkg/" || fail foreground
+    [ "$(pidof "$pkg")" = "$pid" ] || fail restarted
+    grep -Fq '/system/lib/egl/libGLES_timelm.so' "/proc/$pid/maps" || fail renderer
+    [ "$n" = 3 ] || sleep 1
+done
+echo 'PASS MIUI 7 Themes foreground, stable UID 9801 process and timelm EGL client'
