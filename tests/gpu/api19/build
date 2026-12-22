@@ -1,0 +1,18 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run inside the legacy build environment after make. No ROM install rule.
+set -eu
+dir=$(cd "$(dirname "$0")" && pwd)
+out=${1:-out}
+tools="$out/host/linux-x86"
+sdk=prebuilts/sdk/19/android.jar
+key=build/target/product/security/testkey
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/classes"
+javac -source 1.6 -target 1.6 -bootclasspath "$sdk" -d "$tmp/classes" "$dir/Probe.java"
+java -jar "$tools/framework/dx.jar" --dex --output="$tmp/classes.dex" "$tmp/classes"
+"$tools/bin/aapt" package -f -M "$dir/AndroidManifest.xml" -I "$sdk" -F "$tmp/probe.apk"
+(cd "$tmp" && zip -q probe.apk classes.dex)
+java -jar "$tools/framework/signapk.jar" "$key.x509.pem" "$key.pk8" \
+    "$tmp/probe.apk" "$out/timelm-glesprobe.apk"
