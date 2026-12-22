@@ -48,12 +48,25 @@ def report(root):
         raise ValueError("incomplete UI run")
     print(home[home.index("full="):].strip())
     for side in ('open', 'home'):
-        values = []
+        values, response = [], []
         for w in trace.split('WINDOW ')[1:]:
             if not w.startswith(side):
                 continue
             stamps = [int(t) for t in re.findall(r'^Z (\d+) ', w, re.M)]
+            epoch = re.search(r'^STACK_START (\d+)$', w, re.M)
+            command = re.search(r'^INPUT_COMMAND (\d+)$', w, re.M)
+            if epoch and command:
+                # Includes Android's input command startup and the polling delay.
+                t = int(command[1]) - int(epoch[1])
+                changes = [int(x) for x in re.findall(r'^F (\d+) ', w, re.M) if int(x) >= t]
+                if not changes:
+                    raise ValueError("no stable DPU change after input")
+                response.append((changes[0]-t)/1000)
             values.extend((b-a)/1000 for a, b in zip(stamps, stamps[1:]) if b > a)
+        if response:
+            if len(response) != 3:
+                raise ValueError("incomplete input trace")
+            print(side, 'command_to_first_change_ms', stats(response))
         if values:
             print(side, 'scaler_ms', stats(values))
 

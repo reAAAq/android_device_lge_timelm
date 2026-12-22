@@ -61,6 +61,10 @@ static int read_plane(int fd, struct plane *p, uint64_t *dst)
 
 int main(int argc,char **argv)
 {
+    if (argc==2 && !strcmp(argv[1],"--stamp")) {
+        printf("INPUT_COMMAND %lld\n",now());
+        return 0;
+    }
     int n=argc-2;
     if (n<4 || n>MAX_PLANES) return 1;
     int seconds=atoi(argv[1]);
@@ -78,6 +82,7 @@ int main(int argc,char **argv)
     }
     previous=visible;
     long long start=now(),last=0,seen=0,worst=0,prev=0;
+    if (getenv("TIMELM_TRACE_CLOCK")) printf("STACK_START %lld\n",start);
     unsigned count=0,polls=0;
     while (now()-start<seconds*1000000LL) {
         for (int i=0;i<n;i++)
