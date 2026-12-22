@@ -7,6 +7,12 @@ for this branch. The reference phone is a Timelm LAO rev 1.02 on slot A.
 MIUI has separate data and cache directories. The guides below describe
 the underlying CM11 port and its hardware tests.
 
+**Known issue.** Xiaomi services repeatedly show an invalid device ID
+warning, including after unlock. It can be dismissed and may return within
+a minute. Cellular service is unavailable in this build. Xiaomi account
+and cloud features may be unavailable. See the
+[V60 test results](docs/MIUI7.md#hardware-observations).
+
 ## KitKat integration
 
 Keep the ARM64 kernel, ARMv7 userspace, vendor inputs and native panel
