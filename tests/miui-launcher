@@ -1,0 +1,80 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# With the target icon in view, exercise MiuiHome's click path, including
+# ActivityOptions. Direct intent launches never call getLaunchActivityOptions.
+set -eu
+export PATH=/system/bin:/bin:/sbin
+fail() { echo "FAIL $*" >&2; exit 1; }
+focus() { dumpsys window windows | grep 'mCurrentFocus=' | grep -Fq "$1/"; }
+case "${1:-settings}" in
+    settings) label='设置|設定|Settings'; target=com.android.settings ;;
+    themes) label='个性主题|主題|Themes'; target=com.android.thememanager ;;
+    *) fail 'use settings or themes' ;;
+esac
+home=com.miui.home
+[ "$(getprop ro.miui.ui.version.name)" = V6 ] || fail framework
+[ "$(settings get secure user_setup_complete)" = 1 ] || fail setup
+pid=$(pidof "$home") || fail launcher
+layout="/data/local/tmp/timelm-home-$$.xml"
+trap 'rm -f "$layout"' EXIT
+trace=${2:-}
+case "$trace" in
+    "") ;;
+    --trace)
+        focus "$home" || fail foreground
+        planes=$({
+            ./display-planes | awk '/^plane=/ { split($1,a,"=");print a[2] }'
+            dumpsys SurfaceFlinger | awk '/timelm pipes/ {
+                for (i=3;i<=NF;i++) if ($i ~ /^(fifth|sixth)=/) {
+                    split($i,a,"="); if (a[2]>0) print a[2]
+                }
+            }'
+        } | awk '!seen[$1]++')
+        set -- $planes
+        [ "$#" -ge 4 ] && [ "$#" -le 6 ] || fail planes
+        echo "PIPES $*"
+        dumpsys SurfaceFlinger | grep ' timelm '
+        ;;
+    *) fail 'unexpected option' ;;
+esac
+observe() {
+    [ -n "$trace" ] || return 0
+    echo "WINDOW $1$cycle"
+    ./display-stack 2 $planes &
+    reader=$!
+    usleep 120000
+}
+finish() {
+    if [ -n "$trace" ]; then
+        wait "$reader" || fail display-stack
+        dumpsys SurfaceFlinger | grep ' timelm '
+    else
+        sleep "$1"
+    fi
+}
+for cycle in 1 2 3; do
+    focus "$home" || fail 'open the launcher page containing the target icon'
+    rm -f "$layout"
+    uiautomator dump "$layout" >/dev/null || fail hierarchy
+    [ -s "$layout" ] || fail 'empty hierarchy'
+    bounds=$(sed 's/<node /\n/g' "$layout" | grep 'package="com.miui.home"' |
+        grep 'clickable="true"' | grep -E "content-desc=\"($label)\"" |
+        sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' |
+        sort -u)
+    set -- $bounds
+    [ "$#" = 4 ] || fail 'expected one clickable target icon'
+    [ "$1" -lt "$3" ] && [ "$2" -lt "$4" ] || fail bounds
+    focus "$home" || fail 'focus changed'
+    # The default floating assistant overlaps the center of the Themes tile.
+    # Stay inside the icon artwork, away from the outer edge of the screen.
+    observe open
+    input tap "$(( $1 + ($3-$1)/4 ))" "$(( $2 + ($4-$2)/4 ))"
+    finish 2
+    focus "$target" || fail "did not open $target"
+    observe home
+    input keyevent 3
+    finish 1
+    focus "$home" || fail 'launcher did not return'
+    [ "$(pidof "$home")" = "$pid" ] || fail 'launcher restarted'
+    echo "PASS $target icon and Home $cycle, launcher pid=$pid"
+done
