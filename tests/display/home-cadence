@@ -1,0 +1,79 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run next to timelm-api19.jar, display-planes and display-cadence on an
+# unlocked home page with a static wallpaper. Do not use the estimated
+# presentation column as a clock when HWC has no retire fence.
+# Compare presentation intervals with the DPU composition counters.
+set -eu
+export PATH=/system/bin:/bin:/sbin CLASSPATH="$PWD/timelm-api19.jar"
+home=com.cyanogenmod.trebuchet/org.cyanogenmod.trebuchet.CustomHomeLauncher
+fail() { echo "FAIL $*" >&2; exit 1; }
+check() {
+    dumpsys window windows | grep mCurrentFocus | grep -Fq "$home" || fail foreground
+    [ "$(pidof com.cyanogenmod.trebuchet)" = "$pid" ] || fail launcher
+    [ "$(pidof surfaceflinger)" = "$sf" ] || fail compositor
+}
+counters() {
+    dumpsys SurfaceFlinger | awk '
+        /timelm HWC 1.2 |timelm SDE ready=/ {
+            for (i=1; i<=NF; ++i) if (split($i,p,"=")==2) a[p[1]]=p[2]
+        }
+        END {print a["full"],a["mixed"],a["software"],a["errors"],a["failures"]}'
+}
+[ "$(getprop ro.build.version.sdk)" = 19 ] || fail framework
+[ -s "$CLASSPATH" ] || fail TimelmSwipe
+pid=$(pidof com.cyanogenmod.trebuchet) || fail launcher
+sf=$(pidof surfaceflinger) || fail compositor
+check
+dump=$(dumpsys SurfaceFlinger)
+echo "$dump" | grep -Eq 'Display\[0\].*1080x2460' || fail resolution
+echo "$dump" | grep -Eq ' HWC .*\| com.android.systemui.ImageWallpaper$' || fail wallpaper
+echo "$dump" | grep -F "$home" | grep -q ' HWC ' || fail workspace
+plane=$(./display-planes | awk '/CRTC_W=1080 CRTC_H=2460 zpos=1 / {
+    split($1,id,"="); print id[2]}')
+[ -n "$plane" ] || fail workspace-plane
+trace="/data/local/tmp/timelm-cadence-$$"
+trap 'rm -f "$trace"' EXIT
+before=$(counters)
+dumpsys SurfaceFlinger --latency-clear "$home" >/dev/null
+./display-cadence 8 "$plane" >"$trace" &
+reader=$!
+for i in 1 2 3 4; do
+    check
+    app_process /system/bin TimelmSwipe 910 1240 130 1240
+    usleep 330000
+    app_process /system/bin TimelmSwipe 140 1240 940 1240
+    usleep 330000
+done
+check
+wait "$reader" || fail observer
+after=$(counters)
+set -- $before $after
+[ "$#" = 10 ] || fail counters
+echo "full=$(($6-$1)) mixed=$(($7-$2)) software=$(($8-$3))"
+[ "$6" -gt "$1" ] && [ "$7" = "$2" ] && [ "$8" = "$3" ] || fail composition
+[ "$9" = "$4" ] && [ "${10}" = "$5" ] || fail display
+awk '
+    $1=="F" {
+        if (!$4) off++
+        if (++frames>2 && $3>25000) long++
+    }
+    $1=="END" {total=$3}
+    END {
+        print "workspace_changes=" frames-1, "over_25_ms=" long+0
+        exit !(total==frames && frames>200 && !off && long*10<frames-2)
+    }' "$trace" || fail scanout
+dumpsys SurfaceFlinger --latency "$home" | awk '
+    NR==1 {period=$1;next}
+    $3>0 && $3<1e18 {
+        if (last && $3>last) {
+            n++
+            if (($3-last)>period*1.5) long++
+        }
+        last=$3
+    }
+    END {
+        print "producer_intervals=" n+0, "over_1.5_periods=" long+0
+        exit !(period>16000000 && period<17000000 && n>=90 && long*10<n)
+    }' || fail cadence
+echo "PASS CM11 home, native panel, full DPU and 60 Hz cadence"

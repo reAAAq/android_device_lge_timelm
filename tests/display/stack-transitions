@@ -26,6 +26,7 @@ for round in 1 2 3; do
         ./display-stack 2 "$@" &
         observer=$!
         usleep 110000
+        if [ -n "${TIMELM_TRACE_CLOCK:-}" ]; then ./display-stack --stamp; fi
         if [ "$op" = open ];then
             am start -W -a android.settings.SETTINGS | grep -E '^Status:|Time:'
             next=$settings
