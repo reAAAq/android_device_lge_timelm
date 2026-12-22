@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <string.h>
 #include <unistd.h>
+#include "../app-uid.h"
 
 typedef void (*proc_t)(void);
 typedef proc_t (*lookup_t)(const char *);
@@ -22,7 +23,7 @@ static void select_driver(void)
     uid_t uid = getuid();
     int sf = uid == 1000 && access("/dev/kgsl-3d0", R_OK | W_OK) == 0;
     property_get(sf ? "debug.timelm.sf" : "debug.timelm.hwui", mode, "off");
-    if ((uid == 1000 || (uid >= 10000 && uid < 20000)) && strcmp(mode, "off") && !access(gpu, R_OK)) {
+    if (timelm_render_uid(uid) && strcmp(mode, "off") && !access(gpu, R_OK)) {
         // The core compositor can start before the init-owned socket exists.
         for (int i = 0; sf && i < 200 && access("/dev/socket/timelm_gpu", W_OK); i++)
             usleep(10000);
