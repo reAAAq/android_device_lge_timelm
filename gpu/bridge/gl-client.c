@@ -24,6 +24,7 @@ struct client {
     struct array array[LIMIT];
     unsigned vbo, ebo, unit, pack, unpack, error, transport_error;
     char *strings[5];
+    struct { GLenum name; GLint value; } limits[16];
 };
 static struct client states[SLOTS], *state = states;
 void select_state(unsigned id)
@@ -139,6 +140,20 @@ static void upload_etc1(GLenum target, GLint level, int w, int h, GLint border,
 #include "image-client.h"
 #include "external-shader.h"
 #endif
+/* Immutable limits belong to a context, never to the process or
+ * share group. Do not cache GL errors, binding state or driver failures. */
+static GLint *limit_slot(GLenum name)
+{
+    switch (name) {
+    case 0x0d33: case 0x84e8: case 0x8869: case 0x8872: case 0x8b4c:
+    case 0x8b4d: case 0x8dfb: case 0x8dfc: case 0x8dfd: case 0x851c:
+        for (unsigned i=0;i<16;i++) {
+            if (!state->limits[i].name) state->limits[i].name=name;
+            if (state->limits[i].name==name) return &state->limits[i].value;
+        }
+    }
+    return NULL;
+}
 #include "encode.inc"
 
 GLenum glGetError(void)

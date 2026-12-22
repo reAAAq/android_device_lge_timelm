@@ -119,7 +119,22 @@ EGLBoolean eglGetConfigs(EGLDisplay d, EGLConfig *cfg, EGLint n, EGLint *num)
 EGLBoolean func(EGLDisplay d, type obj, EGLint k, EGLint *v) { \
     if (!v || !request(d, op, ARGS(ID(obj), k), NULL)) return EGL_FALSE; \
     memcpy(v, output, 4); return EGL_TRUE; }
-static QUERY(config_value, EGLConfig, CONFIG_ATTR)
+static QUERY(config_request, EGLConfig, CONFIG_ATTR)
+static struct config_item { EGLint key, value; } config_cache[SLOTS][24];
+static EGLBoolean config_value(EGLDisplay d,EGLConfig c,EGLint key,EGLint *value)
+{
+    if (d!=DISPLAY || !ID(c) || ID(c)>=SLOTS || !key || !value)
+        return config_request(d,c,key,value);
+    struct config_item *items=config_cache[ID(c)];
+    unsigned i=0;
+    while (i<24 && items[i].key) {
+        if (items[i].key==key) { *value=items[i].value; return EGL_TRUE; }
+        i++;
+    }
+    if (!config_request(d,c,key,value)) return EGL_FALSE;
+    if (i<24) items[i]=(struct config_item){key,*value};
+    return EGL_TRUE;
+}
 EGLBoolean eglGetConfigAttrib(EGLDisplay d, EGLConfig c, EGLint key, EGLint *value)
 {
     if (!config_value(d,c,key,value)) return EGL_FALSE;
@@ -271,6 +286,7 @@ EGLBoolean eglTerminate(EGLDisplay d)
     }
     select_state(0);
     draw = read_surface = current = NULL;
+    memset(config_cache,0,sizeof(config_cache));
     close_channel();
     return ok;
 }
