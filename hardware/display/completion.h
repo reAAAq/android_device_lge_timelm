@@ -18,6 +18,7 @@ struct Completion {
     const ReleaseSource *source;
     uint64_t cookie;
     int outgoing[MAX_LAYERS];
+    int presented; // fd+1, independent of the lifetime of each displayed buffer
     unsigned released;
 
     bool waitFlip() const {
@@ -31,6 +32,12 @@ struct Completion {
             event.user_data==cookie;
     }
     void finish() {
+        if (presented) {
+            int fd=presented-1;
+            if (!source->signal(fd)) ALOGE("DPU presentation signal failed: %d",errno);
+            close(fd);
+            presented=0;
+        }
         for (int i=0;i<MAX_LAYERS;++i) if (outgoing[i]) {
             int fd=outgoing[i]-1;
             if (source->signal(fd)) ++released;

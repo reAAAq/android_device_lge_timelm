@@ -344,7 +344,7 @@ int timelm::control(const gralloc_module_t *, int op, ...) {
         return prepareDpu(screen.fd,screen.crtc,r->list,op==MIX ? screen.b[0].id : 0,r->outputs) ? 0 : -EINVAL;
     Buffer *target=findBuffer(r->target);
     if (r->target && (!target || target->locked)) return -EINVAL;
-    int err=commitDpu(target ? target->id : 0,r->outputs,r->client);
+    int err=commitDpu(target ? target->id : 0,r->outputs,r->client,r->retire);
     // A successful all-overlay commit takes every framebuffer slot off
     // screen. FramebufferSurface may dequeue the former primary immediately
     // when client composition resumes. Protect only the actual scanout.
