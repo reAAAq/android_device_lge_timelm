@@ -113,7 +113,7 @@ def main():
     require(ramdisk["bin/timelm-gpu-ready"][1] ==
             (product/"root/bin/timelm-gpu-ready").read_bytes(), "GPU readiness script")
     manifest = Path(__file__).resolve().parents[1]/"gpu/.out/apps/SHA256SUMS"
-    gpu = "ro.opengles.version=131072" in props
+    gpu = "ro.opengles.version=196608" in props
     require(gpu == manifest.is_file(), "GPU product and local runtime disagree")
     require(gpu == (system/"lib/egl/libGLES_timelm.so").exists(), "EGL client selection")
     if gpu:
