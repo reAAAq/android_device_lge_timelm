@@ -98,9 +98,10 @@ for name, (ret, types) in sorted(methods.items()):
     if size:
         idx = len(types)-1
         elem = "1u" if "GLvoid" in types[-1] else f"sizeof(*x{idx})"
-        body += f"uint64_t n=({size})*{elem};"
+        client_size = size.replace("query_count", "client_count")
+        body += f"uint64_t n=({client_size})*{elem};"
         body += f"if(n>REGION-sizeof(struct command)||(n&&!x{idx})){{fail_gl(GL_INVALID_VALUE);return;}}"
-        expr = re.sub(r"\bx(\d+)", r"a[\1]", size)
+        expr = re.sub(r"\bx(\d+)", r"a[\1]", size.replace("query_count", "worker_count"))
         elem = "1u" if "GLvoid" in types[-1] else f"sizeof({types[-1].replace('const ', '').replace('*','').strip()})"
         check = f"uint64_t n=({expr})*{elem};"
         if kind == "input":
