@@ -107,7 +107,7 @@ def main():
                  b"/system/framework/telephony-common.jar", b"/system/framework/services.jar"):
         require(item in init, item.decode())
     data = ramdisk["bin/timelm-data"][1]
-    require(b"root=$host/.timelm-miui-v6\n" in data and b"timelm-miui-v6-v1" in data,
+    require(b"root=$host/.timelm-miui-v7\n" in data and b"timelm-miui-v7-v1" in data,
             "isolated userdata")
     require(not (system/"bin/hciattach").exists(), "obsolete kernel H4 adapter")
     require(ramdisk["bin/timelm-gpu-ready"][1] ==

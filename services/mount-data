@@ -16,14 +16,14 @@ node=/dev/timelm-userdata
 label=$(dd if="$node" bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000')
 case "$label" in TIMELM_CM7|V60UBUNTU) ;; *) exit 1 ;; esac
 mount -t ext4 -o rw,noatime,nosuid,nodev,errors=remount-ro "$node" "$host"
-root=$host/.timelm-miui-v6
+root=$host/.timelm-miui-v7
 [ ! -L "$root" ]
 if [ ! -e "$root" ]; then
     mkdir -m 0700 "$root"
-    echo timelm-miui-v6-v1 >"$root/format"
+    echo timelm-miui-v7-v1 >"$root/format"
 fi
 [ "$(stat -c %u "$root")" = 0 ] && [ ! -L "$root/format" ]
-[ "$(cat "$root/format")" = timelm-miui-v6-v1 ]
+[ "$(cat "$root/format")" = timelm-miui-v7-v1 ]
 for dir in data cache; do
     [ ! -L "$root/$dir" ]
     [ -d "$root/$dir" ] || mkdir "$root/$dir"
