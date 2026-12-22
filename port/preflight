@@ -18,6 +18,7 @@ sha256sum -c SHA256SUMS
 # A server that died and recovered can also report sys.boot_completed=1.
 # The isolated guest has a fresh data profile on every invocation.
 grep -aFq 'Service miui.shell: found' vm.log
+grep -aFq 'Service miui.fdpp: found' vm.log
 grep -aEq 'mCurrentFocus=.*(com.android.provision/|com.miui.home/)' vm.log
 tr -d '\r' < vm.log | awk '
     /timelm check [0-9]+:/ {

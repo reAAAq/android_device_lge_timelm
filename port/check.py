@@ -56,6 +56,8 @@ def check(system):
         for slot in range(3):
             alias = f"{service}.{slot}"
             require(alias.encode() + b"\0" in manager, alias)
+    for path in ("bin/fdpp", "lib/libfdpp.so", "lib/libfdpp_jni.so"):
+        require((system / path).read_bytes() == (miui.parent.parent / "system" / path).read_bytes(), path)
     require((system / "xbin/shelld").stat().st_size > 0, "MIUI theme service")
     for path in ("media/bootanimation.zip", "media/theme/theme_compatibility.xml",
                  "media/theme/default/lock_wallpaper"):

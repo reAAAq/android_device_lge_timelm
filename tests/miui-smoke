@@ -9,9 +9,13 @@ fail() { echo "FAIL $*" >&2; exit 1; }
 [ "$(getprop ro.miui.ui.version.code)" = 5 ] || fail version-code
 [ "$(getprop sys.boot_completed)" = 1 ] || fail boot
 [ "$(getenforce)" = Enforcing ] || fail SELinux
-for name in miui.shell MiuiInit security phone.0; do
+for name in miui.shell miui.fdpp MiuiInit security phone.0; do
     service check "$name" |grep -Fq "Service $name: found" || fail "$name"
 done
+fdpp=$(pidof fdpp) || fail fdpp
+grep -q '^u:r:timelm_fdpp:s0' "/proc/$fdpp/attr/current" || fail fdpp-domain
+awk '/^Uid:/{ok=($2==1000 && $3==1000 && $4==1000 && $5==1000)} END {exit !ok}' \
+    "/proc/$fdpp/status" || fail fdpp-identity
 pid=$(pidof shelld) || fail shelld
 grep -q '^u:r:timelm_theme:s0' "/proc/$pid/attr/current" || fail theme-domain
 awk '/^Uid:/{ok=($2==1000 && $3==1000 && $4==1000 && $5==1000)} END {exit !ok}' \

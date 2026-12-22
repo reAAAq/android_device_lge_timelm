@@ -33,6 +33,7 @@ for i in $(seq 1 120); do
     fi
 done
 /system/bin/service check miui.shell
+/system/bin/service check miui.fdpp
 for f in /run/main.log /run/system.log; do
     tr '\000' '\n' <"$f" |grep -E 'FATAL EXCEPTION|Fatal signal|add_service.*PERMISSION DENIED|ANR in |System server process .* has died' |tail -16
 done
