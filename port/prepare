@@ -40,5 +40,4 @@ chmod +x preload
 python3 -B "$here/framework.py"
 python3 -B "$here/zygote.py"
 python3 -B "$here/installer.py"
-python3 -B "$here/power.py"
 python3 -B "$here/connectivity.py"
