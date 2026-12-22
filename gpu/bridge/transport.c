@@ -146,6 +146,19 @@ static int flush_batch(int buffer, int *fence)
     return 0;
 }
 
+int export_sync_file(void)
+{
+    int fence=-1;
+    if (!queue(FENCE_EXPORT,ARGS(0),NULL,0) || !flush_batch(-1,&fence)) return -1;
+    return fence;
+}
+
+int wait_sync_file(int fence)
+{
+    return fence>=0 && submit() && queue(FENCE_WAIT,ARGS(0),NULL,0) &&
+           flush_batch(fence,NULL) && answer.value;
+}
+
 int finish_window(unsigned id, unsigned slot, int *fence)
 {
     *fence=-1;
