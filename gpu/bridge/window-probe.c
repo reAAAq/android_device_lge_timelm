@@ -129,6 +129,14 @@ int main(void)
     for (int i=0;i<180;i++) {
         glClearColor(i%2,1,0,1);
         glClear(GL_COLOR_BUFFER_BIT);
+        if (i==1) {
+            unsigned result=0;
+            GLint format=0;
+            glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_FORMAT,&format);
+            glReadPixels(1,1,1,1,GL_RGBA,GL_UNSIGNED_BYTE,&result);
+            printf("Window read format=%x pixel=%08x\n",format,result);
+            CHECK(glGetError()==GL_NO_ERROR && result==0xff00ffffu);
+        }
         CHECK(eglSwapBuffers(d,s));
     }
     CHECK(posted==180);

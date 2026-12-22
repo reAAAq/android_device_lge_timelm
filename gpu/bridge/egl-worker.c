@@ -11,7 +11,8 @@
 
 static EGLDisplay display;
 static EGLContext contexts[SLOTS];
-static int es3;
+static int es3, native_read;
+int native_read_surface(void) { return native_read; }
 int es3_context(void) { return es3; }
 static EGLSurface surfaces[SLOTS];
 static EGLConfig configs[SLOTS];
@@ -102,6 +103,7 @@ static int native_command(const struct command *cmd, struct answer *r)
     if (cmd->op==FRAME_SELECT) {
         r->value=eglMakeCurrent(display,f->surface,f->surface,context);
         if (!r->value) r->error=eglGetError();
+        else native_read=1;
         // A batched selection can be followed by draw commands. Stop
         // before any of them could write to the previous front buffer.
         if (!r->value && cmd->a[2]) return 0;
@@ -279,6 +281,7 @@ int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct
             EGLint version=0;
             if (a[2]) eglQueryContext(display,contexts[a[2]],EGL_CONTEXT_CLIENT_VERSION,&version);
             es3=version>=3;
+            native_read=0;
         }
         break;
     case DESTROY_CTX:
