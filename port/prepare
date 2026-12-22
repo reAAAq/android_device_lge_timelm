@@ -11,6 +11,11 @@ cp recovery.fstab metadata
 cp "$base"/obj/PACKAGING/apkcerts_intermediates/*.txt metadata/apkcerts.txt
 touch metadata/linkinfo.txt
 cp -a "$base/system" stockrom/
+# CM11's media container reads PackageLite.isTheme, which the V6 parser
+# omits. Use the matching service from the pinned MiCode KitKat reference.
+# PatchROM still signs it with this product's platform certificate.
+container=system/priv-app/DefaultContainerService.apk
+install -m 0644 "${PATCHROM:?}/nexus5/stockrom/$container" "stockrom/$container"
 find stockrom/system -type l -delete
 cp packed/rev102-empty-dtbo/boot.img stockrom/
 (cd stockrom;find system -type d -printf '%p 0 0 755\n'
