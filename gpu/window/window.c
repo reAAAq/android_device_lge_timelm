@@ -167,12 +167,12 @@ static int next_window(unsigned id,int batch)
         const int reset=slot==FRAME_SLOTS || b->width!=t->width || b->height!=t->height;
         // New buffers, resize and explicit make-current still complete
         // synchronously. Only a validated, imported slot can be batched.
-        if (batch && !pending && !reset && t->buffers[slot]==b && fd>=0) {
+        if (batch && !pending && !reset && t->buffers[slot]==b) {
             if (!queue(FRAME_SELECT,ARGS(id,slot,1),NULL,0)) {
                 w->cancelBuffer(w,b,fd);
                 return 0;
             }
-            pending=t;
+            if (fd>=0) pending=t;
             pending_fd=fd;
             t->acquired=slot;
             ++t->deferred;
