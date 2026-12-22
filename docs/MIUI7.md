@@ -170,3 +170,60 @@ four `WARN_INVALID_DEVICE_ID` launches in the first 275 seconds, including
 a warning visible after unlocking. Dismissing it returns to the foreground
 application. A running FindDevice process does not establish a working
 Xiaomi account, cloud backup or remote location service.
+
+## MIUI 7 desktop and animation timing
+
+On timelm rev 1.02, the original 5412 × 2460 RGBX wallpaper exceeded the
+4096-pixel width and stride limits of the DPU layer planner. Setting a
+smaller hint after boot left the active surface unchanged. The device
+patch now bounds existing settings before the wallpaper engine attaches
+and caps new requests at the display's long edge. The engine created a
+2460 × 2460 surface with a 2464-pixel stride. The original file, portrait
+viewport, 1080 × 2460 panel and 480 dpi density stay in place.
+
+Opening Settings with the floating assistant visible adds a sixth layer.
+The existing physical-plane discovery can use an extra unbound primary
+after checking its CRTC mask and excluding shared Smart DMA children.
+The six-plane path uses the existing scaling assignment, atomic test,
+one pending nonblocking flip and per-buffer release fences. A rejected
+test allows the next smaller plan. The workspace can also end above
+the navigation bar when the visible rectangles and opaque planes above
+them cover the panel. The planner rejects gaps and translucent occluders.
+
+### V60 comparison
+
+The phone kept its MIUI profile, theme, floating assistant and animation
+scales. All three builds used the same 60 Hz panel. Times are median
+intervals in milliseconds. A smaller interval means more frequent updates.
+
+| Workload | Original 1369c2b | Wallpaper d205890 | Six planes 423d294 |
+| --- | ---: | ---: | ---: |
+| Desktop, DRM plane changes | 33.83 | 16.06 | 16.04 |
+| Desktop, SurfaceFlinger refresh estimate | 33.33 | 16.67 | 16.67 |
+| Settings icon to app | 33.29 | 33.31 | 16.75 |
+| Home from Settings | 33.02 | 18.07 | 16.84 |
+
+The desktop test uses four pairs of horizontal swipes. The activity rows
+use all monitored planes during the first 350 ms after the first change
+in the second and third runs. Opening still had two intervals over 25 ms
+out of 31, including a 122 ms gap before the zoom. Home had two out of
+33, including a 95 ms gap before a later system bar redraw. Intervals
+between changes are distinct from touch latency and can include idle time.
+
+On the final build, the desktop and Settings scroll runs used 355 and
+480 full-DPU commits respectively. Neither used client composition.
+In a separate profiled run MiuiHome recorded 128 HWUI frames. Median
+Draw + Process + Execute time fell from 3.25 to 2.15 ms. Its producer
+timestamp intervals exceeded 25 ms in three of 126 cases during the
+cadence check. No launcher scheduling or animation timer changes were
+needed to reach 60 Hz.
+
+The first three app cycles used 353 full-DPU and one mixed commit. All
+61 six-plane commits were asynchronous and fully hardware composed. A
+repeat with [the icon trace](../tests/README.md#miui-7-desktop-and-window-transitions)
+recorded 345 full-DPU commits, 69 of them on six planes, zero commit
+failures and zero synchronous fallbacks. The 39 intervals between
+successive scaler updates in those three opening animations had a median
+of 16.79 ms and a maximum of 17.19 ms. Three screen off, wake and unlock
+cycles retained the original launcher, compositor, SystemUI and system
+server processes. Xiaomi device ID warnings can still interrupt a run.
