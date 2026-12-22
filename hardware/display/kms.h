@@ -7,7 +7,7 @@
 namespace timelm {
 enum { PLANE_FIELDS=13 };
 struct Plane {
-    uint32_t id, property[PLANE_FIELDS];
+    uint32_t id, property[PLANE_FIELDS], inputFence;
 };
 struct Placement {
     uint32_t fb;
@@ -21,7 +21,9 @@ struct Mixer {
     int count;
 
     bool discover(int card, uint32_t controller);
-    int submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie=0) const;
+    bool acceptsFences(int n) const;
+    int submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie=0,
+               const int *acquire=0) const;
 };
 }
 #endif

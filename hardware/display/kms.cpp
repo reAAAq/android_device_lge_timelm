@@ -43,6 +43,7 @@ bool properties(int fd, Plane *p, bool primary) {
         drm_mode_get_property prop={};
         prop.prop_id=ids[i];
         if (ioctl(fd,DRM_IOCTL_MODE_GETPROPERTY,&prop)) return false;
+        if (!strcmp(prop.name,"input_fence")) p->inputFence=ids[i];
         if (!strcmp(prop.name,"type")) type=values[i];
         if (!strcmp(prop.name,"capabilities")) blob=values[i];
         for (int k=0;k<PLANE_FIELDS;++k)
@@ -92,10 +93,17 @@ bool Mixer::discover(int card, uint32_t controller) {
     return count>=2;
 }
 
-int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie) const {
+bool Mixer::acceptsFences(int n) const {
+    if (n<1 || n>count) return false;
+    for (int i=0;i<n;i++) if (!planes[i].inputFence) return false;
+    return true;
+}
+
+int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64_t cookie,
+                  const int *acquire) const {
     if (n<1 || n>count || previous>count) return -EINVAL;
-    uint32_t ids[MAX_LAYERS], counts[MAX_LAYERS], props[MAX_LAYERS*PLANE_FIELDS];
-    uint64_t values[MAX_LAYERS*PLANE_FIELDS];
+    uint32_t ids[MAX_LAYERS], counts[MAX_LAYERS], props[MAX_LAYERS*(PLANE_FIELDS+1)];
+    uint64_t values[MAX_LAYERS*(PLANE_FIELDS+1)];
     int objects=n>previous ? n : previous;
     // Keep the known VIG scaler on the animated layer. Swap physical
     // assignments without changing z-order.
@@ -131,6 +139,14 @@ int Mixer::submit(const Placement *stack, int n, int previous, bool test, uint64
         for (int k=0;k<PLANE_FIELDS;++k) {
             props[offset]=planes[i].property[k];
             values[offset++]=fieldsToSet[k];
+        }
+        // This SDE property takes a positive fd. The acquire belongs to
+        // the logical layer even when the scaler is moved to plane zero.
+        if (acquire && !test && acquire[z]>0) {
+            if (!planes[i].inputFence) return -EINVAL;
+            props[offset]=planes[i].inputFence;
+            values[offset++]=acquire[z];
+            ++counts[i];
         }
     }
     drm_mode_atomic request={};
