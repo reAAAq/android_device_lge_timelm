@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Derive matching typed calls from the actual Gingerbread API headers."""
+"""Derive matching typed calls from the actual KitKat API headers."""
 import hashlib
 from pathlib import Path
 import re
@@ -9,7 +9,7 @@ import sys
 include = Path(sys.argv[1])
 out = Path(sys.argv[2])
 methods = {}
-for path in ("GLES/gl.h", "GLES2/gl2.h", "GLES/glext.h"):
+for path in ("GLES/gl.h", "GLES2/gl2.h", "GLES/glext.h", "GLES3/gl3.h"):
     for line in (include / path).read_text().splitlines():
         m = re.fullmatch(r"GL_API(?:CALL)?\s+(.+?)\s+GL_APIENTRY\s+(gl\w+) *\((.*)\);", line)
         if not m:
@@ -20,7 +20,8 @@ for path in ("GLES/gl.h", "GLES2/gl2.h", "GLES/glext.h"):
         params = re.sub(r"\b(\w+)\[4\]", r"*\1", params)
         p = [] if params == "void" else params.split(",")
         types = [re.sub(r"\w+$", "", arg.strip()).strip() for arg in p]
-        methods[name] = ret, types
+        if not path.startswith("GLES3") or name not in methods:
+            methods[name] = ret.strip(), types
 
 # Scalar state mirrored by the client is used to snapshot array data on draw.
 hooks = {
@@ -34,7 +35,11 @@ hooks = {
 }
 client, worker, ops, names = [], [], [], []
 for name, (ret, types) in sorted(methods.items()):
-    if name in ("glDrawArrays", "glGetError"):
+    if name in ("glDrawArrays", "glGetError", "glUnmapBuffer", "glFlushMappedBufferRange",
+                "glFenceSync", "glDeleteSync", "glIsSync", "glClientWaitSync", "glWaitSync",
+                "glGetSynciv", "glVertexAttribIPointer", "glBindVertexArray",
+                "glDeleteVertexArrays", "glGetActiveUniformBlockiv", "glGetUniformuiv"):
+
         continue
     params = ", ".join(f"{t} x{i}" for i, t in enumerate(types)) or "void"
     kind, size = "scalar", None
@@ -43,12 +48,31 @@ for name, (ret, types) in sorted(methods.items()):
     if any("*" in t for t in types):
         if any("*" in t for t in types[:-1]):
             continue
-        if re.fullmatch(r"gl(Gen|Delete)(Buffers|Textures|Framebuffers|Renderbuffers)", name):
+        if re.fullmatch(r"gl(Gen|Delete)(Buffers|Textures|Framebuffers|Renderbuffers|VertexArrays|TransformFeedbacks|Samplers|Queries)", name):
             kind = "output" if "Gen" in name else "input"
             size = "x0"
         elif re.fullmatch(r"glGet(Shader|Program|BufferParameter|RenderbufferParameter|FramebufferAttachmentParameter)iv", name):
             kind, size = "output", "1"
-        elif name in ("glGetFloatv", "glGetIntegerv", "glGetFixedv", "glGetBooleanv"):
+        elif name in ("glDrawBuffers", "glInvalidateFramebuffer"):
+            kind, size = "input", "x0" if name=="glDrawBuffers" else "x1"
+        elif name in ("glGetQueryiv","glGetQueryObjectuiv","glGetIntegeri_v",
+                      "glGetInteger64i_v","glGetBufferParameteri64v"):
+            kind, size = "output", "1"
+        elif name == "glGetInternalformativ":
+            kind, size = "output", "x3"
+        elif re.fullmatch(r"glUniformMatrix[234]x[234]fv", name):
+            kind, size = "input", f"(uint64_t)x1*{int(name[-5])*int(name[-3])}"
+        elif re.fullmatch(r"glUniform[1-4]uiv", name):
+            kind, size = "input", f"(uint64_t)x1*{name[-4]}"
+        elif name.startswith("glClearBuffer"):
+            kind, size = "input", "(x0==0x1800 ? 4 : 1)"
+        elif re.fullmatch(r"glVertexAttribI4u?iv",name):
+            kind, size = "input", "4"
+        elif re.fullmatch(r"glGetVertexAttribIu?iv",name):
+            kind, size = "output", "vector_count(x1)"
+        elif re.fullmatch(r"gl(Get)?SamplerParameter[if]v",name):
+            kind, size = ("output" if name.startswith("glGet") else "input"), "1"
+        elif name in ("glGetInteger64v", "glGetFloatv", "glGetIntegerv", "glGetFixedv", "glGetBooleanv"):
             kind, size = "query", "query_count(x0)"
         elif re.fullmatch(r"gl(Load|Mult)Matrix[fx]", name):
             kind, size = "input", "16"
@@ -112,6 +136,8 @@ for name, (ret, types) in sorted(methods.items()):
             check += "if(n>REGION)return 0;"
             after = "r->bytes=n;"
             result = f"if(n && answer.bytes==n)memcpy(x{idx},output,n);"
+    if name == "glDrawArraysInstanced":
+        body += "if(x1<0||x2<0||x3<0){fail_gl(GL_INVALID_VALUE);return;} if(x2 && !snapshot((unsigned)x1+x2))return;"
     if name == "glGetIntegerv":
         body += "GLint *cached=limit_slot(x0); if(cached && *cached>0){*x1=*cached;return;}"
         result += "if(cached && answer.bytes==4 && *x1>0)*cached=*x1;"
