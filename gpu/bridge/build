@@ -47,6 +47,13 @@ probe() {
         "$crt/crtbegin_dynamic.o" -DBRIDGE "$@" -L/tmp/out -lGLES_timelm -lc -lm "$libgcc" \
         "$crt/crtend_android.o" -o /tmp/out/"$name"
 }
+# Same window code, but only a private same-directory test socket.
+cc32 -DTIMELM_APPS -DTIMELM_WINDOW -DTIMELM_PRIVATE_TEST -shared -Wl,-Bsymbolic \
+    -Wl,-soname,libwindow_probe.so /mnt/bridge/{transport,egl-client,gl-client}.c /mnt/window/window.c \
+    -lhardware -lsync -llog -landroid -lETC1 -lc -lm "$libgcc" -o /tmp/out/libwindow_probe.so
+cc32 -Wl,-dynamic-linker,/system/bin/linker -Wl,-z,nocopyreloc "$crt/crtbegin_dynamic.o" \
+    /mnt/bridge/window-probe.c -L/tmp/out -lwindow_probe -lsync -lc -lm "$libgcc" \
+    "$crt/crtend_android.o" -o /tmp/out/cm7-window
 probe cm7-es1 -DES=1 /mnt/probes/gles.c
 probe cm7-es2 -DES=2 /mnt/probes/gles.c
 probe cm7-load /mnt/bridge/load.c

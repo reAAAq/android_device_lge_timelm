@@ -10,7 +10,7 @@ export OUT=${OUT:-$(cd ../.out && pwd)}
 tmp=$(mktemp -d "$OUT/test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 tar xzf "$OUT/timelm-e10.tar.gz" -C "$tmp"
-cp "$OUT"/bridge/{timelm-gpud,libGLES_timelm.so,cm7-es1,cm7-es2,cm7-lifecycle,cm7-load} "$tmp"
+cp "$OUT"/bridge/{timelm-gpud,libGLES_timelm.so,cm7-es1,cm7-es2,cm7-lifecycle,cm7-load,cm7-threads,cm7-es3,cm7-window,libwindow_probe.so} "$tmp"
 cp serve measure samples "$tmp"
 cp check "$tmp/check-bridge"
 tar --owner=0 --group=0 -C "$tmp" -czf "$OUT/timelm-e104.tar.gz" .
