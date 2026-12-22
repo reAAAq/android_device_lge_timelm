@@ -48,7 +48,7 @@ def report(root):
         raise ValueError("incomplete UI run")
     print(home[home.index("full="):].strip())
     for side in ('open', 'home'):
-        values, response = [], []
+        values, response, stack = [], [], []
         for w in trace.split('WINDOW ')[1:]:
             if not w.startswith(side):
                 continue
@@ -62,11 +62,19 @@ def report(root):
                 if not changes:
                     raise ValueError("no stable DPU change after input")
                 response.append((changes[0]-t)/1000)
+                # Some launchers redraw without changing a plane's scale.
+                # Keep all visible plane updates separate from scaler events.
+                # Limit the window to 500 ms after the first observed change.
+                stack.extend((b-a)/1000 for a,b in zip(changes, changes[1:])
+                             if a < b <= changes[0]+500000)
             values.extend((b-a)/1000 for a, b in zip(stamps, stamps[1:]) if b > a)
         if response:
             if len(response) != 3:
                 raise ValueError("incomplete input trace")
             print(side, 'command_to_first_change_ms', stats(response))
+        if stack:
+            print(side, 'display_changes_500ms', stats(stack),
+                  'over_25_ms=%d' % sum(t > 25 for t in stack))
         if values:
             print(side, 'scaler_ms', stats(values))
 
