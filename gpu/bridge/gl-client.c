@@ -155,6 +155,14 @@ static GLint *limit_slot(GLenum name)
     }
     return NULL;
 }
+static unsigned client_count(GLenum p)
+{
+    unsigned result=query_count(p);
+    if (result) return result;
+    GLint n=0;
+    glGetIntegerv(p==0x86a3 ? 0x86a2 : p==0x8df8 ? 0x8df9 : 0x87fe,&n);
+    return n>0 && n<4096 ? (unsigned)n : 0;
+}
 #include "encode.inc"
 
 GLenum glGetError(void)
@@ -236,7 +244,7 @@ static unsigned width(unsigned type)
     switch (type) {
     case GL_BYTE: case GL_UNSIGNED_BYTE: return 1;
     case GL_SHORT: case GL_UNSIGNED_SHORT: return 2;
-    case GL_FLOAT: case GL_FIXED: return 4;
+    case GL_FLOAT: case GL_FIXED: case 0x1404: case 0x1405: return 4;
     default: return 0;
     }
 }
@@ -320,7 +328,7 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
 {
     GL_GUARD();
     unsigned stride = width(type), max = 0;
-    if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT) ||
+    if (count < 0 || (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT && type != 0x1405) ||
         (unsigned)count > (REGION-sizeof(struct command))/stride) { fail_gl(GL_INVALID_VALUE); return; }
     if (!count) return;
     const uint8_t *source=indices;
@@ -342,6 +350,7 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices
         for (int i=0; i<count; ++i) {
             unsigned index = 0;
             memcpy(&index, source+i*stride, stride);
+            if (index==UINT32_MAX) { fail_gl(GL_INVALID_VALUE); return; }
             if (index > max) max = index;
         }
     }
