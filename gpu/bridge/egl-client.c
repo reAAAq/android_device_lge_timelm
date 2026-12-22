@@ -35,6 +35,9 @@ static uint32_t request(EGLDisplay d, uint32_t op, const uint32_t *args, const E
 }
 
 #include "thread-client.h"
+#ifdef TIMELM_APPS
+#include "fence-client.h"
+#endif
 
 EGLint eglGetError(void) { CLIENT_GUARD; EGLint e = error; error = EGL_SUCCESS; return e; }
 EGLDisplay eglGetDisplay(EGLNativeDisplayType id)
@@ -72,7 +75,8 @@ const char *eglQueryString(EGLDisplay d, EGLint name)
     /* Do not advertise Mesa's surfaceless EGL extensions as Android APIs. */
     if (name==EGL_EXTENSIONS) {
 #ifdef TIMELM_APPS
-        return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer";
+        return "EGL_KHR_image_base EGL_ANDROID_image_native_buffer "
+               "EGL_KHR_fence_sync EGL_KHR_wait_sync EGL_ANDROID_native_fence_sync";
 #endif
         return "";
     }
@@ -325,7 +329,20 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s)
 }
 EGLBoolean eglWaitClient(void) { CLIENT_GUARD; return request(DISPLAY, WAIT_CLIENT, ARGS(0), NULL); }
 EGLBoolean eglWaitGL(void) { CLIENT_GUARD; return eglWaitClient(); }
-__eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *name) { return lookup(name); }
+__eglMustCastToProperFunctionPointerType eglGetProcAddress(const char *name)
+{
+#ifdef TIMELM_APPS
+#define SYNC_PROC(func) if (name && !strcmp(name,#func)) return (__eglMustCastToProperFunctionPointerType)func
+    SYNC_PROC(eglCreateSyncKHR);
+    SYNC_PROC(eglDestroySyncKHR);
+    SYNC_PROC(eglClientWaitSyncKHR);
+    SYNC_PROC(eglGetSyncAttribKHR);
+    SYNC_PROC(eglDupNativeFenceFDANDROID);
+    SYNC_PROC(eglWaitSyncKHR);
+#undef SYNC_PROC
+#endif
+    return lookup(name);
+}
 EGLBoolean eglTerminate(EGLDisplay d)
 {
     CLIENT_GUARD;
@@ -343,6 +360,7 @@ EGLBoolean eglTerminate(EGLDisplay d)
     draw = read_surface = current = NULL;
 #ifdef TIMELM_APPS
     extern void reset_images(void);
+    reset_fences();
     reset_images();
 #endif
     initialized=0;
