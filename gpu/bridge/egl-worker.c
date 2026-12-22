@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 #include <stdio.h>
 #include <time.h>
@@ -174,12 +175,37 @@ static int window_format(EGLConfig config)
                         (r==8 && g==8 && b==8 && (a==0 || a==8)));
 }
 
+/* Import a duplicate. The ticket decoder owns its copy on every path. */
+int wait_render_fence(int fd)
+{
+    if (!eglGetCurrentContext()) return 0;
+    PFNEGLCREATESYNCKHRPROC create=(void *)eglGetProcAddress("eglCreateSyncKHR");
+    PFNEGLDESTROYSYNCKHRPROC destroy=(void *)eglGetProcAddress("eglDestroySyncKHR");
+    PFNEGLWAITSYNCKHRPROC wait=(void *)eglGetProcAddress("eglWaitSyncKHR");
+    if (!create || !destroy || !wait) return 0;
+    int copy=dup(fd);
+    if (copy<0) return 0;
+    EGLint attrs[]={EGL_SYNC_NATIVE_FENCE_FD_ANDROID,copy,EGL_NONE};
+    EGLSyncKHR s=create(display,EGL_SYNC_NATIVE_FENCE_ANDROID,attrs);
+    if (s==EGL_NO_SYNC_KHR) { close(copy); eglGetError(); return 0; }
+    EGLint ok=wait(display,s,0);
+    destroy(display,s);
+    if (!ok) eglGetError();
+    return ok==EGL_TRUE;
+}
+
 int execute(const struct command *cmd, const uint8_t *data, uint8_t *out, struct answer *r)
 {
     const uint32_t *a = cmd->a;
     const EGLint *attrs = (const void *)data;
     EGLint value = 0, count = 0;
     r->value = r->bytes = r->error = 0;
+    if (cmd->op==FENCE_EXPORT) {
+        if (!eglGetCurrentContext()) return 0;
+        reply_fence=export_render_fence(display);
+        r->value=reply_fence>=0 ? 3 : 0;
+        return 1;
+    }
     if (cmd->op==FRAME_IMPORT) return 0; /* requires a descriptor */
     if (cmd->op==FRAME_SELECT || cmd->op==FRAME_DONE) return native_command(cmd,r);
     if (cmd->op == PRESENT) return present(a[0],out,r);

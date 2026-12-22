@@ -6,6 +6,8 @@ extern uint8_t *output;
 int open_channel(void);
 void close_channel(void);
 int submit(void);
+int export_sync_file(void);
+int wait_sync_file(int fd);
 int finish_window(unsigned id, unsigned slot, int *fence);
 int import_texture(int fd, const uint32_t *args);
 int import_buffer(int fd, const uint32_t *args);
