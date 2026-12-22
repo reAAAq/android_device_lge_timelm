@@ -3,6 +3,7 @@
 // under an unprivileged UID may parse a request, map a buffer or initialize Mesa.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <sys/signalfd.h>
 #include <grp.h>
@@ -32,7 +33,31 @@ static int alloc_slot(uid_t uid)
     return used < (uid == 1000 ? MAX_SYSTEM : MAX_PER_UID) ? available : -1;
 }
 
-static int worker(int client, uid_t uid, pid_t parent, int (*run)(int))
+/* Use the platform-managed application cache only after dropping to the
+ * client uid. Never create directories as root or share system workers'
+ * cache with applications. Unknown process names retain the no-disk path. */
+static void shader_cache(pid_t peer)
+{
+    if (getuid()<10000) return;
+    char path[256], name[192]={0};
+    snprintf(path,sizeof(path),"/proc/%d/cmdline",peer);
+    int fd=open(path,O_RDONLY|O_CLOEXEC);
+    if (fd<0) return;
+    ssize_t n=read(fd,name,sizeof(name)-1);
+    close(fd);
+    if (n<=0 || n==(ssize_t)sizeof(name)-1) return;
+    name[strcspn(name,":")]=0;
+    if (!*name || name[0]=='.' ||
+        name[strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.")]) return;
+    snprintf(path,sizeof(path),"/data/data/%s/cache",name);
+    struct stat st;
+    if (lstat(path,&st) || !S_ISDIR(st.st_mode) || st.st_uid!=getuid() || access(path,W_OK)) return;
+    setenv("MESA_SHADER_CACHE_DIR",path,1);
+    setenv("MESA_SHADER_CACHE_MAX_SIZE","16M",1);
+    setenv("MESA_SHADER_CACHE_DISABLE","false",1);
+}
+
+static int worker(int client, uid_t uid, pid_t peer, pid_t parent, int (*run)(int))
 {
     gid_t graphics = 1003;
     if (setgroups(1, &graphics) || setgid(uid) || setuid(uid) ||
@@ -40,6 +65,7 @@ static int worker(int client, uid_t uid, pid_t parent, int (*run)(int))
         prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) ||
         prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent)
         return 1;
+    shader_cache(peer);
     printf("worker pid=%d uid=%u\n", getpid(), getuid());
     return run(client);
 }
@@ -106,7 +132,7 @@ int serve_apps(int server, int (*run)(int))
                     close(server);
                     close(exits);
                     if (sigprocmask(SIG_SETMASK, &old, NULL)) _exit(1);
-                    _exit(worker(client, render_uid, parent, run));
+                    _exit(worker(client, render_uid, peer.pid, parent, run));
                 }
                 if (pid > 0) slots[i] = (struct slot){pid, peer.uid};
             }
